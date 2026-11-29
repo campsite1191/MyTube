@@ -1,22 +1,22 @@
-import pLimit from 'p-limit';
 import { NOOP, observeShortsPage } from '../core/lifecycle.ts';
-import { adjustOverlayEnrichmentSuppression, extractShortsMetadataFromReel } from '../transforms/shorts-overlay.ts';
+import {
+  fetchShortsMetadata,
+  inFlightShortsMeta,
+  readYtcfgContext,
+  shortsMetadataCache,
+} from './shorts-data.ts';
 import type { FeedItem } from '../types/innertube.ts';
-import { createLruCache, unwrapFeedItem } from '../utils/feed-helpers.ts';
+import { unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { readFormattedText, VIDEO_ID_RE } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
 const PLACEHOLDER_TEXT = '\u00A0';
 const INITIAL_SHELF_PREFETCH_LIMIT = 6;
-const MAX_SHORTS_META_CONCURRENCY = 2;
 const THUMB_VIDEO_ID_RE = /\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\//;
 const SHORT_CARD_SELECTOR = 'ytlr-tile-renderer, yt-lockup-view-model, ytm-shorts-lockup-view-model';
 const SHORT_META_TEXT_SELECTOR =
   'ytlr-tile-metadata-renderer ytlr-line yt-formatted-string, yt-content-metadata-view-model yt-core-attributed-string, .shortsLockupViewModelHostOutsideMetadataSubhead yt-core-attributed-string';
 
-const shortsMetaLimit = pLimit(MAX_SHORTS_META_CONCURRENCY);
-const shortsMetadataCache = createLruCache<string, string>();
-const inFlightShortsMeta = new Map<string, Promise<string | null>>();
 const pendingTileTextTargets = new Map<string, Set<Record<string, unknown>>>();
 
 let activeNavigationController = new AbortController();
@@ -224,97 +224,6 @@ function abortPendingShortsMetadataRequests(): void {
 export function clearShortsMetadataCache(): void {
   shortsMetadataCache.clear();
   abortPendingShortsMetadataRequests();
-}
-
-function readYtcfgContext(): {
-  context: Record<string, unknown>;
-  clientName: string;
-  clientVersion: string;
-  visitorData?: string;
-} | null {
-  if (typeof window === 'undefined') return null;
-  const rawYtcfg = (window as unknown as { ytcfg?: { data_?: unknown; d?: () => unknown } }).ytcfg;
-  let ytcfg = readRecordPath(rawYtcfg, 'data_');
-  if (!ytcfg && typeof rawYtcfg?.d === 'function') {
-    try {
-      ytcfg = readRecordPath(rawYtcfg.d());
-    } catch {
-      return null;
-    }
-  }
-  if (!ytcfg || !isRecord(ytcfg.INNERTUBE_CONTEXT)) return null;
-  return {
-    context: ytcfg.INNERTUBE_CONTEXT,
-    clientName: String(ytcfg.INNERTUBE_CONTEXT_CLIENT_NAME ?? 7),
-    clientVersion: String(ytcfg.INNERTUBE_CONTEXT_CLIENT_VERSION ?? '7.20261118.19.00'),
-    visitorData: typeof ytcfg.VISITOR_DATA === 'string' ? ytcfg.VISITOR_DATA : undefined,
-  };
-}
-
-function fetchShortsMetadata(videoId: string, controller: AbortController): Promise<string | null> {
-  const pending = inFlightShortsMeta.get(videoId);
-  if (pending) return pending;
-
-  const ytcfg = readYtcfgContext();
-  if (!ytcfg || typeof fetch !== 'function') return Promise.resolve(null);
-
-  const { signal } = controller;
-  const request = shortsMetaLimit(async (): Promise<string | null> => {
-    if (signal.aborted) return null;
-
-    let label: string | null = null;
-    try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'X-YouTube-Client-Name': ytcfg.clientName,
-        'X-YouTube-Client-Version': ytcfg.clientVersion,
-      };
-      if (ytcfg.visitorData) headers['X-Goog-Visitor-Id'] = ytcfg.visitorData;
-
-      const response = await fetch('/youtubei/v1/reel/reel_item_watch?prettyPrint=false', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers,
-        body: JSON.stringify({
-          context: ytcfg.context,
-          playerRequest: { videoId },
-          disablePlayerResponse: true,
-        }),
-        signal,
-      });
-      if (response.ok) {
-        let json: unknown;
-        if (typeof response.text === 'function') {
-          const rawText = await response.text();
-          adjustOverlayEnrichmentSuppression(1);
-          try {
-            json = JSON.parse(rawText);
-          } finally {
-            adjustOverlayEnrichmentSuppression(-1);
-          }
-        } else {
-          adjustOverlayEnrichmentSuppression(1);
-          try {
-            json = await response.json();
-          } finally {
-            adjustOverlayEnrichmentSuppression(-1);
-          }
-        }
-        const resolved = extractShortsMetadataFromReel(json) ?? '';
-        shortsMetadataCache.set(videoId, resolved);
-        label = resolved;
-      }
-    } catch {
-      // Ignore aborted navigations, network failures, or JSON parse errors.
-    }
-    if (inFlightShortsMeta.get(videoId) === request) {
-      inFlightShortsMeta.delete(videoId);
-    }
-    return label;
-  });
-
-  inFlightShortsMeta.set(videoId, request);
-  return request;
 }
 
 /**
