@@ -184,7 +184,15 @@ export function applyDeArrowThumbnailToItem(
     let width = DEARROW_THUMBNAIL_WIDTH;
     let height = DEARROW_THUMBNAIL_HEIGHT;
     if (isShorts) {
-      const existingUrl = typeof firstExisting?.url === 'string' ? firstExisting.url : '';
+      // On a cache-hit re-application the first thumbnail is already the
+      // DeArrow URL this function prepended; look past it to the tile's own
+      // thumbnail, so the rebuilt URL matches and the idempotency guard
+      // below sees the thumbnail as already applied instead of stacking a
+      // duplicate entry on every pass.
+      const originalThumbnail = fallbackThumbnails.find(
+        (thumbnail) => typeof thumbnail?.url === 'string' && thumbnail.url.startsWith('https://i.ytimg.com/')
+      );
+      const existingUrl = typeof originalThumbnail?.url === 'string' ? originalThumbnail.url : '';
       if (existingUrl.startsWith('https://i.ytimg.com/')) {
         redirectUrl = existingUrl;
       }

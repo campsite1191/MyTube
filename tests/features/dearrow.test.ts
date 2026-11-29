@@ -386,7 +386,7 @@ describe('DeArrow branding helpers', () => {
     assert.equal(mountedLockupTitleEl.textContent, 'Mounted DeArrow Title');
     assert.equal(
       mountedLockupImageEl.style.backgroundImage,
-      'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=mountedVid1&time=19"), url("https://i.ytimg.com/vi/mountedVid1/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/mountedVid1/hqdefault.jpg")'
+      'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=mountedVid1&time=19&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FmountedVid1%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/mountedVid1/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/mountedVid1/hqdefault.jpg")'
     );
   });
 

@@ -159,57 +159,63 @@ export function fetchShortsMetadata(videoId: string, controller: AbortController
 
   const { signal } = controller;
   const request = shortsMetaLimit(async (): Promise<string | null> => {
-    if (signal.aborted) return null;
-
-    let label: string | null = null;
     try {
-      const headers: Record<string, string> = {
-        'Content-Type': 'application/json',
-        'X-YouTube-Client-Name': ytcfg.clientName,
-        'X-YouTube-Client-Version': ytcfg.clientVersion,
-      };
-      if (ytcfg.visitorData) headers['X-Goog-Visitor-Id'] = ytcfg.visitorData;
+      if (signal.aborted) return null;
 
-      const response = await fetch('/youtubei/v1/reel/reel_item_watch?prettyPrint=false', {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers,
-        body: JSON.stringify({
-          context: ytcfg.context,
-          playerRequest: { videoId },
-          disablePlayerResponse: true,
-        }),
-        signal,
-      });
-      if (response.ok) {
-        let json: unknown;
-        if (typeof response.text === 'function') {
-          const rawText = await response.text();
-          adjustOverlayEnrichmentSuppression(1);
-          try {
-            json = JSON.parse(rawText);
-          } finally {
-            adjustOverlayEnrichmentSuppression(-1);
+      let label: string | null = null;
+      try {
+        const headers: Record<string, string> = {
+          'Content-Type': 'application/json',
+          'X-YouTube-Client-Name': ytcfg.clientName,
+          'X-YouTube-Client-Version': ytcfg.clientVersion,
+        };
+        if (ytcfg.visitorData) headers['X-Goog-Visitor-Id'] = ytcfg.visitorData;
+
+        const response = await fetch('/youtubei/v1/reel/reel_item_watch?prettyPrint=false', {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers,
+          body: JSON.stringify({
+            context: ytcfg.context,
+            playerRequest: { videoId },
+            disablePlayerResponse: true,
+          }),
+          signal,
+        });
+        if (response.ok) {
+          let json: unknown;
+          if (typeof response.text === 'function') {
+            const rawText = await response.text();
+            adjustOverlayEnrichmentSuppression(1);
+            try {
+              json = JSON.parse(rawText);
+            } finally {
+              adjustOverlayEnrichmentSuppression(-1);
+            }
+          } else {
+            adjustOverlayEnrichmentSuppression(1);
+            try {
+              json = await response.json();
+            } finally {
+              adjustOverlayEnrichmentSuppression(-1);
+            }
           }
-        } else {
-          adjustOverlayEnrichmentSuppression(1);
-          try {
-            json = await response.json();
-          } finally {
-            adjustOverlayEnrichmentSuppression(-1);
-          }
+          const resolved = extractShortsMetadataFromReel(json) ?? '';
+          shortsMetadataCache.set(videoId, resolved);
+          label = resolved;
         }
-        const resolved = extractShortsMetadataFromReel(json) ?? '';
-        shortsMetadataCache.set(videoId, resolved);
-        label = resolved;
+      } catch {
+        // Ignore aborted navigations, network failures, or JSON parse errors.
       }
-    } catch {
-      // Ignore aborted navigations, network failures, or JSON parse errors.
+      return label;
+    } finally {
+      // Runs on every exit path, including the already-aborted early return
+      // above: without it the in-flight entry leaked and the video could
+      // never be fetched again.
+      if (inFlightShortsMeta.get(videoId) === request) {
+        inFlightShortsMeta.delete(videoId);
+      }
     }
-    if (inFlightShortsMeta.get(videoId) === request) {
-      inFlightShortsMeta.delete(videoId);
-    }
-    return label;
   });
 
   inFlightShortsMeta.set(videoId, request);

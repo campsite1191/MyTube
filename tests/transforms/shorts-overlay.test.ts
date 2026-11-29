@@ -340,6 +340,53 @@ describe('shorts-overlay', () => {
     assert.deepEqual(simpleHdr.reelTitleText.runs, [{ text: 'Simple Title' }, { text: '\n4.5K views • 3 hours ago' }]);
   });
 
+  test('enrichShortsPlayerOverlay resolves the reel videoId from the signed-in Like button and skips buttons without a view model', async () => {
+    await seedDeArrowCache('authShort01', { titles: [{ title: 'Clean Auth Short', votes: 8 }] });
+    const payload = makeReelPayload('authShort01', '500 views', '1 day ago', 'Clickbait Auth Short');
+    const bar = (
+      payload.overlay as {
+        reelPlayerOverlayRenderer: {
+          buttonBar: { reelActionBarViewModel: { buttonViewModels: Array<Record<string, unknown>> } };
+        };
+      }
+    ).reelPlayerOverlayRenderer.buttonBar.reelActionBarViewModel;
+    bar.buttonViewModels = [
+      {},
+      {
+        reelActionBarButtonViewModel: {
+          buttonViewModel: {
+            likeButtonViewModel: {
+              toggleButtonViewModel: {
+                toggleButtonViewModel: {
+                  defaultButtonViewModel: {
+                    buttonViewModel: {
+                      title: '99',
+                      onTap: {
+                        innertubeCommand: {
+                          authDeterminedCommand: {
+                            authenticatedCommand: {
+                              likeEndpoint: { target: { videoId: 'authShort01' } },
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    ];
+    try {
+      assert.equal(enrichShortsPlayerOverlay(payload), true);
+      assert.deepEqual(readReelTitleRuns(payload), [{ text: 'Clean Auth Short' }, { text: '\n500 views • 1 day ago' }]);
+    } finally {
+      clearDeArrowCache();
+    }
+  });
+
   test('covers helper fallbacks, engagementPanel/action-bar edge cases, and suppression guard', () => {
     assert.equal(extractShortsMetadataFromReel(null), null);
     assert.equal(
