@@ -10,6 +10,8 @@ import {
 } from '../core/lifecycle.ts';
 import { onVideo } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
+import { buttonRenderer, timelyAction } from '../ui/yt-ui.ts';
+import { isRecord } from '../utils/type-guards.ts';
 
 // Segment colors and opacities matching upstream ajayyy/SponsorBlock (`src/config.ts`).
 const CATEGORY_SPECS = {
@@ -386,4 +388,65 @@ export function installSponsorBlock(): () => void {
     pendingSegmentListeners = [];
     sponsorBlockInstalled = false;
   };
+}
+
+// ---- SponsorBlock overlay actions (moved verbatim from transforms/player-overlays.ts) ----
+export function appendSponsorBlockTimelyActions(target: unknown[], segments: readonly SponsorBlockSegment[]): void {
+  for (const segment of segments) {
+    if (resolveSegmentActionType(segment) !== 'skip') continue;
+    target.push(
+      timelyAction(
+        t('sponsorblock.toasts.skip', { segment: t(`sponsorblock.segments.${segment.category}`) }),
+        'SKIP_NEXT',
+        {
+          clickTrackingParams: null,
+          showEngagementPanelEndpoint: {
+            customAction: {
+              action: 'SKIP',
+              parameters: { time: segment.segment[1] },
+            },
+          },
+        },
+        segment.segment[0] * 1000,
+        segment.segment[1] * 1000 - segment.segment[0] * 1000
+      )
+    );
+  }
+}
+
+export function appendSponsorBlockHighlightButton(promotedActions: unknown[], segments: readonly SponsorBlockSegment[]): void {
+  const alreadyPresent = promotedActions.some(
+    (entry) => isRecord(entry) && entry.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT'
+  );
+  if (alreadyPresent) return;
+
+  const highlight = segments.find((seg) => resolveSegmentActionType(seg) === 'poi');
+  if (!highlight) return;
+
+  promotedActions.push({
+    type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT',
+    button: {
+      buttonRenderer: buttonRenderer(t('sponsorblock.toasts.skipToHighlight'), 'SKIP_NEXT', {
+        clickTrackingParams: null,
+        customAction: {
+          action: 'SKIP',
+          parameters: { time: highlight.segment[0] },
+        },
+      }),
+    },
+  });
+}
+
+// ---- SponsorBlock custom-action handler (moved verbatim from ui/resolve-command.ts) ----
+/**
+ * Handles the `SKIP` custom action emitted by SponsorBlock timely actions and the
+ * highlight button: dismisses any open overlay with Escape, then seeks to `params.time`.
+ * (Moved verbatim from the `SKIP` case of `customAction` in `ui/resolve-command.ts`.)
+ */
+export function handleSponsorBlockSkipAction(params: Record<string, unknown> | undefined): void {
+  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, which: 27, bubbles: true }));
+  const video = document.querySelector('video');
+  if (video && typeof params?.time === 'number') {
+    video.currentTime = params.time;
+  }
 }
