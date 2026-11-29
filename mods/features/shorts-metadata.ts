@@ -1,14 +1,9 @@
 import { NOOP, observeShortsPage } from '../core/lifecycle.ts';
-import {
-  fetchShortsMetadata,
-  inFlightShortsMeta,
-  readYtcfgContext,
-  shortsMetadataCache,
-} from './shorts-data.ts';
 import type { FeedItem } from '../types/innertube.ts';
 import { unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { readFormattedText, VIDEO_ID_RE } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
+import { fetchShortsMetadata, inFlightShortsMeta, readYtcfgContext, shortsMetadataCache } from './shorts-data.ts';
 
 const PLACEHOLDER_TEXT = '\u00A0';
 const INITIAL_SHELF_PREFETCH_LIMIT = 6;

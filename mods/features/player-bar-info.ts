@@ -10,10 +10,7 @@ import {
 import { onVideo } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
 import { dispatchYttvCommand } from '../core/yttv-bridge.ts';
-import {
-  appendSponsorBlockHighlightButton,
-  onSponsorBlockSegmentsReady,
-} from '../features/sponsorblock.ts';
+import { appendSponsorBlockHighlightButton, onSponsorBlockSegmentsReady } from '../features/sponsorblock.ts';
 import type { YtPlayerElement } from '../types/yttv.ts';
 import { formatPlaybackSpeedLabel } from '../ui/speed-ui.ts';
 import {

@@ -1,5 +1,6 @@
 import { isPlaybackPageActive } from '../core/lifecycle.ts';
 import { applyDeArrowBranding } from '../features/dearrow.ts';
+import { transformTransportControls } from '../features/player-bar-info.ts';
 import { applyShortsFeedMetadata } from '../features/shorts-metadata.ts';
 import type { FeedItem } from '../types/innertube.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
@@ -13,12 +14,7 @@ import {
   stripAdsFromPayload,
 } from './innertube-player.ts';
 import { addLongPress } from './long-press.ts';
-import { transformTransportControls } from '../features/player-bar-info.ts';
-import {
-  injectChapters,
-  recordTransportLikeCount,
-  transformPlayerOverlays,
-} from './player-overlays.ts';
+import { injectChapters, recordTransportLikeCount, transformPlayerOverlays } from './player-overlays.ts';
 import { addPreviews } from './previews.ts';
 import { enrichShortsPlayerOverlay } from './shorts-overlay.ts';
 import { upgradeFeedThumbnails } from './thumbnails.ts';

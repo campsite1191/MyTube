@@ -1,17 +1,14 @@
 import { dispatchYttvCommand } from '../core/yttv-bridge.ts';
-import { normalizeVoteCount, setWatchLikeCount } from '../features/return-youtube-dislike.ts';
 import {
-  appendSponsorBlockTimelyActions,
-  onSponsorBlockSegmentsReady,
-} from '../features/sponsorblock.ts';
+  extractPayloadVideoId,
+  getTransportControlsRenderer,
+  TRANSPORT_BUTTON_LIST_KEYS,
+} from '../features/player-bar-info.ts';
+import { normalizeVoteCount, setWatchLikeCount } from '../features/return-youtube-dislike.ts';
+import { appendSponsorBlockTimelyActions, onSponsorBlockSegmentsReady } from '../features/sponsorblock.ts';
 import { readFormattedText } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 import { injectChapters as injectChaptersFromChapters } from './chapters.ts';
-import {
-  TRANSPORT_BUTTON_LIST_KEYS,
-  extractPayloadVideoId,
-  getTransportControlsRenderer,
-} from '../features/player-bar-info.ts';
 
 export { installTransportControlsStyles, transformTransportControls } from '../features/player-bar-info.ts';
 

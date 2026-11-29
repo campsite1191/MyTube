@@ -414,7 +414,10 @@ export function appendSponsorBlockTimelyActions(target: unknown[], segments: rea
   }
 }
 
-export function appendSponsorBlockHighlightButton(promotedActions: unknown[], segments: readonly SponsorBlockSegment[]): void {
+export function appendSponsorBlockHighlightButton(
+  promotedActions: unknown[],
+  segments: readonly SponsorBlockSegment[]
+): void {
   const alreadyPresent = promotedActions.some(
     (entry) => isRecord(entry) && entry.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT'
   );

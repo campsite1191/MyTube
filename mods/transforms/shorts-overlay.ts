@@ -1,3 +1,4 @@
+import { setShortsOverlayStats } from '../features/return-youtube-dislike.ts';
 import {
   adjustOverlayEnrichmentSuppression,
   extractShortsMetadataFromReel,
@@ -6,7 +7,6 @@ import {
   readHeaderRenderer,
   suppressOverlayEnrichmentCount,
 } from '../features/shorts-data.ts';
-import { setShortsOverlayStats } from '../features/return-youtube-dislike.ts';
 import { readFormattedText, VIDEO_ID_RE } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
