@@ -380,9 +380,9 @@ describe('shorts-data', () => {
       INNERTUBE_CONTEXT_CLIENT_VERSION: '2.0',
     });
 
-    globals.fetch = (async () => ({ ok: false, status: 404 })) as typeof fetch;
+    globals.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch;
     assert.equal(await fetchShortsMetadata('notOkVid01', new AbortController()), null);
-    assert.equal(shortsMetadataCache.has('notOkVid01'), false);
+    assert.equal(shortsMetadataCache.get('notOkVid01'), undefined);
 
     globals.fetch = (async () => {
       throw new Error('network down');
@@ -390,10 +390,7 @@ describe('shorts-data', () => {
     assert.equal(await fetchShortsMetadata('throwVid01', new AbortController()), null);
 
     const before = suppressOverlayEnrichmentCount;
-    globals.fetch = (async () => ({
-      ok: true,
-      text: async () => 'this is not json',
-    })) as typeof fetch;
+    globals.fetch = (async () => new Response('this is not json', { status: 200 })) as typeof fetch;
     assert.equal(await fetchShortsMetadata('badJson01', new AbortController()), null);
     assert.equal(suppressOverlayEnrichmentCount, before);
   });
@@ -413,10 +410,10 @@ describe('shorts-data', () => {
       INNERTUBE_CONTEXT_CLIENT_NAME: 'WEB',
       INNERTUBE_CONTEXT_CLIENT_VERSION: '2.0',
     });
-    globals.fetch = (async () => ({
-      ok: true,
-      text: async () => JSON.stringify(makeReelPayload('abortVid01', '500 views', '1 day ago')),
-    })) as typeof fetch;
+    globals.fetch = (async () =>
+      new Response(JSON.stringify(makeReelPayload('abortVid01', '500 views', '1 day ago')), {
+        status: 200,
+      })) as typeof fetch;
 
     const controller = new AbortController();
     controller.abort();
@@ -440,10 +437,10 @@ describe('shorts-data', () => {
       INNERTUBE_CONTEXT_CLIENT_NAME: 'WEB',
       INNERTUBE_CONTEXT_CLIENT_VERSION: '2.0',
     });
-    globals.fetch = (async () => ({
-      ok: true,
-      text: async () => JSON.stringify(makeReelPayload('replaced01', '500 views', '1 day ago')),
-    })) as typeof fetch;
+    globals.fetch = (async () =>
+      new Response(JSON.stringify(makeReelPayload('replaced01', '500 views', '1 day ago')), {
+        status: 200,
+      })) as typeof fetch;
 
     const pending = fetchShortsMetadata('replaced01', new AbortController());
     const sentinel = Promise.resolve(null);
