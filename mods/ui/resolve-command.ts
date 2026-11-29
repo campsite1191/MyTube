@@ -3,6 +3,7 @@ import { getFeedbackPanelTokens, requestNextAndNavigateChannel, sendFeedbackToke
 import { isPlaybackPageActive } from '../core/lifecycle.ts';
 import { findResolveCommandHost, registerCommandDispatcher, showToast } from '../core/yttv-bridge.ts';
 import { patchAutoTranslateCommand } from '../features/more-subtitles.ts';
+import { handleSponsorBlockSkipAction } from '../features/sponsorblock.ts';
 import type { FormattedText, InnertubeCommand } from '../types/innertube.ts';
 import { compactInPlace } from '../utils/feed-helpers.ts';
 import {
@@ -283,14 +284,9 @@ export function patchResolveCommand(): void {
 async function customAction(action: string, parameters?: unknown): Promise<void> {
   const params = isRecord(parameters) ? parameters : undefined;
   switch (action) {
-    case 'SKIP': {
-      document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, which: 27, bubbles: true }));
-      const video = document.querySelector('video');
-      if (video && typeof params?.time === 'number') {
-        video.currentTime = params.time;
-      }
+    case 'SKIP':
+      handleSponsorBlockSkipAction(params);
       break;
-    }
     case 'TT_SPEED_SETTINGS_SHOW':
       speedSettings();
       break;
