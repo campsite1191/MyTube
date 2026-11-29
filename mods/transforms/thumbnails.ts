@@ -154,7 +154,6 @@ const DEARROW_THUMBNAIL_HEIGHT = 640;
  * (Moved verbatim from `applyResolvedDeArrowToItem` in `features/dearrow.ts`;
  * only `resolved.timestamp` became the `timestamp` parameter.)
  */
-// TODO(perf): Avoid allocations in hot paths — the thumbnail prepend creates new arrays per item; reuse or avoid spreading where possible.
 export function applyDeArrowThumbnailToItem(
   feedItem: FeedItem,
   videoId: string,
@@ -214,14 +213,13 @@ export function applyDeArrowThumbnailToItem(
     resolvedThumbnailUrl = url;
     if (thumbnailHandle) {
       if (fallbackThumbnails[0]?.url !== url) {
-        thumbnailHandle.setThumbnails([
-          {
-            url,
-            width,
-            height,
-          },
-          ...fallbackThumbnails,
-        ]);
+        // getThumbnails returns the live list, so prepend into it instead of
+        // allocating a new spread copy per item; only attach the list when the
+        // container had no array yet (fallbackThumbnails is a fresh [] then).
+        fallbackThumbnails.unshift({ url, width, height });
+        if (!Array.isArray(existingThumbnails)) {
+          thumbnailHandle.setThumbnails(fallbackThumbnails);
+        }
       }
     }
   }

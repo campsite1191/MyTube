@@ -1,3 +1,4 @@
+import { scheduleIdleWork } from '../core/idle-scheduler.ts';
 import { NOOP, observeShortsPage } from '../core/lifecycle.ts';
 import type { FeedItem } from '../types/innertube.ts';
 import { unwrapFeedItem } from '../utils/feed-helpers.ts';
@@ -7,6 +8,8 @@ import { fetchShortsMetadata, inFlightShortsMeta, readYtcfgContext } from './sho
 
 const PLACEHOLDER_TEXT = '\u00A0';
 const INITIAL_SHELF_PREFETCH_LIMIT = 6;
+/** Additional tiles (past the first 6) prefetched at idle time, so near-visible tiles are ready before focus. */
+const IDLE_SHELF_PREFETCH_LIMIT = 6;
 const THUMB_VIDEO_ID_RE = /\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\//;
 const SHORT_CARD_SELECTOR = 'ytlr-tile-renderer, yt-lockup-view-model, ytm-shorts-lockup-view-model';
 const SHORT_META_TEXT_SELECTOR =
@@ -199,8 +202,7 @@ function setTargetText(target: Record<string, unknown>, value: string): void {
   }
 }
 
-// TODO(perf): Batch DOM writes — updateMountedTileDom runs per item; batch into one frame.
-function updateMountedTileDom(videoId: string, label: string): void {
+function applyMountedTileDom(videoId: string, label: string): void {
   if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
   for (const thumb of document.querySelectorAll(
     `ytlr-tile-renderer ytlr-thumbnail-details[style*="/${videoId}/"], yt-lockup-view-model image[style*="/${videoId}/"], ytm-shorts-lockup-view-model image[style*="/${videoId}/"]`
@@ -211,6 +213,40 @@ function updateMountedTileDom(videoId: string, label: string): void {
       lineTextEl.textContent = label;
     }
   }
+}
+
+const pendingTileDomLabels = new Map<string, string>();
+let tileDomFlushScheduled = false;
+
+function flushPendingTileDom(): void {
+  tileDomFlushScheduled = false;
+  if (pendingTileDomLabels.size === 0) return;
+  const updates = [...pendingTileDomLabels.entries()];
+  pendingTileDomLabels.clear();
+  for (const [videoId, label] of updates) {
+    applyMountedTileDom(videoId, label);
+  }
+}
+
+function scheduleTileDomFlush(): void {
+  if (tileDomFlushScheduled) return;
+  tileDomFlushScheduled = true;
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(flushPendingTileDom);
+  } else {
+    flushPendingTileDom();
+  }
+}
+
+/**
+ * Queues a mounted-tile DOM update for `videoId`; all updates queued in the
+ * same tick flush together in one requestAnimationFrame, so a batch of
+ * resolved metadata does one DOM pass instead of one per item. The latest
+ * label for a videoId wins.
+ */
+function updateMountedTileDom(videoId: string, label: string): void {
+  pendingTileDomLabels.set(videoId, label);
+  scheduleTileDomFlush();
 }
 
 function yieldBeforeNetworkFetch(): Promise<void> {
@@ -233,11 +269,23 @@ function applyResolvedMetadata(videoId: string, label: string): void {
   updateMountedTileDom(videoId, label);
 }
 
+function fetchAndApplyMetadata(videoId: string, controller: AbortController): Promise<void> {
+  return fetchShortsMetadata(videoId, controller).then((label) => {
+    if (controller.signal.aborted) return;
+    if (label !== null) {
+      applyResolvedMetadata(videoId, label);
+    } else {
+      pendingTileTextTargets.delete(videoId);
+    }
+  });
+}
+
 export function abortPendingShortsMetadataRequests(): void {
   activeNavigationController.abort();
   activeNavigationController = new AbortController();
   inFlightShortsMeta.clear();
   pendingTileTextTargets.clear();
+  pendingTileDomLabels.clear();
 }
 
 /**
@@ -249,6 +297,7 @@ export async function applyShortsFeedMetadata(items: FeedItem[]): Promise<void> 
 
   const controller = activeNavigationController;
   const toFetch = new Set<string>();
+  const idleFetch = new Set<string>();
   const canFetch = Boolean(readYtcfgContext() && typeof fetch === 'function');
 
   for (const entry of items) {
@@ -262,17 +311,24 @@ export async function applyShortsFeedMetadata(items: FeedItem[]): Promise<void> 
     const placeholderTarget = ensureTextTarget(PLACEHOLDER_TEXT);
     if (!placeholderTarget) continue;
 
-    if (toFetch.size < INITIAL_SHELF_PREFETCH_LIMIT) {
+    // Queue the first 6 for the immediate batch and the next 6 for idle
+    // prefetch; register the placeholder target for both so either batch can
+    // update the payload text. Tiles past 12 keep focusin-only behavior.
+    if (toFetch.has(videoId) || idleFetch.has(videoId)) {
+      // Already queued; just register the target below.
+    } else if (toFetch.size < INITIAL_SHELF_PREFETCH_LIMIT) {
       toFetch.add(videoId);
+    } else if (idleFetch.size < IDLE_SHELF_PREFETCH_LIMIT) {
+      idleFetch.add(videoId);
+    } else {
+      continue;
     }
-    if (toFetch.has(videoId)) {
-      let targetSet = pendingTileTextTargets.get(videoId);
-      if (!targetSet) {
-        targetSet = new Set();
-        pendingTileTextTargets.set(videoId, targetSet);
-      }
-      targetSet.add(placeholderTarget);
+    let targetSet = pendingTileTextTargets.get(videoId);
+    if (!targetSet) {
+      targetSet = new Set();
+      pendingTileTextTargets.set(videoId, targetSet);
     }
+    targetSet.add(placeholderTarget);
   }
 
   if (toFetch.size === 0) return;
@@ -281,18 +337,16 @@ export async function applyShortsFeedMetadata(items: FeedItem[]): Promise<void> 
   await yieldBeforeNetworkFetch();
   if (controller.signal.aborted) return;
 
-  await Promise.all(
-    [...toFetch].map((videoId) =>
-      fetchShortsMetadata(videoId, controller).then((label) => {
-        if (controller.signal.aborted) return;
-        if (label !== null) {
-          applyResolvedMetadata(videoId, label);
-        } else {
-          pendingTileTextTargets.delete(videoId);
-        }
-      })
-    )
-  );
+  await Promise.all([...toFetch].map((videoId) => fetchAndApplyMetadata(videoId, controller)));
+
+  // Prefetch the near-visible tiles (7-12) at idle time, cancelled on navigation.
+  if (idleFetch.size > 0) {
+    scheduleIdleWork(() => {
+      for (const videoId of idleFetch) {
+        void fetchAndApplyMetadata(videoId, controller);
+      }
+    }, controller.signal);
+  }
 }
 
 /**
@@ -305,7 +359,6 @@ export function installShortsMetadata(): () => void {
 
   const targetWindow = window;
   const targetDoc = document;
-  // TODO(perf): Defer off-screen Shorts metadata — already on focusin; extend to idle-time prefetch for near-visible tiles.
   const onFocusIn = (event: FocusEvent): void => {
     const target = event.target instanceof Element ? event.target.closest(SHORT_CARD_SELECTOR) : null;
     if (!target) return;

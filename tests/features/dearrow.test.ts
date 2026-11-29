@@ -909,4 +909,136 @@ describe('installDeArrow lifecycle and edge cases', () => {
 
     await applyDeArrowBranding([createTileFeedItem({ contentId: 'nullDe00001' }).entry]);
   });
+
+  test('batches mounted DOM writes into one requestAnimationFrame and clears them on abort', async (t) => {
+    abortPendingDeArrowRequests();
+    const globals = globalThis as Record<string, unknown>;
+    const prevDocument = globals.document;
+    const prevRaf = globals.requestAnimationFrame;
+
+    const queriedSelectors: string[] = [];
+    let rafCallbacks: Array<() => void> = [];
+    globals.requestAnimationFrame = (cb: () => void) => {
+      rafCallbacks.push(cb);
+      return rafCallbacks.length;
+    };
+
+    const titleA = { textContent: 'Old A' };
+    const titleB = { textContent: 'Old B' };
+    const cardA = { querySelector: () => titleA };
+    const cardB = { querySelector: () => titleB };
+    const thumbA = {
+      tagName: 'YTLR-THUMBNAIL-DETAILS',
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/batchVidA01/hq720.jpg?v=1")' },
+      closest: () => cardA,
+    };
+    const thumbB = {
+      tagName: 'YTLR-THUMBNAIL-DETAILS',
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/batchVidB01/hq720.jpg?v=1")' },
+      closest: () => cardB,
+    };
+    globals.document = {
+      querySelectorAll: (sel: string) => {
+        queriedSelectors.push(sel);
+        if (sel.includes('/batchVidA01/')) return [thumbA];
+        if (sel.includes('/batchVidB01/')) return [thumbB];
+        return [];
+      },
+    };
+
+    t.after(() => {
+      abortPendingDeArrowRequests();
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      if (prevRaf === undefined) delete globals.requestAnimationFrame;
+      else globals.requestAnimationFrame = prevRaf;
+    });
+
+    // Two updates in the same tick schedule a single frame; nothing touches the DOM yet.
+    const itemA = createTileFeedItem({
+      contentId: 'batchVidA01',
+      onSelectCommand: { watchEndpoint: { videoId: 'batchVidA01' } },
+    });
+    const itemB = createTileFeedItem({
+      contentId: 'batchVidB01',
+      onSelectCommand: { watchEndpoint: { videoId: 'batchVidB01' } },
+    });
+    applyDeArrowBrandingToItem(itemA.entry, 'batchVidA01', { titles: [{ title: 'Title A', votes: 5 }] });
+    applyDeArrowBrandingToItem(itemB.entry, 'batchVidB01', { titles: [{ title: 'Title B', votes: 5 }] });
+    assert.equal(queriedSelectors.length, 0);
+    assert.equal(rafCallbacks.length, 1);
+    assert.equal(titleA.textContent, 'Old A');
+
+    // The single frame applies both.
+    rafCallbacks[0]?.();
+    assert.equal(queriedSelectors.length, 2);
+    assert.equal(titleA.textContent, 'Title A');
+    assert.equal(titleB.textContent, 'Title B');
+
+    // Abort clears a pending frame so stale writes never run.
+    rafCallbacks = [];
+    applyDeArrowBrandingToItem(itemA.entry, 'batchVidA01', { titles: [{ title: 'Stale', votes: 5 }] });
+    assert.equal(rafCallbacks.length, 1);
+    const before = queriedSelectors.length;
+    abortPendingDeArrowRequests();
+    rafCallbacks[0]?.();
+    assert.equal(queriedSelectors.length, before);
+    assert.equal(titleA.textContent, 'Title A');
+  });
+
+  test('defers branding past the first viewport to idle time', async (t) => {
+    abortPendingDeArrowRequests();
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevFetch = globals.fetch;
+
+    let idleCallback: (() => void) | undefined;
+    globals.window = {
+      requestIdleCallback: (cb: () => void) => {
+        idleCallback = cb;
+        return 1;
+      },
+    };
+
+    const ids = Array.from({ length: 13 }, (_, i) => `vid${String(i + 1).padStart(8, '0')}`);
+    const brandingMap: Record<string, { titles: Array<{ title: string; votes: number }> }> = {};
+    for (const id of ids) {
+      brandingMap[id] = { titles: [{ title: `Clean ${id}`, votes: 5 }] };
+    }
+    globals.fetch = (async () =>
+      new Response(JSON.stringify(brandingMap), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })) as typeof fetch;
+
+    t.after(() => {
+      abortPendingDeArrowRequests();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      globals.fetch = prevFetch;
+    });
+
+    const items = ids.map(
+      (id) => createTileFeedItem({ contentId: id, onSelectCommand: { watchEndpoint: { videoId: id } } }).entry
+    );
+    await applyDeArrowBranding(items);
+
+    // The first 12 are branded immediately; the 13th waits for idle time.
+    assert.equal(typeof idleCallback, 'function');
+    for (let i = 0; i < 12; i++) {
+      const tile = items[i] as {
+        tileRenderer?: { metadata?: { tileMetadataRenderer?: { title?: { simpleText?: string } } } };
+      };
+      assert.equal(tile.tileRenderer?.metadata?.tileMetadataRenderer?.title?.simpleText, `Clean ${ids[i]}`);
+    }
+    const lastTile = items[12] as {
+      tileRenderer?: { metadata?: { tileMetadataRenderer?: { title?: { simpleText?: string } } } };
+    };
+    assert.equal(lastTile.tileRenderer?.metadata?.tileMetadataRenderer?.title?.simpleText, 'Original Tile Title');
+
+    // The idle callback brands the deferred tile.
+    idleCallback?.();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(lastTile.tileRenderer?.metadata?.tileMetadataRenderer?.title?.simpleText, `Clean ${ids[12]}`);
+  });
 });

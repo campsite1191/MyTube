@@ -1196,4 +1196,247 @@ describe('shorts-metadata', () => {
     assert.equal(extractShortsVideoId(null), null);
     assert.equal(extractShortsVideoId(undefined), null);
   });
+
+  test('prefetches near-visible tiles at idle time and leaves the rest for focusin', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevFetch = globals.fetch;
+
+    const fetchedIds: string[] = [];
+    let idleCallback: (() => void) | undefined;
+    globals.window = {
+      ytcfg: {
+        data_: {
+          INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
+          INNERTUBE_CONTEXT_CLIENT_NAME: 7,
+          INNERTUBE_CONTEXT_CLIENT_VERSION: '7.2026',
+        },
+      },
+      requestIdleCallback: (cb: () => void) => {
+        idleCallback = cb;
+        return 1;
+      },
+    };
+    globals.fetch = async (_url: unknown, init?: { body?: string }) => {
+      const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
+      const vid = parsed.playerRequest?.videoId ?? '';
+      fetchedIds.push(vid);
+      return {
+        ok: true,
+        json: async () => makeReelPayload(vid, '2,500,000 views', '2 weeks ago'),
+      };
+    };
+
+    t.after(() => {
+      abortPendingShortsMetadataRequests();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      globals.fetch = prevFetch;
+    });
+
+    const makeTile = (videoId: string): FeedItem => ({
+      tileRenderer: {
+        style: 'TILE_STYLE_YTLR_SHORTS',
+        contentId: videoId,
+        contentType: 'TILE_CONTENT_TYPE_SHORTS',
+        metadata: { tileMetadataRenderer: { title: { simpleText: 'Short' } } },
+      },
+    });
+    const ids = Array.from({ length: 13 }, (_, i) => `sh${String(i + 1).padStart(9, '0')}`);
+    const items = ids.map((id) => makeTile(id));
+
+    await applyShortsFeedMetadata(items);
+
+    // The first 6 fetch immediately; tiles 7-12 wait for idle time; tile 13 is untouched.
+    assert.deepEqual(fetchedIds, ids.slice(0, 6));
+    assert.equal(typeof idleCallback, 'function');
+
+    idleCallback?.();
+    await new Promise((r) => setTimeout(r, 25));
+    assert.deepEqual(fetchedIds, ids.slice(0, 12));
+
+    // The idle batch applied its labels to the payload text.
+    const seventhTile = items[6];
+    assert.ok(seventhTile);
+    const seventhLines = seventhTile.tileRenderer?.metadata?.tileMetadataRenderer?.lines as Array<{
+      lineRenderer: { items: Array<{ lineItemRenderer: { text: { simpleText: string } } }> };
+    }>;
+    assert.equal(
+      seventhLines?.[0]?.lineRenderer?.items?.[0]?.lineItemRenderer?.text?.simpleText,
+      '2.5M views • 2 weeks ago'
+    );
+  });
+
+  test('batches mounted tile DOM writes into one requestAnimationFrame', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevFetch = globals.fetch;
+    const prevRaf = globals.requestAnimationFrame;
+
+    const fetchedIds: string[] = [];
+    globals.window = {
+      ytcfg: {
+        data_: {
+          INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
+          INNERTUBE_CONTEXT_CLIENT_NAME: 7,
+          INNERTUBE_CONTEXT_CLIENT_VERSION: '7.2026',
+        },
+      },
+    };
+    globals.fetch = async (_url: unknown, init?: { body?: string }) => {
+      const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
+      const vid = parsed.playerRequest?.videoId ?? '';
+      fetchedIds.push(vid);
+      return {
+        ok: true,
+        json: async () => makeReelPayload(vid, '2,500,000 views', '2 weeks ago'),
+      };
+    };
+
+    // First requestAnimationFrame call is the pre-fetch yield (run it); later
+    // calls are DOM flushes (capture them so the batching is observable).
+    let rafCalls = 0;
+    const capturedFlushes: Array<() => void> = [];
+    globals.requestAnimationFrame = (cb: () => void) => {
+      rafCalls++;
+      if (rafCalls === 1) cb();
+      else capturedFlushes.push(cb);
+      return rafCalls;
+    };
+
+    const lineA = { textContent: ' ' };
+    const lineB = { textContent: ' ' };
+    const thumbA = {
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/domTileA001/oar2.jpg")' },
+      closest: () => tileA,
+    };
+    const thumbB = {
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/domTileB001/oar2.jpg")' },
+      closest: () => tileB,
+    };
+    const tileA = {
+      querySelector: (sel: string) => (sel.includes('yt-formatted-string') ? lineA : null),
+    };
+    const tileB = {
+      querySelector: (sel: string) => (sel.includes('yt-formatted-string') ? lineB : null),
+    };
+    globals.document = {
+      querySelectorAll: (sel: string) => {
+        if (sel.includes('/domTileA001/')) return [thumbA];
+        if (sel.includes('/domTileB001/')) return [thumbB];
+        return [];
+      },
+    };
+
+    t.after(() => {
+      abortPendingShortsMetadataRequests();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      globals.fetch = prevFetch;
+      if (prevRaf === undefined) delete globals.requestAnimationFrame;
+      else globals.requestAnimationFrame = prevRaf;
+    });
+
+    const makeTile = (videoId: string): FeedItem => ({
+      tileRenderer: {
+        style: 'TILE_STYLE_YTLR_SHORTS',
+        contentId: videoId,
+        contentType: 'TILE_CONTENT_TYPE_SHORTS',
+        metadata: { tileMetadataRenderer: { title: { simpleText: 'Short' } } },
+      },
+    });
+    await applyShortsFeedMetadata([makeTile('domTileA001'), makeTile('domTileB001')]);
+    assert.deepEqual(fetchedIds, ['domTileA001', 'domTileB001']);
+
+    // Both DOM writes are queued for one frame; neither has run yet.
+    assert.equal(capturedFlushes.length, 1);
+    assert.equal(lineA.textContent, ' ');
+    assert.equal(lineB.textContent, ' ');
+
+    capturedFlushes[0]?.();
+    assert.equal(lineA.textContent, '2.5M views • 2 weeks ago');
+    assert.equal(lineB.textContent, '2.5M views • 2 weeks ago');
+  });
+
+  test('a pending tile DOM flush dropped by abort writes nothing', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevFetch = globals.fetch;
+    const prevRaf = globals.requestAnimationFrame;
+
+    globals.window = {
+      ytcfg: {
+        data_: {
+          INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
+          INNERTUBE_CONTEXT_CLIENT_NAME: 7,
+          INNERTUBE_CONTEXT_CLIENT_VERSION: '7.2026',
+        },
+      },
+    };
+    globals.fetch = async (_url: unknown, init?: { body?: string }) => {
+      const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
+      const vid = parsed.playerRequest?.videoId ?? '';
+      return {
+        ok: true,
+        json: async () => makeReelPayload(vid, '2,500,000 views', '2 weeks ago'),
+      };
+    };
+
+    // First requestAnimationFrame call is the pre-fetch yield (run it); later
+    // calls are DOM flushes (capture them).
+    let rafCalls = 0;
+    const capturedFlushes: Array<() => void> = [];
+    globals.requestAnimationFrame = (cb: () => void) => {
+      rafCalls++;
+      if (rafCalls === 1) cb();
+      else capturedFlushes.push(cb);
+      return rafCalls;
+    };
+
+    const line = { textContent: ' ' };
+    const thumb = {
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/abortTile01/oar2.jpg")' },
+      closest: () => tile,
+    };
+    const tile = {
+      querySelector: (sel: string) => (sel.includes('yt-formatted-string') ? line : null),
+    };
+    globals.document = {
+      querySelectorAll: (sel: string) => (sel.includes('/abortTile01/') ? [thumb] : []),
+    };
+
+    t.after(() => {
+      abortPendingShortsMetadataRequests();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      globals.fetch = prevFetch;
+      if (prevRaf === undefined) delete globals.requestAnimationFrame;
+      else globals.requestAnimationFrame = prevRaf;
+    });
+
+    await applyShortsFeedMetadata([
+      {
+        tileRenderer: {
+          style: 'TILE_STYLE_YTLR_SHORTS',
+          contentId: 'abortTile01',
+          contentType: 'TILE_CONTENT_TYPE_SHORTS',
+          metadata: { tileMetadataRenderer: { title: { simpleText: 'Short' } } },
+        },
+      },
+    ]);
+    assert.equal(capturedFlushes.length, 1);
+    assert.equal(line.textContent, ' ');
+
+    // Abort clears the pending labels before the frame runs, so the flush
+    // finds an empty queue and writes nothing.
+    abortPendingShortsMetadataRequests();
+    capturedFlushes[0]?.();
+    assert.equal(line.textContent, ' ');
+  });
 });

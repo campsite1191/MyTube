@@ -23,6 +23,13 @@ const ITEM_LIST_KEYS = ['horizontalListRenderer', 'gridRenderer', 'shelfListRend
 
 const processedPayloads = new WeakSet<object>();
 
+/**
+ * Feed items already enriched in this pass. The same object can be reached via
+ * several paths (shelf + continuation); fresh JSON always brings new objects,
+ * and the set is weak, so old entries are collected with their payloads.
+ */
+const processedFeedItems = new WeakSet<object>();
+
 function processShelfContentSync(content: unknown, shouldAddPreviews = true): void {
   if (!isRecord(content)) return;
   if (Array.isArray(content.items)) {
@@ -37,12 +44,20 @@ function processShelfContentSync(content: unknown, shouldAddPreviews = true): vo
 }
 
 function enrichFeedItemsSync(items: FeedItem[], shouldAddPreviews = true): FeedItem[] {
+  // Enrich each item object once per pass; the returned list is unchanged.
+  const fresh: FeedItem[] = [];
+  for (const item of items) {
+    if (isRecord(item) && !processedFeedItems.has(item)) {
+      processedFeedItems.add(item);
+      fresh.push(item);
+    }
+  }
   // Fire async metadata enrichments without blocking synchronous feed rendering.
-  void applyDeArrowBranding(items);
-  void applyShortsFeedMetadata(items);
-  upgradeFeedThumbnails(items);
-  addLongPress(items);
-  addPreviews(items, shouldAddPreviews);
+  void applyDeArrowBranding(fresh);
+  void applyShortsFeedMetadata(fresh);
+  upgradeFeedThumbnails(fresh);
+  addLongPress(fresh);
+  addPreviews(fresh, shouldAddPreviews);
   return items;
 }
 
@@ -298,14 +313,30 @@ function stripPlayerNoise(target: Record<string, unknown>): void {
 }
 
 /**
+ * Stages slower than one frame (16ms) are worth a look: the warning names the
+ * stage so a slow transform can be found in production logs without logging
+ * every response.
+ */
+const SLOW_STAGE_MS = 16;
+
+/**
  * Runs one transform stage, logging (with the stage name) and continuing on
  * failure instead of aborting the rest of the pipeline.
  */
 function runStage(name: string, fn: () => void): void {
+  // performance.now exists in Cobalt/Chromium and Node but not every host
+  // (e.g. the e2e vm sandbox); without it the stage runs without timing.
+  const canTime = typeof performance !== 'undefined' && typeof performance.now === 'function';
+  const start = canTime ? performance.now() : 0;
   try {
     fn();
   } catch (error) {
     console.error(`[InnertubeInterceptor] Stage ${name} failed:`, error);
+  } finally {
+    if (canTime) {
+      const elapsed = performance.now() - start;
+      if (elapsed >= SLOW_STAGE_MS) console.warn(`[InnertubeInterceptor] Stage ${name} took ${elapsed.toFixed(1)}ms`);
+    }
   }
 }
 
@@ -313,9 +344,6 @@ function runStage(name: string, fn: () => void): void {
  * Synchronously mutates parsed InnerTube payloads across `fetch` (`Response.json`),
  * `JSON.parse`, and `_yttv` internal JSON parsers without double-processing objects.
  */
-// TODO(perf): Exit early per item — skip non-video tiles and already-processed items; avoid walking the whole response tree when only one section changed.
-// TODO(perf): Don't re-process — if the same feed is transformed twice (navigation/re-render), items get re-walked; dedupe at the transform level like the in-flight fetch dedup.
-// TODO(perf): Profile before optimizing further — add lightweight timing (performance.now) around each transform stage to find what's actually slow.
 export function transformInnertubeResponseSync(r: unknown): unknown {
   if (!isRecord(r) || processedPayloads.has(r) || !hasRelevantInnertubeKey(r)) return r;
 

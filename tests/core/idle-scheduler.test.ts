@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { preconnectOrigins, schedulePostFirstPaint, waitForDomReady } from '../../mods/core/idle-scheduler.ts';
+import {
+  preconnectOrigins,
+  scheduleIdleWork,
+  schedulePostFirstPaint,
+  waitForDomReady,
+} from '../../mods/core/idle-scheduler.ts';
 
 describe('schedulePostFirstPaint', () => {
   test('runs synchronously when window is unavailable (SSR / Node)', () => {
@@ -168,5 +173,99 @@ describe('waitForDomReady', () => {
     listener?.();
     await readyPromise;
     assert.equal(settled, true);
+  });
+});
+
+describe('scheduleIdleWork', () => {
+  test('runs synchronously when window is unavailable', () => {
+    let called = false;
+    scheduleIdleWork(() => {
+      called = true;
+    });
+    assert.equal(called, true);
+  });
+
+  test('does nothing when the signal is already aborted', () => {
+    const controller = new AbortController();
+    controller.abort();
+    let called = false;
+    const cancel = scheduleIdleWork(() => {
+      called = true;
+    }, controller.signal);
+    assert.equal(called, false);
+    // The returned cancel is a no-op for an already-aborted signal; calling it is safe.
+    cancel();
+    assert.equal(called, false);
+  });
+
+  test('uses requestIdleCallback when provided on window and honors cancel', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    let captured: (() => void) | undefined;
+    let idleTimeout: number | undefined;
+    globals.window = {
+      requestIdleCallback: (cb: () => void, opts?: { timeout?: number }) => {
+        captured = cb;
+        idleTimeout = opts?.timeout;
+        return 1;
+      },
+    };
+    t.after(() => {
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+    });
+
+    let called = false;
+    scheduleIdleWork(() => {
+      called = true;
+    });
+    assert.equal(called, false);
+    assert.equal(idleTimeout, 1000);
+    assert.equal(typeof captured, 'function');
+    captured?.();
+    assert.equal(called, true);
+
+    // Cancel prevents a later idle callback from running the task.
+    let called2 = false;
+    let captured2: (() => void) | undefined;
+    globals.window = {
+      requestIdleCallback: (cb: () => void) => {
+        captured2 = cb;
+        return 2;
+      },
+    };
+    const cancel2 = scheduleIdleWork(() => {
+      called2 = true;
+    });
+    cancel2();
+    captured2?.();
+    assert.equal(called2, false);
+  });
+
+  test('falls back to setTimeout when requestIdleCallback is absent and skips on abort', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    globals.window = {};
+    t.after(() => {
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+    });
+
+    const controller = new AbortController();
+    let called = false;
+    scheduleIdleWork(() => {
+      called = true;
+    }, controller.signal);
+    controller.abort();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(called, false);
+
+    // Without abort, the setTimeout fallback runs the task.
+    let called2 = false;
+    scheduleIdleWork(() => {
+      called2 = true;
+    });
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(called2, true);
   });
 });

@@ -22,6 +22,35 @@ export function schedulePostFirstPaint(task: () => void): void {
 }
 
 /**
+ * Schedules non-critical work for idle time: `requestIdleCallback` with a
+ * 1s timeout backstop where available, `setTimeout(0)` otherwise. Returns a
+ * cancel function; aborting `signal` also cancels pending work. Runs
+ * synchronously when there is no window (non-DOM test environments).
+ */
+export function scheduleIdleWork(task: () => void, signal?: AbortSignal): () => void {
+  if (signal?.aborted) return () => {};
+  let cancelled = false;
+  const cancel = (): void => {
+    cancelled = true;
+  };
+  const run = (): void => {
+    if (!cancelled) task();
+  };
+  if (typeof window === 'undefined') {
+    run();
+    return cancel;
+  }
+  const idleWindow = window as unknown as IdleWindow;
+  if (typeof idleWindow.requestIdleCallback === 'function') {
+    idleWindow.requestIdleCallback(run, { timeout: 1000 });
+  } else {
+    setTimeout(run, 0);
+  }
+  signal?.addEventListener('abort', cancel, { once: true });
+  return cancel;
+}
+
+/**
  * Resolves once the DOM has a root/body ready (immediately in non-DOM test
  * environments or when `document.readyState !== 'loading'`).
  */

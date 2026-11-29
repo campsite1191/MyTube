@@ -811,4 +811,89 @@ describe('innertube-response synchronous transforms', () => {
       console.error = origError;
     }
   });
+
+  test('a slow stage logs a warning naming the stage', () => {
+    const origNow = performance.now;
+    const origWarn = console.warn;
+    const warnings: unknown[][] = [];
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args);
+    };
+    // Stage 1 (guide) runs fast (0ms); stage 2 (stripPlayerNoise) takes 25ms.
+    const values = [0, 0, 0, 25];
+    let i = 0;
+    performance.now = () => values[Math.min(i++, values.length - 1)] ?? 0;
+    try {
+      transformInnertubeResponseSync({ contents: { sectionListRenderer: { contents: [] } } });
+      assert.equal(warnings.length, 1);
+      const firstWarning = warnings[0];
+      assert.ok(firstWarning);
+      assert.ok(typeof firstWarning[0] === 'string' && firstWarning[0].includes('stripPlayerNoise'));
+      assert.ok(typeof firstWarning[0] === 'string' && firstWarning[0].includes('took'));
+    } finally {
+      performance.now = origNow;
+      console.warn = origWarn;
+    }
+  });
+
+  test('stages still run (without timing) when performance is unavailable', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const origPerformance = globals.performance;
+    const origWarn = console.warn;
+    const warnings: unknown[][] = [];
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args);
+    };
+    t.after(() => {
+      if (origPerformance === undefined) delete globals.performance;
+      else globals.performance = origPerformance;
+      console.warn = origWarn;
+    });
+
+    const payload = { contents: { sectionListRenderer: { contents: [] } } };
+
+    // performance entirely absent (e.g. a vm sandbox without the API).
+    delete globals.performance;
+    assert.equal(transformInnertubeResponseSync(payload), payload);
+    assert.equal(warnings.length, 0);
+
+    // performance present but without a now() function.
+    globals.performance = {};
+    const payload2 = { contents: { sectionListRenderer: { contents: [] } } };
+    assert.equal(transformInnertubeResponseSync(payload2), payload2);
+    assert.equal(warnings.length, 0);
+  });
+
+  test('the same item object reached via two shelves is enriched once, not stacked twice', () => {
+    const sharedTile = {
+      tileRenderer: {
+        contentId: 'dup123',
+        style: 'TILE_STYLE_YTLR_DEFAULT',
+        onSelectCommand: { watchEndpoint: { videoId: 'dup123' } },
+        header: {
+          tileHeaderRenderer: {
+            thumbnail: {
+              thumbnails: [{ url: 'https://i.ytimg.com/vi/dup123/hqdefault.jpg', width: 480 }],
+            },
+          },
+        },
+      },
+    };
+    const payload = {
+      contents: {
+        sectionListRenderer: {
+          contents: [
+            { shelfRenderer: { content: { horizontalListRenderer: { items: [sharedTile] } } } },
+            { shelfRenderer: { content: { horizontalListRenderer: { items: [sharedTile] } } } },
+          ],
+        },
+      },
+    };
+    transformInnertubeResponseSync(payload);
+    const thumbs = sharedTile.tileRenderer.header.tileHeaderRenderer.thumbnail.thumbnails;
+    // hq720 prepended exactly once (not stacked by a second enrichment pass).
+    assert.equal(thumbs.length, 2);
+    assert.equal(thumbs[0]?.url, 'https://i.ytimg.com/vi/dup123/hq720.jpg?v=1');
+    assert.equal(thumbs[1]?.url, 'https://i.ytimg.com/vi/dup123/hqdefault.jpg');
+  });
 });

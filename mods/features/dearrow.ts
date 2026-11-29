@@ -1,4 +1,5 @@
 import pLimit from 'p-limit';
+import { scheduleIdleWork } from '../core/idle-scheduler.ts';
 import { NOOP, observeShortsPage } from '../core/lifecycle.ts';
 import {
   applyDeArrowThumbnailToItem,
@@ -12,6 +13,14 @@ import { extractShortsVideoId } from './shorts-metadata.ts';
 import { computeSha256HexPrefix } from './sponsorblock.ts';
 
 const MAX_DEARROW_CONCURRENCY = 6;
+
+/**
+ * How many tiles of a batch fetch branding immediately. Roughly a TV
+ * viewport of tiles; the rest are deferred to idle time (see
+ * applyDeArrowBranding) so the visible tiles are not queued behind
+ * off-screen ones.
+ */
+const DEARROW_VISIBLE_BATCH = 12;
 
 interface DeArrowTitleEntry {
   title: string;
@@ -79,8 +88,7 @@ function setFormattedTitle(
   }
 }
 
-// TODO(perf): Batch DOM writes — this queries/writes the DOM per item; batch into a single requestAnimationFrame to avoid layout thrash.
-function updateMountedDeArrowDom(videoId: string, title: string | null, thumbnailUrl: string | null): void {
+function applyMountedDeArrowDom(videoId: string, title: string | null, thumbnailUrl: string | null): void {
   if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
   if (!VIDEO_ID_RE.test(videoId)) return;
 
@@ -98,6 +106,45 @@ function updateMountedDeArrowDom(videoId: string, title: string | null, thumbnai
     }
     applyDeArrowThumbnailToMountedElement(thumb, videoId, thumbnailUrl);
   }
+}
+
+interface PendingDomUpdate {
+  title: string | null;
+  thumbnailUrl: string | null;
+}
+
+const pendingDomUpdates = new Map<string, PendingDomUpdate>();
+let domFlushScheduled = false;
+
+function flushPendingDomUpdates(): void {
+  domFlushScheduled = false;
+  if (pendingDomUpdates.size === 0) return;
+  const updates = [...pendingDomUpdates.entries()];
+  pendingDomUpdates.clear();
+  for (const [videoId, update] of updates) {
+    applyMountedDeArrowDom(videoId, update.title, update.thumbnailUrl);
+  }
+}
+
+function scheduleDomFlush(): void {
+  if (domFlushScheduled) return;
+  domFlushScheduled = true;
+  if (typeof requestAnimationFrame === 'function') {
+    requestAnimationFrame(flushPendingDomUpdates);
+  } else {
+    flushPendingDomUpdates();
+  }
+}
+
+/**
+ * Queues a mounted-DOM update for `videoId`; all updates queued in the same
+ * tick flush together in one requestAnimationFrame, so a batch of resolved
+ * branding does one DOM pass instead of one per item. The latest update for
+ * a videoId wins.
+ */
+function updateMountedDeArrowDom(videoId: string, title: string | null, thumbnailUrl: string | null): void {
+  pendingDomUpdates.set(videoId, { title, thumbnailUrl });
+  scheduleDomFlush();
 }
 
 /** Distills raw DeArrow branding arrays into the winning `{ title, timestamp }` pair. */
@@ -122,7 +169,62 @@ export function resolveDeArrowBranding(branding: DeArrowBrandingResponse): Resol
   return title === null && timestamp === null ? EMPTY_RESOLVED_BRANDING : { title, timestamp };
 }
 
-// TODO(perf): Avoid allocations in hot paths — reduce object/array allocations here to cut GC pauses.
+function fetchAndApplyBranding(
+  entry: FeedItem,
+  videoId: string,
+  isShorts: boolean,
+  controller: AbortController
+): Promise<void> {
+  return fetchBrandingForVideo(videoId, controller).then((resolved) => {
+    if (!controller.signal.aborted && resolved && resolved !== EMPTY_RESOLVED_BRANDING) {
+      applyResolvedDeArrowToItem(entry, videoId, resolved, true, isShorts);
+    }
+  });
+}
+
+/**
+ * Fetches and applies DeArrow replacement titles and thumbnails across a batch of feed items.
+ * The first viewport of tiles fetches immediately; the rest are deferred to
+ * idle time (cancelled on navigation) so they never queue behind visible tiles.
+ */
+export async function applyDeArrowBranding(items: FeedItem[]): Promise<void> {
+  if (!Array.isArray(items)) return;
+
+  const requestController = activeNavigationController;
+  const immediate: Promise<void>[] = [];
+  const deferred: Array<{ entry: FeedItem; videoId: string; isShorts: boolean }> = [];
+  let index = 0;
+  for (const entry of items) {
+    // Shorts are DeArrow-eligible too (titles + vertical thumbnails); they
+    // just need a different videoId extraction than regular tiles.
+    let videoId = extractVideoIdForThumbnail(entry);
+    let isShorts = false;
+    if (!videoId) {
+      videoId = extractShortsVideoId(entry);
+      isShorts = videoId !== null;
+    }
+    if (!videoId) continue;
+
+    if (index < DEARROW_VISIBLE_BATCH) {
+      immediate.push(fetchAndApplyBranding(entry, videoId, isShorts, requestController));
+    } else {
+      deferred.push({ entry, videoId, isShorts });
+    }
+    index++;
+  }
+
+  if (deferred.length > 0) {
+    scheduleIdleWork(() => {
+      for (const task of deferred) {
+        void fetchAndApplyBranding(task.entry, task.videoId, task.isShorts, requestController);
+      }
+    }, requestController.signal);
+  }
+
+  if (immediate.length === 0) return;
+  await Promise.all(immediate);
+}
+
 function applyResolvedDeArrowToItem(
   entry: FeedItem,
   videoId: string,
@@ -165,6 +267,7 @@ export function abortPendingDeArrowRequests(): void {
   activeNavigationController.abort();
   activeNavigationController = new AbortController();
   inFlightDeArrow.clear();
+  pendingDomUpdates.clear();
 }
 
 function fetchBrandingForVideo(videoId: string, controller: AbortController): Promise<ResolvedDeArrowBranding | null> {
@@ -220,41 +323,6 @@ function fetchBrandingForVideo(videoId: string, controller: AbortController): Pr
  */
 export function fetchDeArrowBranding(videoId: string): Promise<ResolvedDeArrowBranding | null> {
   return fetchBrandingForVideo(videoId, activeNavigationController);
-}
-
-/**
- * Fetches and applies DeArrow replacement titles and thumbnails across a batch of feed items.
- */
-// TODO(perf): Defer off-screen work — only fetch branding for visible tiles; defer off-screen tiles to idle time instead of blocking the response transform.
-export async function applyDeArrowBranding(items: FeedItem[]): Promise<void> {
-  if (!Array.isArray(items)) return;
-
-  const requestController = activeNavigationController;
-  const tasks: Array<{ entry: FeedItem; videoId: string; isShorts: boolean }> = [];
-  for (const entry of items) {
-    // Shorts are DeArrow-eligible too (titles + vertical thumbnails); they
-    // just need a different videoId extraction than regular tiles.
-    let videoId = extractVideoIdForThumbnail(entry);
-    let isShorts = false;
-    if (!videoId) {
-      videoId = extractShortsVideoId(entry);
-      isShorts = videoId !== null;
-    }
-    if (!videoId) continue;
-
-    tasks.push({ entry, videoId, isShorts });
-  }
-  if (tasks.length === 0) return;
-
-  await Promise.all(
-    tasks.map((task) =>
-      fetchBrandingForVideo(task.videoId, requestController).then((resolved) => {
-        if (!requestController.signal.aborted && resolved && resolved !== EMPTY_RESOLVED_BRANDING) {
-          applyResolvedDeArrowToItem(task.entry, task.videoId, resolved, true, task.isShorts);
-        }
-      })
-    )
-  );
 }
 
 let deArrowInstalled = false;
