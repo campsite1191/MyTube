@@ -18,12 +18,12 @@ const NON_VIDEO_TILE_CONTENT_TYPES = new Set([
   'TILE_CONTENT_TYPE_VIDEO_AD',
 ]);
 
-export interface ThumbnailListHandle {
+interface ThumbnailListHandle {
   getThumbnails: () => Thumbnail[] | undefined;
   setThumbnails: (thumbnails: Thumbnail[]) => void;
 }
 
-export function getThumbnailListHandle(feedItem: FeedItem): ThumbnailListHandle | null {
+function getThumbnailListHandle(feedItem: FeedItem): ThumbnailListHandle | null {
   const thumbnailContainer = feedItem.tileRenderer?.header?.tileHeaderRenderer?.thumbnail;
   if (thumbnailContainer) {
     return {

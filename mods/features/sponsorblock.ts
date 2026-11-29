@@ -65,7 +65,7 @@ export const BAR_TYPES: Readonly<Record<string, SponsorBlockBarType>> = Object.f
   ])
 );
 
-export function resolveSegmentActionType(segment: Pick<SponsorBlockSegment, 'actionType' | 'category'>): string {
+function resolveSegmentActionType(segment: Pick<SponsorBlockSegment, 'actionType' | 'category'>): string {
   return segment.actionType ?? (segment.category === 'poi_highlight' ? 'poi' : 'skip');
 }
 
