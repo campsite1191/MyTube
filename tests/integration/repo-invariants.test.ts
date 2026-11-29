@@ -155,7 +155,7 @@ describe('Repository, patch & CI workflow invariants', () => {
     assert.equal(patch10.includes('player_components_factory.cc'), false);
   });
 
-  test('[P10] enables Cobalt/foreground memory pressure without evicting MemoryCache, preserves --disable-quic and kSmallerInterestArea, and caps 4K/V8 memory ceilings', () => {
+  test('[P10] enables Cobalt/foreground memory pressure without evicting MemoryCache, preserves --disable-quic and kSmallerInterestArea, keeps the upstream 4K video buffer budget, and caps the V8 memory ceiling', () => {
     const patch02 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '02-disable-splash-and-telemetry.patch'), 'utf8');
     const patch06 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '06-java-switches-tuning.patch'), 'utf8');
     const patch10 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '10-media-hdr-aaudio-cache-tuning.patch'), 'utf8');
@@ -173,7 +173,7 @@ describe('Repository, patch & CI workflow invariants', () => {
     assert.equal(patch10.includes('base::features::kCobaltEnableModerateMemoryPressure.name'), true);
     assert.equal(patch10.includes('+      blink::features::kEvictMemoryCacheOnCriticalMemoryPressure'), false);
     assert.equal(patch10.includes('-               features::kSmallerInterestArea.name,'), false);
-    assert.equal(patch10.includes('constexpr int kVideoBufferBudget4KHdr = 100 * 1024 * 1024;'), true);
+    assert.equal(patch10.includes('constexpr int kVideoBufferBudget4KHdr = 100 * 1024 * 1024;'), false);
     assert.equal(patch11.includes('-  auto enable_feature_if_set'), false);
   });
 
