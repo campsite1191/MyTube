@@ -3,7 +3,7 @@ import { installInnertubeInterceptor } from './core/innertube-interceptor.ts';
 import { installDeArrow } from './features/dearrow.ts';
 import { installDisableWhosWatching } from './features/disable-whos-watching.ts';
 import { installHdStoryboard } from './features/hd-storyboard.ts';
-import { installPlayerBarInfo } from './features/player-bar-info.ts';
+import { installPlayerBarInfo, installTransportControlsStyles } from './features/player-bar-info.ts';
 import {
   installPreferredVideoQuality,
   seedPreferredAudioStorage,
@@ -14,7 +14,6 @@ import { installRewindOnPause } from './features/rewind-on-pause.ts';
 import { installShortsMetadata } from './features/shorts-metadata.ts';
 import { installSponsorBlock } from './features/sponsorblock.ts';
 import { transformInnertubeResponseSync } from './transforms/innertube-response.ts';
-import { installTransportControlsStyles } from './transforms/player-overlays.ts';
 import { installThumbnailErrorFallback } from './transforms/thumbnails.ts';
 import { initClock } from './ui/clock.ts';
 import { installUiHooks } from './ui/ui.ts';
