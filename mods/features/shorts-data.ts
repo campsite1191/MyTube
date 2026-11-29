@@ -97,7 +97,7 @@ function readViewsFromDescription(descHeader: Record<string, unknown> | undefine
   return null;
 }
 
-function readHeaderRenderer(payload: unknown): Record<string, unknown> | null {
+export function readHeaderRenderer(payload: unknown): Record<string, unknown> | null {
   return readRecordPath(
     payload,
     'overlay',
