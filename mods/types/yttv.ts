@@ -62,13 +62,5 @@ declare global {
       };
       [key: string]: unknown;
     };
-    h5vcc?: {
-      system?: {
-        onMemoryPressure?: {
-          addListener?: (cb: () => void) => void;
-        };
-      };
-      [key: string]: unknown;
-    };
   }
 }

@@ -335,7 +335,6 @@ function createE2EHarness(t: TestContext) {
   const xhrCalls: Array<{ body: unknown }> = [];
   const resolvedCommands: unknown[] = [];
   const executedActions: string[] = [];
-  const pressureListeners: Array<() => void> = [];
   const localStorageMap = new Map<string, string>([
     [
       'yt.leanback.default::recurring_actions',
@@ -558,13 +557,6 @@ function createE2EHarness(t: TestContext) {
     addEventListener: windowEvents.addEventListener,
     removeEventListener: windowEvents.removeEventListener,
     dispatchEvent: windowEvents.dispatchEvent,
-    h5vcc: {
-      system: {
-        onMemoryPressure: {
-          addListener: (cb: () => void) => pressureListeners.push(cb),
-        },
-      },
-    },
   };
 
   class MockCSSStyleSheet {
@@ -665,7 +657,6 @@ function createE2EHarness(t: TestContext) {
     xhrCalls,
     resolvedCommands,
     executedActions,
-    pressureListeners,
     createEl,
     flushMutations,
     MockXMLHttpRequest,
@@ -688,14 +679,12 @@ describe('End-to-end userscript bundle lifecycle', () => {
       xhrCalls,
       resolvedCommands,
       executedActions,
-      pressureListeners,
       createEl,
       MockXMLHttpRequest,
     } = createE2EHarness(t);
 
     // 1. Run bundled userscript at true document-start (null body/head/_yttv)
     assert.doesNotThrow(() => vm.runInContext(bundleSource, context));
-    assert.equal(pressureListeners.length, 1);
 
     // YouTube inline shell config scripts run after document-start and must receive HD storyboard flags.
     vm.runInContext(
@@ -1177,9 +1166,6 @@ describe('End-to-end userscript bundle lifecycle', () => {
       true,
       'All Watch DOM observers must disconnect cleanly on exit'
     );
-
-    // Verify Memory pressure listener executes cleanly
-    assert.doesNotThrow(() => pressureListeners[0]?.());
   });
 
   test('[M1] cleans up Shorts observers when exiting WEB_PAGE_TYPE_SHORTS back to Home without hashchange', async (t) => {

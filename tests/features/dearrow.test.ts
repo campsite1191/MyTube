@@ -8,7 +8,6 @@ import {
   installDeArrow,
   resolveDeArrowBranding,
   selectHighestVotedEntry,
-  setupMemoryPressureListener,
 } from '../../mods/features/dearrow.ts';
 import type { FeedItem, LockupViewModel, TileRenderer } from '../../mods/types/innertube.ts';
 
@@ -492,11 +491,10 @@ describe('DeArrow branding helpers', () => {
     }
   });
 
-  test('updates TV tile DOM without Image probes or desktop selectors and wires memory pressure', async (t) => {
+  test('updates TV tile DOM without Image probes or desktop selectors', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevDocument = globals.document;
-    const prevWindow = globals.window;
     const prevImage = globals.Image;
     const prevFetch = globals.fetch;
 
@@ -534,26 +532,10 @@ describe('DeArrow branding helpers', () => {
         { status: 200 }
       )) as typeof fetch;
 
-    const pressureListeners: Array<() => void> = [];
-    const origWarn = console.warn;
-    console.warn = () => {};
-    globals.window = {
-      h5vcc: {
-        system: {
-          onMemoryPressure: {
-            addListener: (cb: () => void) => pressureListeners.push(cb),
-          },
-        },
-      },
-    };
-
     t.after(() => {
-      console.warn = origWarn;
       abortPendingDeArrowRequests();
       if (prevDocument === undefined) delete globals.document;
       else globals.document = prevDocument;
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
       if (prevImage === undefined) delete globals.Image;
       else globals.Image = prevImage;
       globals.fetch = prevFetch;
@@ -587,10 +569,8 @@ describe('DeArrow branding helpers', () => {
     await applyDeArrowBranding([probeTile.entry]);
     assert.equal(queriedSelectors.length, 2);
 
-    // Memory pressure aborts in-flight fetches; a fresh pass refetches and queries the DOM again.
-    setupMemoryPressureListener();
-    assert.equal(pressureListeners.length, 1);
-    pressureListeners[0]?.();
+    // Aborting in-flight fetches means a fresh pass refetches and queries the DOM again.
+    abortPendingDeArrowRequests();
     await applyDeArrowBranding([probeTile.entry]);
     assert.equal(queriedSelectors.length, 3);
   });
@@ -839,15 +819,11 @@ describe('installDeArrow lifecycle and edge cases', () => {
     winlessCleanup();
   });
 
-  test('covers missing window guard, item/DOM edges, and aborted/null DeArrow responses', async (t) => {
+  test('covers item/DOM edges, and aborted/null DeArrow responses', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
     const prevDocument = globals.document;
     const prevFetch = globals.fetch;
-
-    delete globals.window;
-    setupMemoryPressureListener();
 
     applyDeArrowBrandingToItem(null as unknown as FeedItem, 'vid12345678', {
       titles: [{ title: 'NullEntry', votes: 1 }],
@@ -912,8 +888,6 @@ describe('installDeArrow lifecycle and edge cases', () => {
 
     t.after(() => {
       abortPendingDeArrowRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
       if (prevDocument === undefined) delete globals.document;
       else globals.document = prevDocument;
       globals.fetch = prevFetch;

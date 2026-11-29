@@ -8,7 +8,7 @@ import {
 import type { FeedItem, FormattedText } from '../types/innertube.ts';
 import { unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { VIDEO_ID_RE } from '../utils/innertube-ast.ts';
-import { abortPendingShortsMetadataRequests, extractShortsVideoId } from './shorts-metadata.ts';
+import { extractShortsVideoId } from './shorts-metadata.ts';
 import { computeSha256HexPrefix } from './sponsorblock.ts';
 
 const MAX_DEARROW_CONCURRENCY = 6;
@@ -160,23 +160,11 @@ export function applyDeArrowBrandingToItem(
   }
 }
 
-/** Aborts in-flight and queued DeArrow requests (e.g. on navigation or memory pressure). */
+/** Aborts in-flight and queued DeArrow requests (e.g. on navigation). */
 export function abortPendingDeArrowRequests(): void {
   activeNavigationController.abort();
   activeNavigationController = new AbortController();
   inFlightDeArrow.clear();
-}
-
-/** Registers Cobalt's `h5vcc.system.onMemoryPressure` listener to abort in-flight DeArrow and Shorts fetches cleanly. */
-export function setupMemoryPressureListener(): void {
-  const onMemoryPressure = typeof window !== 'undefined' ? window.h5vcc?.system?.onMemoryPressure : undefined;
-  if (typeof onMemoryPressure?.addListener === 'function') {
-    onMemoryPressure.addListener(() => {
-      console.warn('Memory pressure detected, aborting in-flight fetches...');
-      abortPendingDeArrowRequests();
-      abortPendingShortsMetadataRequests();
-    });
-  }
 }
 
 function fetchBrandingForVideo(videoId: string, controller: AbortController): Promise<ResolvedDeArrowBranding | null> {
@@ -272,16 +260,14 @@ export async function applyDeArrowBranding(items: FeedItem[]): Promise<void> {
 let deArrowInstalled = false;
 
 /**
- * Installs DeArrow lifecycle hooks: memory pressure abort and aborting
- * pending requests on hash navigation or Shorts entry. The Shorts-entry abort
- * only cancels in-flight feed fetches; a reel title fetch started after the
- * reel opens uses the fresh navigation controller.
+ * Installs DeArrow lifecycle hooks: aborting pending requests on hash
+ * navigation or Shorts entry. The Shorts-entry abort only cancels in-flight
+ * feed fetches; a reel title fetch started after the reel opens uses the
+ * fresh navigation controller.
  */
 export function installDeArrow(): () => void {
   if (deArrowInstalled || typeof document === 'undefined') return NOOP;
   deArrowInstalled = true;
-
-  setupMemoryPressureListener();
 
   const stopShortsObserver = observeShortsPage((active) => {
     if (active) abortPendingDeArrowRequests();
