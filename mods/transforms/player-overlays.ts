@@ -1,11 +1,12 @@
-import { t } from '../core/i18n.ts';
 import { getActiveWatchVideoId } from '../core/lifecycle.ts';
 import { injectCss } from '../core/styles.ts';
 import { dispatchYttvCommand } from '../core/yttv-bridge.ts';
 import { normalizeVoteCount, setWatchLikeCount } from '../features/return-youtube-dislike.ts';
-import type { SponsorBlockSegment } from '../features/sponsorblock.ts';
-import { onSponsorBlockSegmentsReady, resolveSegmentActionType } from '../features/sponsorblock.ts';
-import { buttonRenderer, timelyAction } from '../ui/yt-ui.ts';
+import {
+  appendSponsorBlockHighlightButton,
+  appendSponsorBlockTimelyActions,
+  onSponsorBlockSegmentsReady,
+} from '../features/sponsorblock.ts';
 import {
   hasReportOrFeedbackEndpointNode,
   isReportOrFeedbackIcon,
@@ -126,52 +127,6 @@ function extractPayloadVideoId(r: Record<string, unknown>): string | null {
     (typeof playerDetails?.videoId === 'string' && playerDetails.videoId) ||
     getActiveWatchVideoId()
   );
-}
-
-function appendSponsorBlockTimelyActions(target: unknown[], segments: readonly SponsorBlockSegment[]): void {
-  for (const segment of segments) {
-    if (resolveSegmentActionType(segment) !== 'skip') continue;
-    target.push(
-      timelyAction(
-        t('sponsorblock.toasts.skip', { segment: t(`sponsorblock.segments.${segment.category}`) }),
-        'SKIP_NEXT',
-        {
-          clickTrackingParams: null,
-          showEngagementPanelEndpoint: {
-            customAction: {
-              action: 'SKIP',
-              parameters: { time: segment.segment[1] },
-            },
-          },
-        },
-        segment.segment[0] * 1000,
-        segment.segment[1] * 1000 - segment.segment[0] * 1000
-      )
-    );
-  }
-}
-
-function appendSponsorBlockHighlightButton(promotedActions: unknown[], segments: readonly SponsorBlockSegment[]): void {
-  const alreadyPresent = promotedActions.some(
-    (entry) => isRecord(entry) && entry.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT'
-  );
-  if (alreadyPresent) return;
-
-  const highlight = segments.find((seg) => resolveSegmentActionType(seg) === 'poi');
-  if (!highlight) return;
-
-  promotedActions.push({
-    type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT',
-    button: {
-      buttonRenderer: buttonRenderer(t('sponsorblock.toasts.skipToHighlight'), 'SKIP_NEXT', {
-        clickTrackingParams: null,
-        customAction: {
-          action: 'SKIP',
-          parameters: { time: highlight.segment[0] },
-        },
-      }),
-    },
-  });
 }
 
 /**
