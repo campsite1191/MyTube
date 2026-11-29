@@ -2,14 +2,12 @@ diff --git a/cobalt/android/androidtv_flag_map.cc b/cobalt/android/androidtv_fla
 index 0b83390..1609f76 100644
 --- a/cobalt/android/androidtv_flag_map.cc
 +++ b/cobalt/android/androidtv_flag_map.cc
-@@ -50,10 +50,13 @@ constexpr char kAreaBasedVideoBufferBudgetFeature[] =
+@@ -50,10 +50,11 @@ constexpr char kAreaBasedVideoBufferBudgetFeature[] =
      "AreaBasedVideoBufferBudget";
  
  // Experiment-controlled defaults, used when the experiment key is absent.
--constexpr char kDefaultInitialOldSpaceSizeMb[] = "64";
--constexpr char kDefaultMaxOldSpaceSizeMb[] = "512";
-+constexpr char kDefaultInitialOldSpaceSizeMb[] = "32";
-+constexpr char kDefaultMaxOldSpaceSizeMb[] = "256";
+ constexpr char kDefaultInitialOldSpaceSizeMb[] = "64";
+ constexpr char kDefaultMaxOldSpaceSizeMb[] = "512";
 +constexpr char kDefaultImageDecodeCacheLimitMbs[] = "24";
 +constexpr char kEnableAv1StartupOptimizationFeature[] =
 +    "EnableAv1StartupOptimization";
