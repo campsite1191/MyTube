@@ -154,6 +154,7 @@ const DEARROW_THUMBNAIL_HEIGHT = 640;
  * (Moved verbatim from `applyResolvedDeArrowToItem` in `features/dearrow.ts`;
  * only `resolved.timestamp` became the `timestamp` parameter.)
  */
+// TODO(perf): Avoid allocations in hot paths — the thumbnail prepend creates new arrays per item; reuse or avoid spreading where possible.
 export function applyDeArrowThumbnailToItem(
   feedItem: FeedItem,
   videoId: string,

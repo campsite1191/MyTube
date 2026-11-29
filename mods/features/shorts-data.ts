@@ -11,7 +11,7 @@
  * live value.)
  */
 import pLimit from 'p-limit';
-import { createLruCache, formatCompactCount } from '../utils/feed-helpers.ts';
+import { formatCompactCount } from '../utils/feed-helpers.ts';
 import { META_SEPARATOR, readFormattedText } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
@@ -122,7 +122,6 @@ export function extractShortsMetadataFromReel(payload: unknown): string | null {
 
 const MAX_SHORTS_META_CONCURRENCY = 2;
 const shortsMetaLimit = pLimit(MAX_SHORTS_META_CONCURRENCY);
-export const shortsMetadataCache = createLruCache<string, string>();
 export const inFlightShortsMeta = new Map<string, Promise<string | null>>();
 
 export function readYtcfgContext(): {
@@ -201,7 +200,6 @@ export function fetchShortsMetadata(videoId: string, controller: AbortController
             }
           }
           const resolved = extractShortsMetadataFromReel(json) ?? '';
-          shortsMetadataCache.set(videoId, resolved);
           label = resolved;
         }
       } catch {

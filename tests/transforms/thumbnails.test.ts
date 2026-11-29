@@ -653,6 +653,17 @@ describe('applyDeArrowThumbnailToItem for Shorts', () => {
     );
   });
 
+  test('returns a vertical thumbnail URL without redirectUrl when the Shorts item has no thumbnail handle', () => {
+    const entry: FeedItem = {
+      tileRenderer: {
+        style: 'TILE_STYLE_YTLR_SHORTS',
+        contentId: 'shortVid001',
+      },
+    };
+    const url = applyDeArrowThumbnailToItem(entry, 'shortVid001', 3, true);
+    assert.equal(url, 'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=shortVid001&time=3');
+  });
+
   test('keeps 1280x640 and hq720 redirectUrl for regular videos', () => {
     const { entry, tile } = createTileFeedItem();
     const url = applyDeArrowThumbnailToItem(entry, 'vid1', 12);

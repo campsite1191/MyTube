@@ -9,7 +9,6 @@ import {
   inFlightShortsMeta,
   readHeaderRenderer,
   readYtcfgContext,
-  shortsMetadataCache,
   suppressOverlayEnrichmentCount,
 } from '../../mods/features/shorts-data.ts';
 
@@ -329,7 +328,6 @@ describe('shorts-data', () => {
     const headers = seen[0]?.init.headers as Record<string, string>;
     assert.equal(headers['X-YouTube-Client-Name'], 'WEB');
     assert.equal(headers['X-Goog-Visitor-Id'], 'visitor123');
-    assert.equal(shortsMetadataCache.get('dedupVid01'), '12.3M views • 1 day ago');
     assert.equal(inFlightShortsMeta.has('dedupVid01'), false);
     assert.equal(suppressOverlayEnrichmentCount, before);
   });
@@ -361,7 +359,6 @@ describe('shorts-data', () => {
     assert.equal(await fetchShortsMetadata('jsonVid01', new AbortController()), '842 views • 3 hours ago');
     const headers = seen[0]?.init.headers as Record<string, string>;
     assert.equal('X-Goog-Visitor-Id' in headers, false);
-    assert.equal(shortsMetadataCache.get('jsonVid01'), '842 views • 3 hours ago');
   });
 
   test('fetchShortsMetadata returns null on non-ok responses, fetch errors, and bad JSON', async (t) => {
@@ -382,7 +379,6 @@ describe('shorts-data', () => {
 
     globals.fetch = (async () => new Response(null, { status: 404 })) as typeof fetch;
     assert.equal(await fetchShortsMetadata('notOkVid01', new AbortController()), null);
-    assert.equal(shortsMetadataCache.get('notOkVid01'), undefined);
 
     globals.fetch = (async () => {
       throw new Error('network down');

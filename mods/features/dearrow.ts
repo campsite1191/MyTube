@@ -6,9 +6,9 @@ import {
   extractVideoIdForThumbnail,
 } from '../transforms/thumbnails.ts';
 import type { FeedItem, FormattedText } from '../types/innertube.ts';
-import { createLruCache, unwrapFeedItem } from '../utils/feed-helpers.ts';
+import { unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { VIDEO_ID_RE } from '../utils/innertube-ast.ts';
-import { clearShortsMetadataCache, extractShortsVideoId } from './shorts-metadata.ts';
+import { abortPendingShortsMetadataRequests, extractShortsVideoId } from './shorts-metadata.ts';
 import { computeSha256HexPrefix } from './sponsorblock.ts';
 
 const MAX_DEARROW_CONCURRENCY = 6;
@@ -40,7 +40,6 @@ export interface ResolvedDeArrowBranding {
 const EMPTY_RESOLVED_BRANDING: ResolvedDeArrowBranding = { title: null, timestamp: null };
 
 const deArrowLimit = pLimit(MAX_DEARROW_CONCURRENCY);
-const deArrowCache = createLruCache<string, ResolvedDeArrowBranding>();
 const inFlightDeArrow = new Map<string, Promise<ResolvedDeArrowBranding | null>>();
 let activeNavigationController = new AbortController();
 
@@ -61,7 +60,7 @@ export function selectHighestVotedEntry<T extends { votes: number; locked?: bool
   return highestVotedEntry;
 }
 
-export function setFormattedTitle(
+function setFormattedTitle(
   titleContainer: FormattedText | undefined,
   replacementTitle: string,
   preferContentProperty = false
@@ -80,6 +79,7 @@ export function setFormattedTitle(
   }
 }
 
+// TODO(perf): Batch DOM writes — this queries/writes the DOM per item; batch into a single requestAnimationFrame to avoid layout thrash.
 function updateMountedDeArrowDom(videoId: string, title: string | null, thumbnailUrl: string | null): void {
   if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
   if (!VIDEO_ID_RE.test(videoId)) return;
@@ -122,6 +122,7 @@ export function resolveDeArrowBranding(branding: DeArrowBrandingResponse): Resol
   return title === null && timestamp === null ? EMPTY_RESOLVED_BRANDING : { title, timestamp };
 }
 
+// TODO(perf): Avoid allocations in hot paths — reduce object/array allocations here to cut GC pauses.
 function applyResolvedDeArrowToItem(
   entry: FeedItem,
   videoId: string,
@@ -166,31 +167,14 @@ export function abortPendingDeArrowRequests(): void {
   inFlightDeArrow.clear();
 }
 
-/** Clears cached DeArrow branding entries under memory pressure. */
-export function clearDeArrowCache(): void {
-  deArrowCache.clear();
-  abortPendingDeArrowRequests();
-}
-
-/**
- * Returns the cached DeArrow branding for a video, if the shelf fetch already
- * resolved it. The Shorts reel overlay reads this synchronously: if the cache
- * is cold (the shelf fetch is still in flight or was aborted on navigation),
- * the reel keeps the original title.
- */
-export function getCachedDeArrowBranding(videoId: string): ResolvedDeArrowBranding | null {
-  const cached = deArrowCache.get(videoId);
-  return cached && cached !== EMPTY_RESOLVED_BRANDING ? cached : null;
-}
-
-/** Registers Cobalt's `h5vcc.system.onMemoryPressure` listener to evict DeArrow and Shorts caches cleanly. */
+/** Registers Cobalt's `h5vcc.system.onMemoryPressure` listener to abort in-flight DeArrow and Shorts fetches cleanly. */
 export function setupMemoryPressureListener(): void {
   const onMemoryPressure = typeof window !== 'undefined' ? window.h5vcc?.system?.onMemoryPressure : undefined;
   if (typeof onMemoryPressure?.addListener === 'function') {
     onMemoryPressure.addListener(() => {
-      console.warn('Memory pressure detected, clearing caches...');
-      clearDeArrowCache();
-      clearShortsMetadataCache();
+      console.warn('Memory pressure detected, aborting in-flight fetches...');
+      abortPendingDeArrowRequests();
+      abortPendingShortsMetadataRequests();
     });
   }
 }
@@ -201,39 +185,40 @@ function fetchBrandingForVideo(videoId: string, controller: AbortController): Pr
 
   const { signal } = controller;
   const request = deArrowLimit(async (): Promise<ResolvedDeArrowBranding | null> => {
-    if (signal.aborted) return null;
-
-    let resolved: ResolvedDeArrowBranding | null = null;
     try {
-      // Privacy: fetch by the first 4 chars of the SHA-256 of the video ID
-      // (GET /api/branding/:sha256HashPrefix) so the server cannot tell
-      // exactly which video we want; match our videoId in the returned map.
-      const hashPrefix = await computeSha256HexPrefix(videoId, 4);
-      if (!signal.aborted) {
-        const response = await fetch(`https://sponsor.ajay.app/api/branding/${hashPrefix}`, {
-          signal,
-        });
+      if (signal.aborted) return null;
+
+      let resolved: ResolvedDeArrowBranding | null = null;
+      try {
+        // Privacy: fetch by the first 4 chars of the SHA-256 of the video ID
+        // (GET /api/branding/:sha256HashPrefix) so the server cannot tell
+        // exactly which video we want; match our videoId in the returned map.
+        const hashPrefix = await computeSha256HexPrefix(videoId, 4);
         if (!signal.aborted) {
-          if (response.status === 404) {
-            deArrowCache.set(videoId, EMPTY_RESOLVED_BRANDING);
-            resolved = EMPTY_RESOLVED_BRANDING;
-          } else if (response.ok) {
-            const parsed = (await response.json()) as Record<string, DeArrowBrandingResponse> | null;
-            const branding = parsed?.[videoId];
-            if (!signal.aborted && branding) {
-              resolved = resolveDeArrowBranding(branding);
-              deArrowCache.set(videoId, resolved);
+          const response = await fetch(`https://sponsor.ajay.app/api/branding/${hashPrefix}`, {
+            signal,
+          });
+          if (!signal.aborted) {
+            if (response.status === 404) {
+              resolved = EMPTY_RESOLVED_BRANDING;
+            } else if (response.ok) {
+              const parsed = (await response.json()) as Record<string, DeArrowBrandingResponse> | null;
+              const branding = parsed?.[videoId];
+              if (!signal.aborted && branding) {
+                resolved = resolveDeArrowBranding(branding);
+              }
             }
           }
         }
+      } catch {
+        // Ignore aborted navigations, transient network errors, or JSON parse errors.
       }
-    } catch {
-      // Ignore aborted navigations, transient network errors, or JSON parse errors.
+      return resolved;
+    } finally {
+      if (inFlightDeArrow.get(videoId) === request) {
+        inFlightDeArrow.delete(videoId);
+      }
     }
-    if (inFlightDeArrow.get(videoId) === request) {
-      inFlightDeArrow.delete(videoId);
-    }
-    return resolved;
   });
 
   inFlightDeArrow.set(videoId, request);
@@ -241,8 +226,18 @@ function fetchBrandingForVideo(videoId: string, controller: AbortController): Pr
 }
 
 /**
+ * Fetches the DeArrow branding for a single video (deduped via the in-flight
+ * map; no caching). Used by the Shorts reel title, which fetches on demand
+ * when a reel opens instead of reading a cache.
+ */
+export function fetchDeArrowBranding(videoId: string): Promise<ResolvedDeArrowBranding | null> {
+  return fetchBrandingForVideo(videoId, activeNavigationController);
+}
+
+/**
  * Fetches and applies DeArrow replacement titles and thumbnails across a batch of feed items.
  */
+// TODO(perf): Defer off-screen work — only fetch branding for visible tiles; defer off-screen tiles to idle time instead of blocking the response transform.
 export async function applyDeArrowBranding(items: FeedItem[]): Promise<void> {
   if (!Array.isArray(items)) return;
 
@@ -259,14 +254,7 @@ export async function applyDeArrowBranding(items: FeedItem[]): Promise<void> {
     }
     if (!videoId) continue;
 
-    const cached = deArrowCache.get(videoId);
-    if (cached) {
-      if (cached !== EMPTY_RESOLVED_BRANDING) {
-        applyResolvedDeArrowToItem(entry, videoId, cached, false, isShorts);
-      }
-    } else {
-      tasks.push({ entry, videoId, isShorts });
-    }
+    tasks.push({ entry, videoId, isShorts });
   }
   if (tasks.length === 0) return;
 
@@ -284,10 +272,10 @@ export async function applyDeArrowBranding(items: FeedItem[]): Promise<void> {
 let deArrowInstalled = false;
 
 /**
- * Installs DeArrow lifecycle hooks: memory pressure cache eviction and aborting
+ * Installs DeArrow lifecycle hooks: memory pressure abort and aborting
  * pending requests on hash navigation or Shorts entry. The Shorts-entry abort
- * only cancels in-flight feed fetches; the reel title reads the cache the
- * shelf fetch already populated, so a warm cache still applies.
+ * only cancels in-flight feed fetches; a reel title fetch started after the
+ * reel opens uses the fresh navigation controller.
  */
 export function installDeArrow(): () => void {
   if (deArrowInstalled || typeof document === 'undefined') return NOOP;

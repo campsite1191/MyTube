@@ -3,7 +3,7 @@ import type { FeedItem } from '../types/innertube.ts';
 import { unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { readFormattedText, VIDEO_ID_RE } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
-import { fetchShortsMetadata, inFlightShortsMeta, readYtcfgContext, shortsMetadataCache } from './shorts-data.ts';
+import { fetchShortsMetadata, inFlightShortsMeta, readYtcfgContext } from './shorts-data.ts';
 
 const PLACEHOLDER_TEXT = '\u00A0';
 const INITIAL_SHELF_PREFETCH_LIMIT = 6;
@@ -199,6 +199,7 @@ function setTargetText(target: Record<string, unknown>, value: string): void {
   }
 }
 
+// TODO(perf): Batch DOM writes — updateMountedTileDom runs per item; batch into one frame.
 function updateMountedTileDom(videoId: string, label: string): void {
   if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
   for (const thumb of document.querySelectorAll(
@@ -232,21 +233,16 @@ function applyResolvedMetadata(videoId: string, label: string): void {
   updateMountedTileDom(videoId, label);
 }
 
-function abortPendingShortsMetadataRequests(): void {
+export function abortPendingShortsMetadataRequests(): void {
   activeNavigationController.abort();
   activeNavigationController = new AbortController();
   inFlightShortsMeta.clear();
   pendingTileTextTargets.clear();
 }
 
-export function clearShortsMetadataCache(): void {
-  shortsMetadataCache.clear();
-  abortPendingShortsMetadataRequests();
-}
-
 /**
  * Populates views & upload time on Short shelf cards (`tileRenderer`, `lockupViewModel`, and `shortsLockupViewModel`)
- * from cache immediately and prefetches the first visible row in the background without flooding the TV.
+ * by prefetching the first visible row in the background without flooding the TV.
  */
 export async function applyShortsFeedMetadata(items: FeedItem[]): Promise<void> {
   if (!Array.isArray(items)) return;
@@ -261,15 +257,6 @@ export async function applyShortsFeedMetadata(items: FeedItem[]): Promise<void> 
     const cardTarget = resolveShortCardTarget(content as Record<string, unknown>);
     if (!cardTarget) continue;
     const { videoId, ensureTextTarget } = cardTarget;
-
-    const cached = shortsMetadataCache.get(videoId);
-    if (cached !== undefined) {
-      if (cached) {
-        const target = ensureTextTarget(cached);
-        if (target) setTargetText(target, cached);
-      }
-      continue;
-    }
 
     if (!canFetch) continue;
     const placeholderTarget = ensureTextTarget(PLACEHOLDER_TEXT);
@@ -318,6 +305,7 @@ export function installShortsMetadata(): () => void {
 
   const targetWindow = window;
   const targetDoc = document;
+  // TODO(perf): Defer off-screen Shorts metadata — already on focusin; extend to idle-time prefetch for near-visible tiles.
   const onFocusIn = (event: FocusEvent): void => {
     const target = event.target instanceof Element ? event.target.closest(SHORT_CARD_SELECTOR) : null;
     if (!target) return;
@@ -327,11 +315,6 @@ export function installShortsMetadata(): () => void {
     const videoId = match?.[1];
     if (!videoId || !VIDEO_ID_RE.test(videoId)) return;
 
-    const cached = shortsMetadataCache.get(videoId);
-    if (cached !== undefined) {
-      updateMountedTileDom(videoId, cached);
-      return;
-    }
     const lineEl = target.querySelector(SHORT_META_TEXT_SELECTOR);
     const rawLine = lineEl?.textContent ?? '';
     const isPlaceholder = rawLine === PLACEHOLDER_TEXT;

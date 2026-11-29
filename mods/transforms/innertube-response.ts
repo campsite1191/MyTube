@@ -301,6 +301,9 @@ function stripPlayerNoise(target: Record<string, unknown>): void {
  * Synchronously mutates parsed InnerTube payloads across `fetch` (`Response.json`),
  * `JSON.parse`, and `_yttv` internal JSON parsers without double-processing objects.
  */
+// TODO(perf): Exit early per item — skip non-video tiles and already-processed items; avoid walking the whole response tree when only one section changed.
+// TODO(perf): Don't re-process — if the same feed is transformed twice (navigation/re-render), items get re-walked; dedupe at the transform level like the in-flight fetch dedup.
+// TODO(perf): Profile before optimizing further — add lightweight timing (performance.now) around each transform stage to find what's actually slow.
 export function transformInnertubeResponseSync(r: unknown): unknown {
   if (!isRecord(r) || processedPayloads.has(r) || !hasRelevantInnertubeKey(r)) return r;
   processedPayloads.add(r);

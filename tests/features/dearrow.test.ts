@@ -5,8 +5,6 @@ import {
   abortPendingDeArrowRequests,
   applyDeArrowBranding,
   applyDeArrowBrandingToItem,
-  clearDeArrowCache,
-  getCachedDeArrowBranding,
   installDeArrow,
   resolveDeArrowBranding,
   selectHighestVotedEntry,
@@ -197,10 +195,12 @@ describe('DeArrow branding helpers', () => {
       globalThis.fetch = originalFetch;
     }
 
-    assert.deepEqual(requestedUrls, [
+    // The fetches run concurrently, so their order is not deterministic.
+    // (Expected list is in sorted order: 'f87e' < 'fcd1' lexicographically.)
+    assert.deepEqual([...requestedUrls].sort(), [
       'https://sponsor.ajay.app/api/branding/102e',
-      'https://sponsor.ajay.app/api/branding/fcd1',
       'https://sponsor.ajay.app/api/branding/f87e',
+      'https://sponsor.ajay.app/api/branding/fcd1',
     ]);
     assert.equal(tileCase.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Fetched Clean Title');
     assert.equal(richLockupCase.lockup.metadata?.lockupMetadataViewModel?.title?.content, 'Fetched Clean Title');
@@ -208,7 +208,7 @@ describe('DeArrow branding helpers', () => {
   });
 
   test('ignores branding maps that do not contain the requested video', async () => {
-    clearDeArrowCache();
+    abortPendingDeArrowRequests();
     const originalFetch = globalThis.fetch;
     globalThis.fetch = (async (): Promise<Response> =>
       new Response(
@@ -225,13 +225,13 @@ describe('DeArrow branding helpers', () => {
       await applyDeArrowBranding([item.entry]);
       assert.equal(item.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Original Tile Title');
     } finally {
-      clearDeArrowCache();
+      abortPendingDeArrowRequests();
       globalThis.fetch = originalFetch;
     }
   });
 
   test('applyDeArrowBranding applies titles and vertical thumbnails to Shorts tiles and lockups', async () => {
-    clearDeArrowCache();
+    abortPendingDeArrowRequests();
     const shortTile = createTileFeedItem({
       style: 'TILE_STYLE_YTLR_SHORTS',
       contentId: 'shortVid001',
@@ -268,6 +268,7 @@ describe('DeArrow branding helpers', () => {
       const videoId = prefix === '59b4' ? 'shortVid001' : prefix === '673c' ? 'shortLk0001' : 'shortVid001';
       const branding = brandingByPrefix[prefix] ??
         brandingByPrefix['59b4'] ?? { title: 'Clean Short Title', timestamp: 4 };
+      assert.ok(branding);
       return new Response(
         JSON.stringify({
           [videoId]: {
@@ -279,13 +280,12 @@ describe('DeArrow branding helpers', () => {
       );
     }) as typeof globalThis.fetch;
 
-    try {
-      await applyDeArrowBranding([shortTile.entry, shortLockup.entry]);
-    } finally {
-      globalThis.fetch = originalFetch;
-    }
+    // The mock fetch stays installed through the second pass below, so the
+    // refetch count is observable; it is restored after that pass.
+    await applyDeArrowBranding([shortTile.entry, shortLockup.entry]);
 
-    assert.deepEqual(requestedUrls, [
+    // The two fetches run concurrently, so their order is not deterministic.
+    assert.deepEqual([...requestedUrls].sort(), [
       'https://sponsor.ajay.app/api/branding/59b4',
       'https://sponsor.ajay.app/api/branding/673c',
     ]);
@@ -307,23 +307,22 @@ describe('DeArrow branding helpers', () => {
     assert.equal(lockupSources[0]?.width, 360);
     assert.equal(lockupSources[0]?.height, 640);
 
-    // The shelf fetch populates the cache the reel overlay reads.
-    assert.deepEqual(getCachedDeArrowBranding('shortVid001'), { title: 'Clean Short Title', timestamp: 4 });
-    assert.deepEqual(getCachedDeArrowBranding('shortLk0001'), { title: 'Clean Lockup Short', timestamp: 9 });
-    assert.equal(getCachedDeArrowBranding('unknownVid01'), null);
-
-    // A second pass reuses the cache (no extra fetch) and keeps the vertical thumbnails.
+    // A second pass refetches (no cache) and re-applies the same titles and
+    // vertical thumbnails without duplicating the DeArrow thumbnail entry.
     const fetchCountBefore = requestedUrls.length;
-    await applyDeArrowBranding([shortTile.entry, shortLockup.entry]);
-    assert.equal(requestedUrls.length, fetchCountBefore);
+    try {
+      await applyDeArrowBranding([shortTile.entry, shortLockup.entry]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+    assert.equal(requestedUrls.length, fetchCountBefore + 2);
     assert.equal(shortTile.tile.header?.tileHeaderRenderer?.thumbnail?.thumbnails?.length, 2);
-
-    clearDeArrowCache();
-    assert.equal(getCachedDeArrowBranding('shortVid001'), null);
+    assert.equal(shortTile.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Clean Short Title');
+    assert.equal(shortLockup.lockup.metadata?.lockupMetadataViewModel?.title?.content, 'Clean Lockup Short');
   });
 
-  test('applyDeArrowBranding updates already-mounted DOM tile and lockup titles and thumbnails on cold-cache resolution', async (t) => {
-    clearDeArrowCache();
+  test('applyDeArrowBranding updates already-mounted DOM tile and lockup titles and thumbnails on fresh resolution', async (t) => {
+    abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevDocument = globals.document;
     const prevFetch = globals.fetch;
@@ -366,7 +365,7 @@ describe('DeArrow branding helpers', () => {
       )) as typeof fetch;
 
     t.after(() => {
-      clearDeArrowCache();
+      abortPendingDeArrowRequests();
       if (prevDocument === undefined) delete globals.document;
       else globals.document = prevDocument;
       globals.fetch = prevFetch;
@@ -390,8 +389,8 @@ describe('DeArrow branding helpers', () => {
     );
   });
 
-  test('caches 404 misses, retries transient 500s, and aborts stale fetches on navigation', async () => {
-    clearDeArrowCache();
+  test('resolves 404 misses to empty, retries transient 500s, and aborts stale fetches on navigation', async () => {
+    abortPendingDeArrowRequests();
     let fetchCount = 0;
     let transientStatus = 500;
     const originalFetch = globalThis.fetch;
@@ -421,16 +420,19 @@ describe('DeArrow branding helpers', () => {
       const missItem = createTileFeedItem({ onSelectCommand: { watchEndpoint: { videoId: 'miss-404' } } });
       await applyDeArrowBranding([missItem.entry]);
       await applyDeArrowBranding([missItem.entry]);
-      assert.equal(fetchCount, 1);
+      // A 404 resolves to empty (no title applied) and, with no cache, the
+      // second pass refetches.
+      assert.equal(fetchCount, 2);
+      assert.equal(missItem.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Original Tile Title');
 
       const flakyItem = createTileFeedItem({ onSelectCommand: { watchEndpoint: { videoId: 'transient-500' } } });
       await applyDeArrowBranding([flakyItem.entry]);
-      assert.equal(fetchCount, 2);
+      assert.equal(fetchCount, 3);
       assert.equal(flakyItem.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Original Tile Title');
 
       transientStatus = 200;
       await applyDeArrowBranding([flakyItem.entry]);
-      assert.equal(fetchCount, 3);
+      assert.equal(fetchCount, 4);
       assert.equal(flakyItem.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Recovered Title');
 
       // 1) Synchronous abort before p-limit dispatches queued work skips fetch entirely.
@@ -485,13 +487,13 @@ describe('DeArrow branding helpers', () => {
       assert.equal(refetched, true);
       assert.equal(staleItem.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Fresh Title');
     } finally {
-      clearDeArrowCache();
+      abortPendingDeArrowRequests();
       globalThis.fetch = originalFetch;
     }
   });
 
-  test('updates TV tile DOM without Image probes or desktop selectors, skips cache-hit DOM queries, and wires memory pressure', async (t) => {
-    clearDeArrowCache();
+  test('updates TV tile DOM without Image probes or desktop selectors and wires memory pressure', async (t) => {
+    abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevDocument = globals.document;
     const prevWindow = globals.window;
@@ -547,7 +549,7 @@ describe('DeArrow branding helpers', () => {
 
     t.after(() => {
       console.warn = origWarn;
-      clearDeArrowCache();
+      abortPendingDeArrowRequests();
       if (prevDocument === undefined) delete globals.document;
       else globals.document = prevDocument;
       if (prevWindow === undefined) delete globals.window;
@@ -581,20 +583,20 @@ describe('DeArrow branding helpers', () => {
       'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=probeVid123&time=8&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FprobeVid123%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/probeVid123/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/probeVid123/hqdefault.jpg")'
     );
 
-    // Warm cache hit does NOT invoke querySelectorAll.
+    // Without a cache the second pass refetches and queries the DOM again.
     await applyDeArrowBranding([probeTile.entry]);
-    assert.equal(queriedSelectors.length, 1);
+    assert.equal(queriedSelectors.length, 2);
 
-    // Memory pressure listener evicts DeArrow cache cleanly and triggers fresh fetch + DOM update.
+    // Memory pressure aborts in-flight fetches; a fresh pass refetches and queries the DOM again.
     setupMemoryPressureListener();
     assert.equal(pressureListeners.length, 1);
     pressureListeners[0]?.();
     await applyDeArrowBranding([probeTile.entry]);
-    assert.equal(queriedSelectors.length, 2);
+    assert.equal(queriedSelectors.length, 3);
   });
 
   test('[H2] stacks CSS multi-background fallback layers on mounted TV ytlr-thumbnail-details when applying DeArrow branding', async (t) => {
-    clearDeArrowCache();
+    abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevDocument = globals.document;
     const prevFetch = globals.fetch;
@@ -624,7 +626,7 @@ describe('DeArrow branding helpers', () => {
       )) as typeof fetch;
 
     t.after(() => {
-      clearDeArrowCache();
+      abortPendingDeArrowRequests();
       if (prevDocument === undefined) delete globals.document;
       else globals.document = prevDocument;
       globals.fetch = prevFetch;
@@ -642,8 +644,8 @@ describe('DeArrow branding helpers', () => {
     );
   });
 
-  test('applyDeArrowBranding deduplicates, caches, and clears cache on clearDeArrowCache', async () => {
-    clearDeArrowCache();
+  test('applyDeArrowBranding deduplicates concurrent fetches and refetches after they complete', async () => {
+    abortPendingDeArrowRequests();
     let fetchCalls = 0;
     const origFetch = globalThis.fetch;
     globalThis.fetch = (async (): Promise<Response> => {
@@ -674,17 +676,19 @@ describe('DeArrow branding helpers', () => {
       assert.equal(a.tileRenderer.metadata.tileMetadataRenderer.title.simpleText, 'Cached Title');
       assert.equal(b.tileRenderer.metadata.tileMetadataRenderer.title.simpleText, 'Cached Title');
 
+      // A later pass refetches (no cache) and re-applies the title.
       const c = makeItem('dedupVid1');
       await applyDeArrowBranding([c]);
-      assert.equal(fetchCalls, 1);
+      assert.equal(fetchCalls, 2);
       assert.equal(c.tileRenderer.metadata.tileMetadataRenderer.title.simpleText, 'Cached Title');
 
-      clearDeArrowCache();
+      abortPendingDeArrowRequests();
       const d = makeItem('dedupVid1');
       await applyDeArrowBranding([d]);
-      assert.equal(fetchCalls, 2);
+      assert.equal(fetchCalls, 3);
 
-      // Original/empty 200 OK branding caches as EMPTY_RESOLVED_BRANDING without refetching on next pass.
+      // Original/empty 200 OK branding resolves to EMPTY and is not re-applied,
+      // but without a cache the next pass refetches it.
       globalThis.fetch = (async (): Promise<Response> => {
         fetchCalls++;
         return new Response(
@@ -698,10 +702,10 @@ describe('DeArrow branding helpers', () => {
       const origItem = makeItem('origOnly1');
       await applyDeArrowBranding([origItem]);
       await applyDeArrowBranding([origItem]);
-      assert.equal(fetchCalls, 3);
+      assert.equal(fetchCalls, 5);
       assert.equal(origItem.tileRenderer.metadata.tileMetadataRenderer.title.simpleText, 'Orig');
     } finally {
-      clearDeArrowCache();
+      abortPendingDeArrowRequests();
       globalThis.fetch = origFetch;
     }
   });
@@ -709,7 +713,7 @@ describe('DeArrow branding helpers', () => {
 
 describe('installDeArrow lifecycle and edge cases', () => {
   test('[M1] installDeArrow aborts in-flight Home shelf fetches on Shorts entry, handles hashchange, and tears down cleanly', async (t) => {
-    clearDeArrowCache();
+    abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     const prevDocument = globals.document;
@@ -782,7 +786,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
 
     t.after(() => {
       uninstall?.();
-      clearDeArrowCache();
+      abortPendingDeArrowRequests();
       if (prevWindow === undefined) delete globals.window;
       else globals.window = prevWindow;
       if (prevDocument === undefined) delete globals.document;
@@ -836,7 +840,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
   });
 
   test('covers missing window guard, item/DOM edges, and aborted/null DeArrow responses', async (t) => {
-    clearDeArrowCache();
+    abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     const prevDocument = globals.document;
@@ -907,7 +911,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
     }) as typeof fetch;
 
     t.after(() => {
-      clearDeArrowCache();
+      abortPendingDeArrowRequests();
       if (prevWindow === undefined) delete globals.window;
       else globals.window = prevWindow;
       if (prevDocument === undefined) delete globals.document;

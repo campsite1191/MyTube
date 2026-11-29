@@ -16,10 +16,13 @@ diff --git a/cobalt/android/androidtv_flag_map.cc b/cobalt/android/androidtv_fla
  #endif
  
  std::string KeepDigits(std::string_view value) {
-@@ -182,8 +185,8 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
-     AppendSwitchIfAbsent(cmd_line, ::switches::kDisableQuic);
-   }
+@@ -179,11 +182,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+   };
  
+-  if (!flag_map.Has(flags::kEnableQuic)) {
+-    AppendSwitchIfAbsent(cmd_line, ::switches::kDisableQuic);
+-  }
+-
 +  js_flags.push_back(v8_switches::kMinorMs);
    if (flag_map.Has(flags::kUseMinorMsForMinorGc)) {
 -    js_flags.push_back(v8_switches::kMinorMs);
@@ -140,3 +143,4 @@ index dece364..940a28c 100644
        {::switches::kEnableFeatures,
         base::JoinString(
             {
+

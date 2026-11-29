@@ -3,8 +3,8 @@ import { describe, test } from 'node:test';
 
 import { installInnertubeInterceptor } from '../../mods/core/innertube-interceptor.ts';
 import {
+  abortPendingShortsMetadataRequests,
   applyShortsFeedMetadata,
-  clearShortsMetadataCache,
   extractShortsVideoId,
   installShortsMetadata,
 } from '../../mods/features/shorts-metadata.ts';
@@ -117,7 +117,7 @@ describe('shorts-metadata', () => {
     const uninstallShortsMeta = installShortsMetadata();
     t.after(() => {
       uninstallShortsMeta();
-      clearShortsMetadataCache();
+      abortPendingShortsMetadataRequests();
       if (prevWindow === undefined) delete globals.window;
       else globals.window = prevWindow;
       globals.fetch = prevFetch;
@@ -150,7 +150,7 @@ describe('shorts-metadata', () => {
       '2.5M views • 2 weeks ago'
     );
 
-    // Subsequent call uses cache without another fetch
+    // A subsequent call refetches (no cache) and re-applies the same label.
     const shortTileCached: FeedItem = {
       tileRenderer: {
         style: 'TILE_STYLE_YTLR_SHORTS',
@@ -159,7 +159,7 @@ describe('shorts-metadata', () => {
       },
     };
     await applyShortsFeedMetadata([shortTileCached]);
-    assert.deepEqual(fetchedIds, ['shortVid001']);
+    assert.deepEqual(fetchedIds, ['shortVid001', 'shortVid001']);
     const cachedLines = shortTileCached.tileRenderer?.metadata?.tileMetadataRenderer?.lines as typeof shortLines;
     assert.equal(
       cachedLines?.[0]?.lineRenderer?.items?.[0]?.lineItemRenderer?.text?.simpleText,
@@ -185,6 +185,7 @@ describe('shorts-metadata', () => {
       closest: (sel: string) => (sel.includes('ytlr-tile-renderer') ? tileEl : null),
     };
     const tileEl = Object.assign(new MockElement(), {
+      classList: { contains: (cls: string) => cls === 'ytLrTileRendererShorts' },
       closest: (sel: string) => (sel.includes('ytlr-tile-renderer') ? tileEl : null),
       querySelector: (sel: string) => {
         if (sel === 'ytlr-thumbnail-details') return thumbDetailsEl;
@@ -224,7 +225,7 @@ describe('shorts-metadata', () => {
     const uninstallShortsMeta = installShortsMetadata();
     t.after(() => {
       uninstallShortsMeta();
-      clearShortsMetadataCache();
+      abortPendingShortsMetadataRequests();
       if (prevWindow === undefined) delete globals.window;
       else globals.window = prevWindow;
       if (prevDocument === undefined) delete globals.document;
@@ -243,10 +244,11 @@ describe('shorts-metadata', () => {
     assert.equal(fetchCount, 1);
     assert.equal(lineTextEl.textContent, '98.4K views • 5 hours ago');
 
-    // Focusing again uses cached label immediately without re-fetching
+    // Focusing again refetches (no cache) and re-applies the label.
     lineTextEl.textContent = '';
     focusInHandler?.({ target: tileEl });
-    assert.equal(fetchCount, 1);
+    await new Promise((r) => setTimeout(r, 25));
+    assert.equal(fetchCount, 2);
     assert.equal(lineTextEl.textContent, '98.4K views • 5 hours ago');
 
     // Focusing a regular video tile with empty text must NOT call reel_item_watch.
@@ -262,7 +264,7 @@ describe('shorts-metadata', () => {
       },
     });
     focusInHandler?.({ target: regularTile });
-    assert.equal(fetchCount, 1);
+    assert.equal(fetchCount, 2);
 
     hashChangeHandler?.();
   });
@@ -315,7 +317,7 @@ describe('shorts-metadata', () => {
     const restoreInterceptor = installInnertubeInterceptor(transformInnertubeResponseSync);
     t.after(() => {
       restoreInterceptor();
-      clearShortsMetadataCache();
+      abortPendingShortsMetadataRequests();
       if (prevWindow === undefined) delete globals.window;
       else globals.window = prevWindow;
       globals.fetch = prevFetch;
@@ -375,7 +377,7 @@ describe('shorts-metadata', () => {
       },
     };
     const abortBatch = applyShortsFeedMetadata([sixthShort]);
-    clearShortsMetadataCache();
+    abortPendingShortsMetadataRequests();
     await abortBatch;
 
     delete globals.requestAnimationFrame;
@@ -428,7 +430,7 @@ describe('shorts-metadata', () => {
   });
 
   test('[M1] aborts in-flight Home shelf reel_item_watch fetches when entering WEB_PAGE_TYPE_SHORTS without hashchange', async (t) => {
-    clearShortsMetadataCache();
+    abortPendingShortsMetadataRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     const prevDocument = globals.document;
@@ -496,7 +498,7 @@ describe('shorts-metadata', () => {
     const uninstallShortsMeta = installShortsMetadata();
     t.after(() => {
       uninstallShortsMeta();
-      clearShortsMetadataCache();
+      abortPendingShortsMetadataRequests();
       if (prevWindow === undefined) delete globals.window;
       else globals.window = prevWindow;
       if (prevDocument === undefined) delete globals.document;
@@ -530,8 +532,8 @@ describe('shorts-metadata', () => {
     await pending;
   });
 
-  test('[M4] negative-caches empty 200 OK reel_item_watch responses and clears placeholder so focusin does not re-fetch', async (t) => {
-    clearShortsMetadataCache();
+  test('[M4] empty 200 OK reel_item_watch responses clear the placeholder; focusin refetches without a negative cache (deduped while in flight)', async (t) => {
+    abortPendingShortsMetadataRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     const prevDocument = globals.document;
@@ -593,7 +595,7 @@ describe('shorts-metadata', () => {
     const uninstallShortsMeta = installShortsMetadata();
     t.after(() => {
       uninstallShortsMeta();
-      clearShortsMetadataCache();
+      abortPendingShortsMetadataRequests();
       if (prevWindow === undefined) delete globals.window;
       else globals.window = prevWindow;
       if (prevDocument === undefined) delete globals.document;
@@ -619,16 +621,18 @@ describe('shorts-metadata', () => {
       },
     ]);
 
+    // Without a negative cache, focusing the tile refetches; the second
+    // focusin while the first fetch is in flight is deduped.
     focusInHandler?.({ target: tileEl });
     focusInHandler?.({ target: tileEl });
     await new Promise((r) => setTimeout(r, 20));
 
-    assert.equal(fetchCount, 1);
+    assert.equal(fetchCount, 2);
     assert.equal(lineTextEl.textContent, '');
   });
 
   test('covers tile videoId resolution, concurrency/cache/abort paths, and missing DOM guards', async (t) => {
-    clearShortsMetadataCache();
+    abortPendingShortsMetadataRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     const prevDocument = globals.document;
@@ -685,7 +689,7 @@ describe('shorts-metadata', () => {
     const uninstall = installShortsMetadata();
     t.after(() => {
       uninstall();
-      clearShortsMetadataCache();
+      abortPendingShortsMetadataRequests();
       if (prevWindow === undefined) delete globals.window;
       else globals.window = prevWindow;
       if (prevDocument === undefined) delete globals.document;
@@ -786,7 +790,7 @@ describe('shorts-metadata', () => {
         },
       },
     ]);
-    clearShortsMetadataCache();
+    abortPendingShortsMetadataRequests();
     await abortBatch;
 
     ytcfgMode = 'missing';
@@ -837,7 +841,7 @@ describe('shorts-metadata', () => {
       },
     ]);
     await new Promise((r) => setTimeout(r, 15));
-    clearShortsMetadataCache();
+    abortPendingShortsMetadataRequests();
     resolvers.get('queueSh0001')?.resolve({ ok: false } as Response);
     resolvers.get('queueSh0002')?.resolve({ ok: false } as Response);
     await abortMidQueue;
@@ -861,7 +865,7 @@ describe('shorts-metadata', () => {
   });
 
   test('supports lockupViewModel (LOCKUP_CONTENT_TYPE_SHORT) and shortsLockupViewModel feed cards and DOM updates', async (t) => {
-    clearShortsMetadataCache();
+    abortPendingShortsMetadataRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     const prevDocument = globals.document;
@@ -922,7 +926,7 @@ describe('shorts-metadata', () => {
     const uninstall = installShortsMetadata();
     t.after(() => {
       uninstall();
-      clearShortsMetadataCache();
+      abortPendingShortsMetadataRequests();
       if (prevWindow === undefined) delete globals.window;
       else globals.window = prevWindow;
       if (prevDocument === undefined) delete globals.document;
@@ -1077,7 +1081,7 @@ describe('shorts-metadata', () => {
       'Existing subtitle'
     );
 
-    // 2. Subsequent feed batch hits cache for lockupViewModel and shortsLockupViewModel without re-fetching.
+    // 2. A subsequent feed batch refetches (no cache) and re-applies the label.
     const cachedLockup: FeedItem = {
       lockupViewModel: {
         contentType: 'LOCKUP_CONTENT_TYPE_SHORT',
@@ -1086,7 +1090,7 @@ describe('shorts-metadata', () => {
       },
     };
     await applyShortsFeedMetadata([cachedLockup]);
-    assert.equal(fetchedIds.length, 5);
+    assert.equal(fetchedIds.length, 6);
     assert.equal(
       (
         cachedLockup.lockupViewModel?.metadata?.lockupMetadataViewModel?.metadata as
@@ -1100,9 +1104,10 @@ describe('shorts-metadata', () => {
       '420K views • 3 days ago'
     );
 
-    // 3. focusin on <yt-lockup-view-model> with <image> resolves from cache and updates mounted DOM.
+    // 3. focusin on <yt-lockup-view-model> with <image> refetches (no cache) and updates mounted DOM.
     lockupAttrEl.textContent = '\u00A0';
     focusInHandler?.({ target: lockupDomEl });
+    await new Promise((r) => setTimeout(r, 20));
     assert.equal(lockupAttrEl.textContent, '420K views • 3 days ago');
 
     // Focusin with cold lockup <image> placeholder fetches reel_item_watch too.
