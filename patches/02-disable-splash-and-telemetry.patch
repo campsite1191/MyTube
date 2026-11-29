@@ -123,24 +123,24 @@ index 701a0a8..7a4ec74 100644
    }
  }
 diff --git a/cobalt/app/cobalt_main_delegate.cc b/cobalt/app/cobalt_main_delegate.cc
-index ad5e9da..eb5571b 100644
 --- a/cobalt/app/cobalt_main_delegate.cc
 +++ b/cobalt/app/cobalt_main_delegate.cc
-@@ -279,13 +279,9 @@ std::variant<int, content::MainFunctionParams> CobaltMainDelegate::RunProcess(
+@@ -279,13 +279,7 @@ std::variant<int, content::MainFunctionParams> CobaltMainDelegate::RunProcess(
  
  #if !BUILDFLAG(IS_COBALT_HERMETIC_BUILD)
  void CobaltMainDelegate::PreSandboxStartup() {
 -#if BUILDFLAG(IS_ANDROIDTV) || BUILDFLAG(IS_IOS_TVOS)
 -  const bool initialize_crashpad = true;
 -#else
-   const bool initialize_crashpad =
-       base::CommandLine::ForCurrentProcess()->HasSwitch(
-           switches::kEnableCrashReporter);
+-  const bool initialize_crashpad =
+-      base::CommandLine::ForCurrentProcess()->HasSwitch(
+-          switches::kEnableCrashReporter);
 -#endif  // BUILDFLAG(IS_ANDROIDTV) || BUILDFLAG(IS_IOS_TVOS)
++  const bool initialize_crashpad = false;
  
    if (initialize_crashpad) {
      const std::string process_type =
-@@ -294,7 +290,7 @@ void CobaltMainDelegate::PreSandboxStartup() {
+@@ -294,7 +288,7 @@ void CobaltMainDelegate::PreSandboxStartup() {
      CobaltCrashReporterClient::Create();
      if (process_type != switches::kZygoteProcess) {
        crash_reporter::InitializeCrashpad(process_type.empty(), process_type);
