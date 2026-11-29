@@ -421,6 +421,44 @@ describe('getAudioTier and filterStreamingFormats', () => {
       [401, 402, 403]
     );
   });
+
+  test('does not mutate the input formats when marking the best audio track as default', () => {
+    const formats: AudioFormatEntry[] = [
+      { itag: 137, mimeType: 'video/mp4; codecs="avc1.640028"' },
+      {
+        itag: 140,
+        mimeType: 'audio/mp4',
+        audioChannels: 2,
+        audioTrack: { id: 'es.1', displayName: 'Spanish', audioIsDefault: true },
+      },
+      {
+        itag: 141,
+        mimeType: 'audio/mp4',
+        audioChannels: 2,
+        audioTrack: { id: 'en.4', displayName: 'English original', audioIsDefault: false },
+      },
+    ];
+
+    const filtered = filterStreamingFormats(formats);
+
+    // The input objects are untouched: the Spanish track stays default and the
+    // English track stays non-default on the caller's objects.
+    assert.equal(formats[1]?.audioTrack?.audioIsDefault, true);
+    assert.equal(formats[2]?.audioTrack?.audioIsDefault, false);
+    // The returned copies carry the flipped flags (English original wins) on
+    // fresh objects, and video formats pass through unchanged.
+    assert.deepEqual(
+      filtered.map((f) => f.itag),
+      [137, 141, 140]
+    );
+    assert.equal(filtered[1]?.audioTrack?.audioIsDefault, true);
+    assert.equal(filtered[2]?.audioTrack?.audioIsDefault, false);
+    assert.notStrictEqual(filtered[1], formats[2]);
+    assert.notStrictEqual(filtered[1]?.audioTrack, formats[2]?.audioTrack);
+    assert.notStrictEqual(filtered[2], formats[1]);
+    assert.notStrictEqual(filtered[2]?.audioTrack, formats[1]?.audioTrack);
+    assert.strictEqual(filtered[0], formats[0]);
+  });
 });
 
 describe('disableAutoCaptionsInPayload', () => {

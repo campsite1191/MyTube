@@ -126,6 +126,8 @@ function compareTrackSummaries(a: TrackSummary, b: TrackSummary): number {
  * `Original -> Standard -> Auto-Dubbed -> Descriptive` (keeping `sourceDefault` ahead of codec tier
  * for non-original tracks) and sorting formats by `7.1 -> 5.1 -> Clean Stereo -> Voice Boost -> DRC`
  * and bitrate descending, while marking the best track as `audioIsDefault: true`.
+ * Audio formats are returned as fresh copies (copy-on-write), so the input
+ * objects are never mutated in place.
  */
 export function filterStreamingFormats(formats: AudioFormatEntry[]): AudioFormatEntry[] {
   const nonAudio: AudioFormatEntry[] = [];
@@ -213,11 +215,19 @@ export function filterStreamingFormats(formats: AudioFormatEntry[]): AudioFormat
 
   const bestTrackId = (sortedAudio[0] as AudioFormatEntry).audioTrack?.id ?? '';
   if (bestTrackId) {
-    for (const fmt of sortedAudio) {
-      if (fmt.audioTrack) {
-        fmt.audioTrack.audioIsDefault = fmt.audioTrack.id === bestTrackId;
-      }
-    }
+    // Copy-on-write: return fresh format/audioTrack objects so the input
+    // objects (shared with the player response) are never mutated in place.
+    return [
+      ...nonAudio,
+      ...sortedAudio.map((fmt) =>
+        fmt.audioTrack
+          ? {
+              ...fmt,
+              audioTrack: { ...fmt.audioTrack, audioIsDefault: fmt.audioTrack.id === bestTrackId },
+            }
+          : fmt
+      ),
+    ];
   }
 
   return [...nonAudio, ...sortedAudio];

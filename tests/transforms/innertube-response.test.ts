@@ -536,7 +536,7 @@ describe('innertube-response synchronous transforms', () => {
     )[0];
     assert.equal(firstAction ? 'item' in firstAction.replaceEnclosingAction : true, false);
 
-    // Top-level try/catch handles throwing getters cleanly.
+    // Per-stage try/catch handles throwing getters cleanly.
     const origError = console.error;
     let errorCount = 0;
     console.error = () => {
@@ -744,5 +744,71 @@ describe('innertube-response synchronous transforms', () => {
     };
     transformInnertubeResponseSync(playerWithChapters);
     assert.ok(playerWithChapters.frameworkUpdates);
+  });
+
+  test('a throwing stage logs its name and does not stop later stages', () => {
+    const origError = console.error;
+    const errors: unknown[][] = [];
+    console.error = (...args: unknown[]) => {
+      errors.push(args);
+    };
+    try {
+      const payload: Record<string, unknown> = {
+        streamingData: {
+          get adaptiveFormats() {
+            throw new Error('adaptiveFormats boom');
+          },
+        },
+        captions: {
+          playerCaptionsTracklistRenderer: { captionsInitialState: 'CAPTIONS_INITIAL_STATE_ON_REQUIRED' },
+        },
+      };
+      transformInnertubeResponseSync(payload);
+      // The failing stage is logged with its name, and the later
+      // disableAutoCaptions stage still ran.
+      assert.equal(errors.length, 1);
+      assert.ok(errors.some((args) => typeof args[0] === 'string' && args[0].includes('streamingFormats')));
+      const tracklist = (payload.captions as Record<string, Record<string, unknown>>).playerCaptionsTracklistRenderer;
+      assert.equal(tracklist?.captionsInitialState, 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED');
+    } finally {
+      console.error = origError;
+    }
+  });
+
+  test('a payload that fails outside a stage is not marked processed, so a retry re-processes it', () => {
+    const origError = console.error;
+    let errorCount = 0;
+    console.error = () => {
+      errorCount++;
+    };
+    try {
+      let firstAccess = true;
+      const contentsObj = {
+        sectionListRenderer: {
+          contents: [{ adSlotRenderer: {} }, { tileRenderer: { contentId: 'retry1' } }],
+        },
+      };
+      const payload: Record<string, unknown> = {
+        adPlacements: [],
+        get contents() {
+          if (firstAccess) {
+            firstAccess = false;
+            throw new Error('contents getter boom');
+          }
+          return contentsObj;
+        },
+      };
+      // First call fails outside any stage (reading contents) and is not marked.
+      transformInnertubeResponseSync(payload);
+      assert.equal(errorCount, 1);
+      assert.equal(contentsObj.sectionListRenderer.contents.length, 2);
+      // Retry re-processes the same object: the ad item is filtered out.
+      transformInnertubeResponseSync(payload);
+      assert.equal(errorCount, 1);
+      assert.equal(contentsObj.sectionListRenderer.contents.length, 1);
+      assert.deepEqual(contentsObj.sectionListRenderer.contents[0], { tileRenderer: { contentId: 'retry1' } });
+    } finally {
+      console.error = origError;
+    }
   });
 });
