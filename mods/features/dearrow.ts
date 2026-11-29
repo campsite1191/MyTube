@@ -8,7 +8,7 @@ import {
 import type { FeedItem, FormattedText } from '../types/innertube.ts';
 import { createLruCache, unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { VIDEO_ID_RE } from '../utils/innertube-ast.ts';
-import { clearShortsMetadataCache } from './shorts-metadata.ts';
+import { clearShortsMetadataCache, extractShortsVideoId } from './shorts-metadata.ts';
 import { computeSha256HexPrefix } from './sponsorblock.ts';
 
 const MAX_DEARROW_CONCURRENCY = 6;
@@ -61,7 +61,7 @@ export function selectHighestVotedEntry<T extends { votes: number; locked?: bool
   return highestVotedEntry;
 }
 
-function setFormattedTitle(
+export function setFormattedTitle(
   titleContainer: FormattedText | undefined,
   replacementTitle: string,
   preferContentProperty = false
@@ -126,7 +126,8 @@ function applyResolvedDeArrowToItem(
   entry: FeedItem,
   videoId: string,
   resolved: ResolvedDeArrowBranding,
-  updateDom: boolean
+  updateDom: boolean,
+  isShorts = false
 ): void {
   const feedItem = unwrapFeedItem(entry);
   if (!feedItem) return;
@@ -139,7 +140,7 @@ function applyResolvedDeArrowToItem(
     }
   }
 
-  const resolvedThumbnailUrl = applyDeArrowThumbnailToItem(feedItem, videoId, resolved.timestamp);
+  const resolvedThumbnailUrl = applyDeArrowThumbnailToItem(feedItem, videoId, resolved.timestamp, isShorts);
 
   if (updateDom) {
     updateMountedDeArrowDom(videoId, resolved.title, resolvedThumbnailUrl);
@@ -169,6 +170,17 @@ export function abortPendingDeArrowRequests(): void {
 export function clearDeArrowCache(): void {
   deArrowCache.clear();
   abortPendingDeArrowRequests();
+}
+
+/**
+ * Returns the cached DeArrow branding for a video, if the shelf fetch already
+ * resolved it. The Shorts reel overlay reads this synchronously: if the cache
+ * is cold (the shelf fetch is still in flight or was aborted on navigation),
+ * the reel keeps the original title.
+ */
+export function getCachedDeArrowBranding(videoId: string): ResolvedDeArrowBranding | null {
+  const cached = deArrowCache.get(videoId);
+  return cached && cached !== EMPTY_RESOLVED_BRANDING ? cached : null;
 }
 
 /** Registers Cobalt's `h5vcc.system.onMemoryPressure` listener to evict DeArrow and Shorts caches cleanly. */
@@ -235,18 +247,25 @@ export async function applyDeArrowBranding(items: FeedItem[]): Promise<void> {
   if (!Array.isArray(items)) return;
 
   const requestController = activeNavigationController;
-  const tasks: Array<{ entry: FeedItem; videoId: string }> = [];
+  const tasks: Array<{ entry: FeedItem; videoId: string; isShorts: boolean }> = [];
   for (const entry of items) {
-    const videoId = extractVideoIdForThumbnail(entry);
+    // Shorts are DeArrow-eligible too (titles + vertical thumbnails); they
+    // just need a different videoId extraction than regular tiles.
+    let videoId = extractVideoIdForThumbnail(entry);
+    let isShorts = false;
+    if (!videoId) {
+      videoId = extractShortsVideoId(entry);
+      isShorts = videoId !== null;
+    }
     if (!videoId) continue;
 
     const cached = deArrowCache.get(videoId);
     if (cached) {
       if (cached !== EMPTY_RESOLVED_BRANDING) {
-        applyResolvedDeArrowToItem(entry, videoId, cached, false);
+        applyResolvedDeArrowToItem(entry, videoId, cached, false, isShorts);
       }
     } else {
-      tasks.push({ entry, videoId });
+      tasks.push({ entry, videoId, isShorts });
     }
   }
   if (tasks.length === 0) return;
@@ -255,7 +274,7 @@ export async function applyDeArrowBranding(items: FeedItem[]): Promise<void> {
     tasks.map((task) =>
       fetchBrandingForVideo(task.videoId, requestController).then((resolved) => {
         if (!requestController.signal.aborted && resolved && resolved !== EMPTY_RESOLVED_BRANDING) {
-          applyResolvedDeArrowToItem(task.entry, task.videoId, resolved, true);
+          applyResolvedDeArrowToItem(task.entry, task.videoId, resolved, true, task.isShorts);
         }
       })
     )
@@ -266,7 +285,9 @@ let deArrowInstalled = false;
 
 /**
  * Installs DeArrow lifecycle hooks: memory pressure cache eviction and aborting
- * pending requests on hash navigation or Shorts entry.
+ * pending requests on hash navigation or Shorts entry. The Shorts-entry abort
+ * only cancels in-flight feed fetches; the reel title reads the cache the
+ * shelf fetch already populated, so a warm cache still applies.
  */
 export function installDeArrow(): () => void {
   if (deArrowInstalled || typeof document === 'undefined') return NOOP;

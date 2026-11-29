@@ -157,7 +157,8 @@ const DEARROW_THUMBNAIL_HEIGHT = 640;
 export function applyDeArrowThumbnailToItem(
   feedItem: FeedItem,
   videoId: string,
-  timestamp: number | null
+  timestamp: number | null,
+  isShorts = false
 ): string | null {
   let resolvedThumbnailUrl: string | null = null;
   if (timestamp !== null) {
@@ -165,22 +166,50 @@ export function applyDeArrowThumbnailToItem(
     // the thumbnail service renders the frame at this moment as the
     // replacement thumbnail. Only set when a thumbnail entry won the vote.
     // redirectUrl: if the thumbnail cannot be generated, the server
-    // 307-redirects to this hq720 URL instead of answering 204. The
-    // client-side fallback (DeArrow -> hq720 -> hqdefault) still owns the
-    // last step: the server only redirects once, so a missing hq720 is
-    // caught by installThumbnailErrorFallback / the stacked backgrounds.
-    const url = `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${encodeURIComponent(videoId)}&time=${timestamp}&redirectUrl=${encodeURIComponent(buildHq720Url(videoId))}`;
-    resolvedThumbnailUrl = url;
+    // 307-redirects to this URL instead of answering 204. For regular videos
+    // that is hq720; for Shorts it is the tile's own (vertical) thumbnail, so
+    // a failed render still lands on a vertical image. The client-side
+    // fallback (DeArrow -> hq720 -> hqdefault) still owns the last step: the
+    // server only redirects once, so a missing hq720 is caught by
+    // installThumbnailErrorFallback / the stacked backgrounds.
+    // The DeArrow frame keeps the video's native aspect ratio (the service
+    // screenshots the frame with no scaling), so for a Short it is vertical:
+    // keep the tile's own vertical dimensions instead of 1280x640.
     const thumbnailHandle = getThumbnailListHandle(feedItem);
+    const existingThumbnails = thumbnailHandle ? thumbnailHandle.getThumbnails() : undefined;
+    const fallbackThumbnails = Array.isArray(existingThumbnails) ? existingThumbnails : [];
+    const firstExisting = fallbackThumbnails[0];
+
+    let redirectUrl: string | null = null;
+    let width = DEARROW_THUMBNAIL_WIDTH;
+    let height = DEARROW_THUMBNAIL_HEIGHT;
+    if (isShorts) {
+      const existingUrl = typeof firstExisting?.url === 'string' ? firstExisting.url : '';
+      if (existingUrl.startsWith('https://i.ytimg.com/')) {
+        redirectUrl = existingUrl;
+      }
+      if (typeof firstExisting?.width === 'number' && typeof firstExisting?.height === 'number') {
+        width = firstExisting.width;
+        height = firstExisting.height;
+      } else {
+        width = 720;
+        height = 1280;
+      }
+    } else {
+      redirectUrl = buildHq720Url(videoId);
+    }
+
+    const url = redirectUrl
+      ? `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${encodeURIComponent(videoId)}&time=${timestamp}&redirectUrl=${encodeURIComponent(redirectUrl)}`
+      : `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${encodeURIComponent(videoId)}&time=${timestamp}`;
+    resolvedThumbnailUrl = url;
     if (thumbnailHandle) {
-      const existingThumbnails = thumbnailHandle.getThumbnails();
-      const fallbackThumbnails = Array.isArray(existingThumbnails) ? existingThumbnails : [];
       if (fallbackThumbnails[0]?.url !== url) {
         thumbnailHandle.setThumbnails([
           {
             url,
-            width: DEARROW_THUMBNAIL_WIDTH,
-            height: DEARROW_THUMBNAIL_HEIGHT,
+            width,
+            height,
           },
           ...fallbackThumbnails,
         ]);

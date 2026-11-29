@@ -6,6 +6,7 @@ import {
   applyDeArrowBranding,
   applyDeArrowBrandingToItem,
   clearDeArrowCache,
+  getCachedDeArrowBranding,
   installDeArrow,
   resolveDeArrowBranding,
   selectHighestVotedEntry,
@@ -227,6 +228,97 @@ describe('DeArrow branding helpers', () => {
       clearDeArrowCache();
       globalThis.fetch = originalFetch;
     }
+  });
+
+  test('applyDeArrowBranding applies titles and vertical thumbnails to Shorts tiles and lockups', async () => {
+    clearDeArrowCache();
+    const shortTile = createTileFeedItem({
+      style: 'TILE_STYLE_YTLR_SHORTS',
+      contentId: 'shortVid001',
+      contentType: 'TILE_CONTENT_TYPE_SHORTS',
+      header: {
+        tileHeaderRenderer: {
+          thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/vi/shortVid001/oar2.jpg', width: 360, height: 640 }] },
+        },
+      },
+      metadata: { tileMetadataRenderer: { title: { simpleText: 'Clickbait Short Title' } } },
+      onSelectCommand: { reelWatchEndpoint: { videoId: 'shortVid001' } },
+    });
+    const shortLockup = createLockupFeedItem({
+      contentId: 'shortLk0001',
+      contentType: 'LOCKUP_CONTENT_TYPE_SHORT',
+      contentImage: {
+        thumbnailViewModel: {
+          image: { sources: [{ url: 'https://i.ytimg.com/vi/shortLk0001/oar2.jpg', width: 360, height: 640 }] },
+        },
+      },
+      metadata: { lockupMetadataViewModel: { title: { content: 'Clickbait Lockup Short' } } },
+    });
+
+    const requestedUrls: string[] = [];
+    const originalFetch = globalThis.fetch;
+    const brandingByPrefix: Record<string, { title: string; timestamp: number }> = {
+      '59b4': { title: 'Clean Short Title', timestamp: 4 },
+      '673c': { title: 'Clean Lockup Short', timestamp: 9 },
+    };
+    globalThis.fetch = (async (input: string | URL | Request): Promise<Response> => {
+      const requestUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
+      requestedUrls.push(requestUrl);
+      const prefix = requestUrl.split('/').pop() ?? '';
+      const videoId = prefix === '59b4' ? 'shortVid001' : prefix === '673c' ? 'shortLk0001' : 'shortVid001';
+      const branding = brandingByPrefix[prefix] ?? brandingByPrefix['59b4'];
+      return new Response(
+        JSON.stringify({
+          [videoId]: {
+            titles: [{ title: branding.title, votes: 5 }],
+            thumbnails: [{ timestamp: branding.timestamp, votes: 3 }],
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    }) as typeof globalThis.fetch;
+
+    try {
+      await applyDeArrowBranding([shortTile.entry, shortLockup.entry]);
+    } finally {
+      globalThis.fetch = originalFetch;
+    }
+
+    assert.deepEqual(requestedUrls, [
+      'https://sponsor.ajay.app/api/branding/59b4',
+      'https://sponsor.ajay.app/api/branding/673c',
+    ]);
+    assert.equal(shortTile.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Clean Short Title');
+    const tileThumbs = shortTile.tile.header?.tileHeaderRenderer?.thumbnail?.thumbnails ?? [];
+    assert.equal(
+      tileThumbs[0]?.url,
+      'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=shortVid001&time=4&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FshortVid001%2Foar2.jpg'
+    );
+    assert.equal(tileThumbs[0]?.width, 360);
+    assert.equal(tileThumbs[0]?.height, 640);
+    assert.equal(tileThumbs[1]?.url, 'https://i.ytimg.com/vi/shortVid001/oar2.jpg');
+    assert.equal(shortLockup.lockup.metadata?.lockupMetadataViewModel?.title?.content, 'Clean Lockup Short');
+    const lockupSources = shortLockup.lockup.contentImage?.thumbnailViewModel?.image?.sources ?? [];
+    assert.equal(
+      lockupSources[0]?.url,
+      'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=shortLk0001&time=9&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FshortLk0001%2Foar2.jpg'
+    );
+    assert.equal(lockupSources[0]?.width, 360);
+    assert.equal(lockupSources[0]?.height, 640);
+
+    // The shelf fetch populates the cache the reel overlay reads.
+    assert.deepEqual(getCachedDeArrowBranding('shortVid001'), { title: 'Clean Short Title', timestamp: 4 });
+    assert.deepEqual(getCachedDeArrowBranding('shortLk0001'), { title: 'Clean Lockup Short', timestamp: 9 });
+    assert.equal(getCachedDeArrowBranding('unknownVid01'), null);
+
+    // A second pass reuses the cache (no extra fetch) and keeps the vertical thumbnails.
+    const fetchCountBefore = requestedUrls.length;
+    await applyDeArrowBranding([shortTile.entry, shortLockup.entry]);
+    assert.equal(requestedUrls.length, fetchCountBefore);
+    assert.equal(shortTile.tile.header?.tileHeaderRenderer?.thumbnail?.thumbnails?.length, 2);
+
+    clearDeArrowCache();
+    assert.equal(getCachedDeArrowBranding('shortVid001'), null);
   });
 
   test('applyDeArrowBranding updates already-mounted DOM tile and lockup titles and thumbnails on cold-cache resolution', async (t) => {

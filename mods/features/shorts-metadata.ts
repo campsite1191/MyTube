@@ -168,6 +168,29 @@ function resolveShortCardTarget(content: Record<string, unknown>): ShortCardTarg
   return null;
 }
 
+/**
+ * Returns the videoId for a Shorts feed item DeArrow can apply to
+ * (`tileRenderer` or `lockupViewModel` form), or null. The
+ * `shortsLockupViewModel` (mobile) form is excluded: DeArrow has no
+ * title/thumbnail hook for it.
+ */
+export function extractShortsVideoId(entry: FeedItem | null | undefined): string | null {
+  const content = unwrapFeedItem(entry);
+  if (!content) return null;
+  const record = content as unknown as Record<string, unknown>;
+  if (isRecord(record.tileRenderer)) {
+    const tr = record.tileRenderer;
+    if (!isShortsTileRenderer(tr)) return null;
+    return extractShortTileVideoId(tr);
+  }
+  if (isRecord(record.lockupViewModel)) {
+    const lv = record.lockupViewModel;
+    if (!isShortsLockupViewModel(lv)) return null;
+    return extractShortLockupVideoId(lv);
+  }
+  return null;
+}
+
 function setTargetText(target: Record<string, unknown>, value: string): void {
   if ('content' in target) {
     target.content = value;

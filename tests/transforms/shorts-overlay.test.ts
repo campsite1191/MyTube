@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { applyDeArrowBranding, clearDeArrowCache } from '../../mods/features/dearrow.ts';
 import {
   adjustOverlayEnrichmentSuppression,
   enrichShortsPlayerOverlay,
@@ -88,6 +89,125 @@ function makeReelPayload(
     ],
     __videoId: videoId,
   };
+}
+
+function readReelTitleRuns(payload: Record<string, unknown>): Array<{ text: string }> {
+  const header = (
+    payload.overlay as {
+      reelPlayerOverlayRenderer: {
+        reelPlayerHeaderSupportedRenderers: {
+          reelPlayerHeaderRenderer: { reelTitleText: { runs: Array<{ text: string }> } };
+        };
+      };
+    }
+  ).reelPlayerOverlayRenderer.reelPlayerHeaderSupportedRenderers.reelPlayerHeaderRenderer;
+  return header.reelTitleText.runs;
+}
+
+function makeReelPayloadNoMeta(videoId: string, title = 'Cool Short', withDislike = false): Record<string, unknown> {
+  const likeButton = {
+    reelActionBarButtonViewModel: {
+      buttonViewModel: {
+        likeButtonViewModel: {
+          toggleButtonViewModel: {
+            toggleButtonViewModel: {
+              defaultButtonViewModel: {
+                buttonViewModel: {
+                  iconName: 'EMPTY_HEART',
+                  title: '385K',
+                  onTap: { innertubeCommand: { likeEndpoint: { target: { videoId } } } },
+                },
+              },
+              toggledButtonViewModel: { buttonViewModel: { iconName: 'HEART', title: '385K' } },
+            },
+          },
+        },
+      },
+    },
+  };
+  const dislikeButton = {
+    reelActionBarButtonViewModel: {
+      buttonViewModel: {
+        buttonViewModel: { iconName: 'DISLIKE', accessibilityText: 'Dislike' },
+      },
+    },
+  };
+  return {
+    overlay: {
+      reelPlayerOverlayRenderer: {
+        reelPlayerHeaderSupportedRenderers: {
+          reelPlayerHeaderRenderer: {
+            reelTitleText: { runs: [{ text: title }] },
+            channelTitleText: { runs: [{ text: '@Creator' }] },
+          },
+        },
+        buttonBar: {
+          reelActionBarViewModel: {
+            buttonViewModels: [
+              likeButton,
+              ...(withDislike ? [dislikeButton] : []),
+              {
+                reelActionBarButtonViewModel: {
+                  buttonViewModel: { buttonViewModel: { iconName: 'COMMENT', title: '6,238' } },
+                },
+              },
+            ],
+          },
+        },
+      },
+    },
+  };
+}
+
+function makeReelPayloadNoLikeButton(
+  videoId: string,
+  views: string,
+  timestamp: string,
+  title = 'Cool Short'
+): Record<string, unknown> {
+  const payload = makeReelPayload(videoId, views, timestamp, title);
+  const bar = (
+    payload.overlay as {
+      reelPlayerOverlayRenderer: {
+        buttonBar: { reelActionBarViewModel: { buttonViewModels: Array<Record<string, unknown>> } };
+      };
+    }
+  ).reelPlayerOverlayRenderer.buttonBar.reelActionBarViewModel;
+  bar.buttonViewModels = bar.buttonViewModels.filter((button) => {
+    const inner = (button as { reelActionBarButtonViewModel?: { buttonViewModel?: { likeButtonViewModel?: unknown } } })
+      .reelActionBarButtonViewModel?.buttonViewModel;
+    return !inner?.likeButtonViewModel;
+  });
+  return payload;
+}
+
+async function seedDeArrowCache(
+  videoId: string,
+  branding: {
+    titles?: Array<{ title: string; votes: number }>;
+    thumbnails?: Array<{ timestamp: number; votes: number }>;
+  }
+): Promise<void> {
+  clearDeArrowCache();
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = (async (): Promise<Response> =>
+    new Response(JSON.stringify({ [videoId]: branding }), {
+      status: 200,
+      headers: { 'Content-Type': 'application/json' },
+    })) as typeof globalThis.fetch;
+  try {
+    await applyDeArrowBranding([
+      {
+        tileRenderer: {
+          style: 'TILE_STYLE_YTLR_DEFAULT',
+          contentId: videoId,
+          onSelectCommand: { watchEndpoint: { videoId } },
+        },
+      },
+    ]);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
 }
 
 describe('shorts-overlay', () => {
@@ -362,5 +482,95 @@ describe('shorts-overlay', () => {
     } finally {
       adjustOverlayEnrichmentSuppression(-1);
     }
+  });
+
+  test('enrichShortsPlayerOverlay replaces the reel title with the cached DeArrow title', async () => {
+    await seedDeArrowCache('reelVid0001', {
+      titles: [{ title: 'Calm Short Title', votes: 5 }],
+      thumbnails: [{ timestamp: 4, votes: 3 }],
+    });
+    try {
+      const payload = makeReelPayload('reelVid0001', '12,318,166 views', '1 day ago', 'CLICKBAIT Short Title!!');
+      assert.equal(enrichShortsPlayerOverlay(payload), true);
+      assert.deepEqual(readReelTitleRuns(payload), [
+        { text: 'Calm Short Title' },
+        { text: '\n12.3M views • 1 day ago' },
+      ]);
+    } finally {
+      clearDeArrowCache();
+    }
+  });
+
+  test('enrichShortsPlayerOverlay keeps the original reel title when DeArrow has no cached title', () => {
+    clearDeArrowCache();
+    const payload = makeReelPayload('noCache0001', '500 views', '1 day ago', 'Original Short Title');
+    assert.equal(enrichShortsPlayerOverlay(payload), true);
+    assert.deepEqual(readReelTitleRuns(payload), [
+      { text: 'Original Short Title' },
+      { text: '\n500 views • 1 day ago' },
+    ]);
+  });
+
+  test('enrichShortsPlayerOverlay does not replace the reel title when the cached title already matches', async () => {
+    await seedDeArrowCache('reelVid0001', { titles: [{ title: 'Same Title', votes: 5 }] });
+    try {
+      const payload = makeReelPayload('reelVid0001', '500 views', '1 day ago', 'Same Title');
+      assert.equal(enrichShortsPlayerOverlay(payload), true);
+      assert.deepEqual(readReelTitleRuns(payload), [{ text: 'Same Title' }, { text: '\n500 views • 1 day ago' }]);
+    } finally {
+      clearDeArrowCache();
+    }
+  });
+
+  test('enrichShortsPlayerOverlay does not replace the reel title when DeArrow only has a thumbnail', async () => {
+    await seedDeArrowCache('reelVid0001', { thumbnails: [{ timestamp: 4, votes: 3 }] });
+    try {
+      const payload = makeReelPayload('reelVid0001', '500 views', '1 day ago', 'Original Title');
+      assert.equal(enrichShortsPlayerOverlay(payload), true);
+      assert.deepEqual(readReelTitleRuns(payload), [{ text: 'Original Title' }, { text: '\n500 views • 1 day ago' }]);
+    } finally {
+      clearDeArrowCache();
+    }
+  });
+
+  test('enrichShortsPlayerOverlay replaces the reel title even when there is no reel metadata', async () => {
+    await seedDeArrowCache('reelVid0001', { titles: [{ title: 'Calm Title', votes: 5 }] });
+    try {
+      const payload = makeReelPayloadNoMeta('reelVid0001', 'CLICKBAIT Title');
+      assert.equal(enrichShortsPlayerOverlay(payload), true);
+      assert.deepEqual(readReelTitleRuns(payload), [{ text: 'Calm Title' }]);
+    } finally {
+      clearDeArrowCache();
+    }
+  });
+
+  test('enrichShortsPlayerOverlay returns the action-bar result when there is no reel metadata and no cached title', () => {
+    clearDeArrowCache();
+    const payload = makeReelPayloadNoMeta('noMetaSh001', 'Original Title');
+    assert.equal(enrichShortsPlayerOverlay(payload), true);
+    assert.deepEqual(readReelTitleRuns(payload), [{ text: 'Original Title' }]);
+  });
+
+  test('enrichShortsPlayerOverlay returns false when nothing changes and there is no reel metadata', () => {
+    clearDeArrowCache();
+    const payload = makeReelPayloadNoMeta('noMetaSh001', 'Original Title', true);
+    assert.equal(enrichShortsPlayerOverlay(payload), false);
+    assert.deepEqual(readReelTitleRuns(payload), [{ text: 'Original Title' }]);
+  });
+
+  test('enrichShortsPlayerOverlay keeps the title when the reel has no videoId', () => {
+    clearDeArrowCache();
+    const payload = makeReelPayloadNoLikeButton('noVidShort1', '500 views', '1 day ago', 'Original Title');
+    assert.equal(enrichShortsPlayerOverlay(payload), true);
+    assert.deepEqual(readReelTitleRuns(payload), [{ text: 'Original Title' }, { text: '\n500 views • 1 day ago' }]);
+  });
+
+  test('enrichShortsPlayerOverlay returns the action-bar result for an empty reel title with no cached title', () => {
+    clearDeArrowCache();
+    const payload = makeReelPayload('emptyTitle1', '500 views', '1 day ago', '');
+    // Empty title text short-circuits before the metadata append, so only the
+    // action-bar (Dislike) change counts.
+    assert.equal(enrichShortsPlayerOverlay(payload), true);
+    assert.deepEqual(readReelTitleRuns(payload), [{ text: '' }]);
   });
 });

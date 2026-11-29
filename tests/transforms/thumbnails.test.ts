@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+  applyDeArrowThumbnailToItem,
   applyThumbnailUpgrade,
   buildHq720Url,
   buildStackedTvBackground,
@@ -561,5 +562,106 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
     assert.equal(queryAllCalls, 1);
     rafQueue.shift()?.();
     assert.equal(queryAllCalls, 2);
+  });
+});
+
+describe('applyDeArrowThumbnailToItem for Shorts', () => {
+  test('uses the tile vertical thumbnail for dimensions and redirectUrl', () => {
+    const { entry, tile } = createTileFeedItem({
+      style: 'TILE_STYLE_YTLR_SHORTS',
+      header: {
+        tileHeaderRenderer: {
+          thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/vi/shortVid001/oar2.jpg', width: 360, height: 640 }] },
+        },
+      },
+    });
+    const url = applyDeArrowThumbnailToItem(entry, 'shortVid001', 12.5, true);
+    assert.equal(
+      url,
+      'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=shortVid001&time=12.5&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FshortVid001%2Foar2.jpg'
+    );
+    const thumbnails = tile.header?.tileHeaderRenderer?.thumbnail?.thumbnails ?? [];
+    assert.equal(thumbnails.length, 2);
+    assert.equal(thumbnails[0]?.url, url);
+    assert.equal(thumbnails[0]?.width, 360);
+    assert.equal(thumbnails[0]?.height, 640);
+    assert.equal(thumbnails[1]?.url, 'https://i.ytimg.com/vi/shortVid001/oar2.jpg');
+  });
+
+  test('omits redirectUrl when the existing thumbnail is not on i.ytimg.com but keeps its dimensions', () => {
+    const { entry, tile } = createTileFeedItem({
+      style: 'TILE_STYLE_YTLR_SHORTS',
+      header: {
+        tileHeaderRenderer: {
+          thumbnail: { thumbnails: [{ url: 'https://example.com/thumb.jpg', width: 480, height: 854 }] },
+        },
+      },
+    });
+    const url = applyDeArrowThumbnailToItem(entry, 'shortVid001', 7, true);
+    assert.equal(url, 'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=shortVid001&time=7');
+    const thumbnails = tile.header?.tileHeaderRenderer?.thumbnail?.thumbnails ?? [];
+    assert.equal(thumbnails[0]?.width, 480);
+    assert.equal(thumbnails[0]?.height, 854);
+  });
+
+  test('falls back to 720x1280 and no redirectUrl when a Short has no usable thumbnail', () => {
+    const { entry, tile } = createTileFeedItem({
+      style: 'TILE_STYLE_YTLR_SHORTS',
+      header: { tileHeaderRenderer: { thumbnail: { thumbnails: [] } } },
+    });
+    const url = applyDeArrowThumbnailToItem(entry, 'shortVid001', 3, true);
+    assert.equal(url, 'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=shortVid001&time=3');
+    const thumbnails = tile.header?.tileHeaderRenderer?.thumbnail?.thumbnails ?? [];
+    assert.equal(thumbnails.length, 1);
+    assert.equal(thumbnails[0]?.width, 720);
+    assert.equal(thumbnails[0]?.height, 1280);
+  });
+
+  test('falls back to 720x1280 when the existing thumbnail has no dimensions', () => {
+    const { entry, tile } = createTileFeedItem({
+      style: 'TILE_STYLE_YTLR_SHORTS',
+      header: {
+        tileHeaderRenderer: {
+          thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/vi/shortVid001/oar2.jpg' }] },
+        },
+      },
+    });
+    const url = applyDeArrowThumbnailToItem(entry, 'shortVid001', 3, true);
+    assert.equal(
+      url,
+      'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=shortVid001&time=3&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FshortVid001%2Foar2.jpg'
+    );
+    const thumbnails = tile.header?.tileHeaderRenderer?.thumbnail?.thumbnails ?? [];
+    assert.equal(thumbnails[0]?.width, 720);
+    assert.equal(thumbnails[0]?.height, 1280);
+  });
+
+  test('returns null and leaves thumbnails alone when a Short has no winning thumbnail', () => {
+    const { entry, tile } = createTileFeedItem({
+      style: 'TILE_STYLE_YTLR_SHORTS',
+      header: {
+        tileHeaderRenderer: {
+          thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/vi/shortVid001/oar2.jpg', width: 360, height: 640 }] },
+        },
+      },
+    });
+    assert.equal(applyDeArrowThumbnailToItem(entry, 'shortVid001', null, true), null);
+    assert.equal(tile.header?.tileHeaderRenderer?.thumbnail?.thumbnails?.length, 1);
+    assert.equal(
+      entry.tileRenderer?.header?.tileHeaderRenderer?.thumbnail?.thumbnails?.[0]?.url,
+      'https://i.ytimg.com/vi/shortVid001/oar2.jpg'
+    );
+  });
+
+  test('keeps 1280x640 and hq720 redirectUrl for regular videos', () => {
+    const { entry, tile } = createTileFeedItem();
+    const url = applyDeArrowThumbnailToItem(entry, 'vid1', 12);
+    assert.equal(
+      url,
+      'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=vid1&time=12&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2Fvid1%2Fhq720.jpg%3Fv%3D1'
+    );
+    const thumbnails = tile.header?.tileHeaderRenderer?.thumbnail?.thumbnails ?? [];
+    assert.equal(thumbnails[0]?.width, 1280);
+    assert.equal(thumbnails[0]?.height, 640);
   });
 });

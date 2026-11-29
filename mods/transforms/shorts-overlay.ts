@@ -1,3 +1,4 @@
+import { getCachedDeArrowBranding, setFormattedTitle } from '../features/dearrow.ts';
 import { setShortsOverlayStats } from '../features/return-youtube-dislike.ts';
 import {
   adjustOverlayEnrichmentSuppression,
@@ -100,21 +101,63 @@ function enrichShortsActionBar(payload: Record<string, unknown>): boolean {
 }
 
 /**
- * Appends views & upload time onto the Shorts player header and adds Like/Dislike counts to the Shorts action bar.
+ * Reads the currently playing Short's videoId from the reel action bar's Like
+ * button (same lookup `enrichShortsActionBar` uses for overlay stats).
+ */
+function extractReelVideoId(payload: Record<string, unknown>): string | null {
+  const bar = readRecordPath(payload, 'overlay', 'reelPlayerOverlayRenderer', 'buttonBar', 'reelActionBarViewModel');
+  const buttons = bar && Array.isArray(bar.buttonViewModels) ? bar.buttonViewModels : undefined;
+  if (!buttons) return null;
+  for (const button of buttons) {
+    const btn = readRecordPath(button, 'reelActionBarButtonViewModel', 'buttonViewModel');
+    if (!btn) continue;
+    const toggleBtn = readRecordPath(
+      btn,
+      'likeButtonViewModel',
+      'toggleButtonViewModel',
+      'toggleButtonViewModel',
+      'defaultButtonViewModel',
+      'buttonViewModel'
+    );
+    if (!toggleBtn) continue;
+    const onTap = readRecordPath(toggleBtn, 'onTap', 'innertubeCommand');
+    const authTarget = readRecordPath(onTap, 'authDeterminedCommand', 'authenticatedCommand', 'likeEndpoint', 'target');
+    const directTarget = readRecordPath(onTap, 'likeEndpoint', 'target');
+    const idVal = authTarget?.videoId ?? directTarget?.videoId;
+    if (typeof idVal === 'string' && VIDEO_ID_RE.test(idVal)) return idVal;
+  }
+  return null;
+}
+
+/**
+ * Replaces the reel title with the cached DeArrow title (when the shelf fetch
+ * already resolved it), appends views & upload time onto the Shorts player
+ * header, and adds Like/Dislike counts to the Shorts action bar.
  */
 export function enrichShortsPlayerOverlay(payload: unknown): boolean {
   if (suppressOverlayEnrichmentCount > 0 || !isRecord(payload)) return false;
-  const barUpdated = enrichShortsActionBar(payload);
+  let updated = enrichShortsActionBar(payload);
 
   const hdr = readHeaderRenderer(payload);
-  if (!hdr) return barUpdated;
-  const metaText = extractShortsMetadataFromReel(payload);
-  if (!metaText) return barUpdated;
+  if (!hdr) return updated;
 
   const titleObj = readRecordPath(hdr, 'reelTitleText');
-  if (!titleObj) return barUpdated;
+  if (!titleObj) return updated;
+  const videoId = extractReelVideoId(payload);
+  const cachedDeArrow = videoId ? getCachedDeArrowBranding(videoId) : null;
+  if (cachedDeArrow?.title) {
+    const currentTitle = readFormattedText(titleObj);
+    if (currentTitle !== cachedDeArrow.title) {
+      setFormattedTitle(titleObj, cachedDeArrow.title);
+      updated = true;
+    }
+  }
+
+  const metaText = extractShortsMetadataFromReel(payload);
+  if (!metaText) return updated;
+
   const currentText = readFormattedText(titleObj);
-  if (!currentText || currentText.includes(metaText)) return barUpdated;
+  if (!currentText || currentText.includes(metaText)) return updated;
 
   const metaRun = { text: `\n${metaText}` };
   if (Array.isArray(titleObj.runs)) {
@@ -123,7 +166,7 @@ export function enrichShortsPlayerOverlay(payload: unknown): boolean {
     titleObj.runs = [{ text: titleObj.simpleText }, metaRun];
     delete titleObj.simpleText;
   } else {
-    return barUpdated;
+    return updated;
   }
   return true;
 }

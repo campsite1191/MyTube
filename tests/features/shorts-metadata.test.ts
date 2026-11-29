@@ -5,6 +5,7 @@ import { installInnertubeInterceptor } from '../../mods/core/innertube-intercept
 import {
   applyShortsFeedMetadata,
   clearShortsMetadataCache,
+  extractShortsVideoId,
   installShortsMetadata,
 } from '../../mods/features/shorts-metadata.ts';
 import { transformInnertubeResponseSync } from '../../mods/transforms/innertube-response.ts';
@@ -1118,5 +1119,74 @@ describe('shorts-metadata', () => {
     focusInHandler?.({ target: coldLockupEl });
     await new Promise((r) => setTimeout(r, 20));
     assert.equal(fetchedIds.includes('focusLk0001'), true);
+  });
+
+  test('extractShortsVideoId returns Shorts videoIds for tile and lockup forms and null otherwise', () => {
+    assert.equal(
+      extractShortsVideoId({ tileRenderer: { style: 'TILE_STYLE_YTLR_SHORTS', contentId: 'shortVid001' } }),
+      'shortVid001'
+    );
+    assert.equal(
+      extractShortsVideoId({
+        tileRenderer: {
+          style: 'TILE_STYLE_YTLR_SHORTS',
+          onSelectCommand: { reelWatchEndpoint: { videoId: 'epShort0001' } },
+        },
+      }),
+      'epShort0001'
+    );
+    assert.equal(
+      extractShortsVideoId({
+        tileRenderer: {
+          style: 'TILE_STYLE_YTLR_SHORTS',
+          header: {
+            tileHeaderRenderer: {
+              thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/vi/thumbVid001/oar2.jpg' }] },
+            },
+          },
+        },
+      }),
+      'thumbVid001'
+    );
+    assert.equal(
+      extractShortsVideoId({
+        lockupViewModel: { contentId: 'shortLk0001', contentType: 'LOCKUP_CONTENT_TYPE_SHORT' },
+      }),
+      'shortLk0001'
+    );
+    assert.equal(
+      extractShortsVideoId({
+        lockupViewModel: {
+          contentType: 'LOCKUP_CONTENT_TYPE_SHORTS',
+          rendererContext: {
+            commandContext: { onTap: { innertubeCommand: { reelWatchEndpoint: { videoId: 'lkReel00001' } } } },
+          },
+        },
+      }),
+      'lkReel00001'
+    );
+    assert.equal(
+      extractShortsVideoId({
+        tileRenderer: {
+          style: 'TILE_STYLE_YTLR_DEFAULT',
+          contentId: 'regVid00001',
+          contentType: 'TILE_CONTENT_TYPE_VIDEO',
+        },
+      }),
+      null
+    );
+    assert.equal(
+      extractShortsVideoId({
+        lockupViewModel: { contentId: 'lockup-vid-1', contentType: 'LOCKUP_CONTENT_TYPE_VIDEO' },
+      }),
+      null
+    );
+    assert.equal(
+      extractShortsVideoId({ shortsLockupViewModel: { onTap: { reelWatchEndpoint: { videoId: 'mobileSh001' } } } }),
+      null
+    );
+    assert.equal(extractShortsVideoId({ tileRenderer: { style: 'TILE_STYLE_YTLR_SHORTS' } }), null);
+    assert.equal(extractShortsVideoId(null), null);
+    assert.equal(extractShortsVideoId(undefined), null);
   });
 });
