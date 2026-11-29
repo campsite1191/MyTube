@@ -1,5 +1,6 @@
 import { t } from '../core/i18n.ts';
 import { getActiveWatchVideoId } from '../core/lifecycle.ts';
+import { dispatchYttvCommand } from '../core/yttv-bridge.ts';
 import type { FormattedText } from '../types/innertube.ts';
 import { readFormattedText } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
@@ -301,4 +302,30 @@ export function buildChaptersMarkerEntity(
   }
 
   return createMarkerEntity(videoId, markers);
+}
+
+/**
+ * Injects synthetic description chapters into `frameworkUpdates` and dispatches `loadMarkersCommand`
+ * when no native chapter markers are present.
+ */
+export function injectChapters(r: Record<string, unknown>): void {
+  const chapterData = buildChaptersMarkerEntity(r);
+  if (!chapterData) return;
+
+  const fwUpdates: Record<string, unknown> = isRecord(r.frameworkUpdates) ? r.frameworkUpdates : {};
+  r.frameworkUpdates = fwUpdates;
+  const batchUpdate: Record<string, unknown> = isRecord(fwUpdates.entityBatchUpdate) ? fwUpdates.entityBatchUpdate : {};
+  fwUpdates.entityBatchUpdate = batchUpdate;
+  const mutations: unknown[] = Array.isArray(batchUpdate.mutations) ? batchUpdate.mutations : [];
+  batchUpdate.mutations = mutations;
+  mutations.push(chapterData);
+  queueMicrotask(() => {
+    dispatchYttvCommand({
+      clickTrackingParams: null,
+      loadMarkersCommand: {
+        visibleOnLoadKeys: [chapterData.entityKey],
+        entityKeys: [chapterData.entityKey],
+      },
+    });
+  });
 }
