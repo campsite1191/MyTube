@@ -155,7 +155,7 @@ describe('Repository, patch & CI workflow invariants', () => {
     assert.equal(patch10.includes('player_components_factory.cc'), false);
   });
 
-  test('[P10] enables Cobalt/foreground memory pressure without evicting MemoryCache, preserves --disable-quic and kSmallerInterestArea, keeps the upstream 4K video buffer budget, and caps the V8 memory ceiling', () => {
+  test('[P10] enables Cobalt/foreground memory pressure without evicting MemoryCache, preserves --disable-quic and kSmallerInterestArea, keeps the upstream 4K video buffer budget and the upstream V8 heap ceiling', () => {
     const patch02 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '02-disable-splash-and-telemetry.patch'), 'utf8');
     const patch06 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '06-java-switches-tuning.patch'), 'utf8');
     const patch10 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '10-media-hdr-aaudio-cache-tuning.patch'), 'utf8');
@@ -167,7 +167,7 @@ describe('Repository, patch & CI workflow invariants', () => {
     assert.equal(patch06.includes('-    AppendSwitchIfAbsent(cmd_line, ::switches::kDisableQuic);'), false);
     assert.equal(patch06.includes('-       "--no-decommit-pooled-pages,"'), true);
     assert.equal(patch06.includes('+       "--no-decommit-pooled-pages"'), false);
-    assert.equal(patch06.includes('constexpr char kDefaultMaxOldSpaceSizeMb[] = "256";'), true);
+    assert.equal(patch06.includes('constexpr char kDefaultMaxOldSpaceSizeMb[] = "512";'), true);
     assert.equal(patch10.includes('switches::kAllowCriticalMemoryPressureHandlingInForeground'), true);
     assert.equal(patch10.includes('cmd_line, switches::kAllowCriticalMemoryPressureHandlingInForeground'), true);
     assert.equal(patch10.includes('base::features::kCobaltEnableModerateMemoryPressure.name'), true);
