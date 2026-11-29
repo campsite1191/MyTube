@@ -168,9 +168,9 @@ describe('Repository, patch & CI workflow invariants', () => {
     assert.equal(patch06.includes('-       "--no-decommit-pooled-pages,"'), true);
     assert.equal(patch06.includes('+       "--no-decommit-pooled-pages"'), false);
     assert.equal(patch06.includes('constexpr char kDefaultMaxOldSpaceSizeMb[] = "512";'), true);
-    assert.equal(patch10.includes('switches::kAllowCriticalMemoryPressureHandlingInForeground'), true);
-    assert.equal(patch10.includes('cmd_line, switches::kAllowCriticalMemoryPressureHandlingInForeground'), true);
-    assert.equal(patch10.includes('base::features::kCobaltEnableModerateMemoryPressure.name'), true);
+    assert.equal(patch06.includes('switches::kAllowCriticalMemoryPressureHandlingInForeground'), true);
+    assert.equal(patch06.includes('cmd_line, switches::kAllowCriticalMemoryPressureHandlingInForeground'), true);
+    assert.equal(patch06.includes('base::features::kCobaltEnableModerateMemoryPressure.name'), true);
     assert.equal(patch10.includes('+      blink::features::kEvictMemoryCacheOnCriticalMemoryPressure'), false);
     assert.equal(patch10.includes('-               features::kSmallerInterestArea.name,'), false);
     assert.equal(patch10.includes('constexpr int kVideoBufferBudget4KHdr = 100 * 1024 * 1024;'), false);
