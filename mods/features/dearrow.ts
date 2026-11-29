@@ -1,17 +1,15 @@
 import pLimit from 'p-limit';
 import { NOOP, observeShortsPage } from '../core/lifecycle.ts';
 import {
-  buildStackedTvBackground,
+  applyDeArrowThumbnailToItem,
+  applyDeArrowThumbnailToMountedElement,
   extractVideoIdForThumbnail,
-  getThumbnailListHandle,
 } from '../transforms/thumbnails.ts';
 import type { FeedItem, FormattedText } from '../types/innertube.ts';
 import { createLruCache, unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { VIDEO_ID_RE } from '../utils/innertube-ast.ts';
 import { clearShortsMetadataCache } from './shorts-metadata.ts';
 
-const DEARROW_THUMBNAIL_WIDTH = 1280;
-const DEARROW_THUMBNAIL_HEIGHT = 640;
 const MAX_DEARROW_CONCURRENCY = 6;
 
 interface DeArrowTitleEntry {
@@ -97,9 +95,7 @@ function updateMountedDeArrowDom(videoId: string, title: string | null, thumbnai
         titleEl.textContent = title;
       }
     }
-    if (thumbnailUrl && thumb.style?.backgroundImage) {
-      thumb.style.backgroundImage = buildStackedTvBackground(videoId, thumbnailUrl, thumb.style.backgroundImage);
-    }
+    applyDeArrowThumbnailToMountedElement(thumb, videoId, thumbnailUrl);
   }
 }
 
@@ -142,26 +138,7 @@ function applyResolvedDeArrowToItem(
     }
   }
 
-  let resolvedThumbnailUrl: string | null = null;
-  if (resolved.timestamp !== null) {
-    const url = `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${encodeURIComponent(videoId)}&time=${resolved.timestamp}`;
-    resolvedThumbnailUrl = url;
-    const thumbnailHandle = getThumbnailListHandle(feedItem);
-    if (thumbnailHandle) {
-      const existingThumbnails = thumbnailHandle.getThumbnails();
-      const fallbackThumbnails = Array.isArray(existingThumbnails) ? existingThumbnails : [];
-      if (fallbackThumbnails[0]?.url !== url) {
-        thumbnailHandle.setThumbnails([
-          {
-            url,
-            width: DEARROW_THUMBNAIL_WIDTH,
-            height: DEARROW_THUMBNAIL_HEIGHT,
-          },
-          ...fallbackThumbnails,
-        ]);
-      }
-    }
-  }
+  const resolvedThumbnailUrl = applyDeArrowThumbnailToItem(feedItem, videoId, resolved.timestamp);
 
   if (updateDom) {
     updateMountedDeArrowDom(videoId, resolved.title, resolvedThumbnailUrl);
