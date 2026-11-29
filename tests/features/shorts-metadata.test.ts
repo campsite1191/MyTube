@@ -1141,7 +1141,9 @@ describe('shorts-metadata', () => {
           style: 'TILE_STYLE_YTLR_SHORTS',
           header: {
             tileHeaderRenderer: {
-              thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/vi/thumbVid001/oar2.jpg' }] },
+              thumbnail: {
+                thumbnails: [{ url: 'https://i.ytimg.com/vi/thumbVid001/oar2.jpg', width: 360, height: 640 }],
+              },
             },
           },
         },

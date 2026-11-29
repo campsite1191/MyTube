@@ -622,7 +622,7 @@ describe('applyDeArrowThumbnailToItem for Shorts', () => {
       style: 'TILE_STYLE_YTLR_SHORTS',
       header: {
         tileHeaderRenderer: {
-          thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/vi/shortVid001/oar2.jpg' }] },
+          thumbnail: { thumbnails: [{ url: 'https://i.ytimg.com/vi/shortVid001/oar2.jpg' } as Thumbnail] },
         },
       },
     });

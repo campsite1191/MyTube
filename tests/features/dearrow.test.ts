@@ -266,7 +266,8 @@ describe('DeArrow branding helpers', () => {
       requestedUrls.push(requestUrl);
       const prefix = requestUrl.split('/').pop() ?? '';
       const videoId = prefix === '59b4' ? 'shortVid001' : prefix === '673c' ? 'shortLk0001' : 'shortVid001';
-      const branding = brandingByPrefix[prefix] ?? brandingByPrefix['59b4'];
+      const branding = brandingByPrefix[prefix] ??
+        brandingByPrefix['59b4'] ?? { title: 'Clean Short Title', timestamp: 4 };
       return new Response(
         JSON.stringify({
           [videoId]: {
