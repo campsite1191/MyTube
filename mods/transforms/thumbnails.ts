@@ -161,7 +161,12 @@ export function applyDeArrowThumbnailToItem(
 ): string | null {
   let resolvedThumbnailUrl: string | null = null;
   if (timestamp !== null) {
-    const url = `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${encodeURIComponent(videoId)}&time=${timestamp}`;
+    // redirectUrl: if the thumbnail cannot be generated, the server
+    // 307-redirects to this hq720 URL instead of answering 204. The
+    // client-side fallback (DeArrow -> hq720 -> hqdefault) still owns the
+    // last step: the server only redirects once, so a missing hq720 is
+    // caught by installThumbnailErrorFallback / the stacked backgrounds.
+    const url = `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${encodeURIComponent(videoId)}&time=${timestamp}&redirectUrl=${encodeURIComponent(buildHq720Url(videoId))}`;
     resolvedThumbnailUrl = url;
     const thumbnailHandle = getThumbnailListHandle(feedItem);
     if (thumbnailHandle) {

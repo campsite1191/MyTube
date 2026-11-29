@@ -9,6 +9,7 @@ import type { FeedItem, FormattedText } from '../types/innertube.ts';
 import { createLruCache, unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { VIDEO_ID_RE } from '../utils/innertube-ast.ts';
 import { clearShortsMetadataCache } from './shorts-metadata.ts';
+import { computeSha256HexPrefix } from './sponsorblock.ts';
 
 const MAX_DEARROW_CONCURRENCY = 6;
 
@@ -192,18 +193,25 @@ function fetchBrandingForVideo(videoId: string, controller: AbortController): Pr
 
     let resolved: ResolvedDeArrowBranding | null = null;
     try {
-      const response = await fetch(`https://sponsor.ajay.app/api/branding?videoID=${encodeURIComponent(videoId)}`, {
-        signal,
-      });
+      // Privacy: fetch by the first 4 chars of the SHA-256 of the video ID
+      // (GET /api/branding/:sha256HashPrefix) so the server cannot tell
+      // exactly which video we want; match our videoId in the returned map.
+      const hashPrefix = await computeSha256HexPrefix(videoId, 4);
       if (!signal.aborted) {
-        if (response.status === 404) {
-          deArrowCache.set(videoId, EMPTY_RESOLVED_BRANDING);
-          resolved = EMPTY_RESOLVED_BRANDING;
-        } else if (response.ok) {
-          const parsed = (await response.json()) as DeArrowBrandingResponse | null;
-          if (!signal.aborted && parsed) {
-            resolved = resolveDeArrowBranding(parsed);
-            deArrowCache.set(videoId, resolved);
+        const response = await fetch(`https://sponsor.ajay.app/api/branding/${hashPrefix}`, {
+          signal,
+        });
+        if (!signal.aborted) {
+          if (response.status === 404) {
+            deArrowCache.set(videoId, EMPTY_RESOLVED_BRANDING);
+            resolved = EMPTY_RESOLVED_BRANDING;
+          } else if (response.ok) {
+            const parsed = (await response.json()) as Record<string, DeArrowBrandingResponse> | null;
+            const branding = parsed?.[videoId];
+            if (!signal.aborted && branding) {
+              resolved = resolveDeArrowBranding(branding);
+              deArrowCache.set(videoId, resolved);
+            }
           }
         }
       }

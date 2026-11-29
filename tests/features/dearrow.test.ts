@@ -118,7 +118,7 @@ describe('DeArrow branding helpers', () => {
     const sources = lockupCase.lockup.contentImage?.thumbnailViewModel?.image?.sources;
     assert.equal(
       sources?.[0]?.url,
-      'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockup-vid-1&time=42.5'
+      'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockup-vid-1&time=42.5&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2Flockup-vid-1%2Fhq720.jpg%3Fv%3D1'
     );
     assert.equal(sources?.length, 2);
 
@@ -158,18 +158,23 @@ describe('DeArrow branding helpers', () => {
 
     const requestedUrls: string[] = [];
     const originalFetch = globalThis.fetch;
+    const brandingByPrefix: Record<string, string> = { '102e': 'vid1', fcd1: 'lockup-vid-1' };
     globalThis.fetch = (async (input: string | URL | Request): Promise<Response> => {
       const requestUrl = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
       requestedUrls.push(requestUrl);
 
-      if (requestUrl.includes('fail-vid')) {
+      if (requestUrl.endsWith('/f87e')) {
         return new Response(null, { status: 404 });
       }
 
+      const prefix = requestUrl.split('/').pop() ?? '';
+      const videoId = brandingByPrefix[prefix] ?? 'vid1';
       return new Response(
         JSON.stringify({
-          titles: [{ title: 'Fetched Clean Title', votes: 4 }],
-          thumbnails: [{ timestamp: 12, votes: 2 }],
+          [videoId]: {
+            titles: [{ title: 'Fetched Clean Title', votes: 4 }],
+            thumbnails: [{ timestamp: 12, votes: 2 }],
+          },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       );
@@ -192,13 +197,36 @@ describe('DeArrow branding helpers', () => {
     }
 
     assert.deepEqual(requestedUrls, [
-      'https://sponsor.ajay.app/api/branding?videoID=vid1',
-      'https://sponsor.ajay.app/api/branding?videoID=lockup-vid-1',
-      'https://sponsor.ajay.app/api/branding?videoID=fail-vid',
+      'https://sponsor.ajay.app/api/branding/102e',
+      'https://sponsor.ajay.app/api/branding/fcd1',
+      'https://sponsor.ajay.app/api/branding/f87e',
     ]);
     assert.equal(tileCase.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Fetched Clean Title');
     assert.equal(richLockupCase.lockup.metadata?.lockupMetadataViewModel?.title?.content, 'Fetched Clean Title');
     assert.equal(failingVideoCase.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Original Tile Title');
+  });
+
+  test('ignores branding maps that do not contain the requested video', async () => {
+    clearDeArrowCache();
+    const originalFetch = globalThis.fetch;
+    globalThis.fetch = (async (): Promise<Response> =>
+      new Response(
+        JSON.stringify({
+          someOtherVid: {
+            titles: [{ title: 'Not Our Video', votes: 10 }],
+            thumbnails: [{ timestamp: 3, votes: 5 }],
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )) as typeof globalThis.fetch;
+    try {
+      const item = createTileFeedItem({ onSelectCommand: { watchEndpoint: { videoId: 'otherVid01' } } });
+      await applyDeArrowBranding([item.entry]);
+      assert.equal(item.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Original Tile Title');
+    } finally {
+      clearDeArrowCache();
+      globalThis.fetch = originalFetch;
+    }
   });
 
   test('applyDeArrowBranding updates already-mounted DOM tile and lockup titles and thumbnails on cold-cache resolution', async (t) => {
@@ -236,8 +264,10 @@ describe('DeArrow branding helpers', () => {
     globals.fetch = (async () =>
       new Response(
         JSON.stringify({
-          titles: [{ title: 'Mounted DeArrow Title', votes: 8 }],
-          thumbnails: [{ timestamp: 19, votes: 4 }],
+          mountedVid1: {
+            titles: [{ title: 'Mounted DeArrow Title', votes: 8 }],
+            thumbnails: [{ timestamp: 19, votes: 4 }],
+          },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       )) as typeof fetch;
@@ -258,7 +288,7 @@ describe('DeArrow branding helpers', () => {
     assert.equal(mountedTitleEl.textContent, 'Mounted DeArrow Title');
     assert.equal(
       mountedThumbEl.style.backgroundImage,
-      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=mountedVid1&time=19"), url("https://i.ytimg.com/vi/mountedVid1/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/mountedVid1/hqdefault.jpg")'
+      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=mountedVid1&time=19&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FmountedVid1%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/mountedVid1/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/mountedVid1/hqdefault.jpg")'
     );
     assert.equal(mountedLockupTitleEl.textContent, 'Mounted DeArrow Title');
     assert.equal(
@@ -276,17 +306,20 @@ describe('DeArrow branding helpers', () => {
     globalThis.fetch = (async (input: string | URL | Request): Promise<Response> => {
       fetchCount++;
       const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url;
-      if (url.includes('miss-404')) {
+      if (url.endsWith('/eaac')) {
         return new Response(null, { status: 404 });
       }
-      if (url.includes('transient-500')) {
+      if (url.endsWith('/551c')) {
         if (transientStatus !== 200) {
           return new Response(null, { status: transientStatus });
         }
-        return new Response(JSON.stringify({ titles: [{ title: 'Recovered Title', votes: 5 }], thumbnails: [] }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+        return new Response(
+          JSON.stringify({ 'transient-500': { titles: [{ title: 'Recovered Title', votes: 5 }], thumbnails: [] } }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
       }
       return new Response(null, { status: 404 });
     }) as typeof globalThis.fetch;
@@ -347,10 +380,13 @@ describe('DeArrow branding helpers', () => {
       let refetched = false;
       globalThis.fetch = (async () => {
         refetched = true;
-        return new Response(JSON.stringify({ titles: [{ title: 'Fresh Title', votes: 3 }], thumbnails: [] }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+        return new Response(
+          JSON.stringify({ 'stale-abort': { titles: [{ title: 'Fresh Title', votes: 3 }], thumbnails: [] } }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
       }) as typeof globalThis.fetch;
       await applyDeArrowBranding([staleItem.entry]);
       assert.equal(refetched, true);
@@ -395,8 +431,10 @@ describe('DeArrow branding helpers', () => {
     globals.fetch = (async () =>
       new Response(
         JSON.stringify({
-          titles: [{ title: 'New Clean Title', votes: 7 }],
-          thumbnails: [{ timestamp: 8, votes: 4 }],
+          probeVid123: {
+            titles: [{ title: 'New Clean Title', votes: 7 }],
+            thumbnails: [{ timestamp: 8, votes: 4 }],
+          },
         }),
         { status: 200 }
       )) as typeof fetch;
@@ -447,7 +485,7 @@ describe('DeArrow branding helpers', () => {
     assert.equal(tileTitle.textContent, 'New Clean Title');
     assert.equal(
       bgThumb.style.backgroundImage,
-      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=probeVid123&time=8"), url("https://i.ytimg.com/vi/probeVid123/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/probeVid123/hqdefault.jpg")'
+      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=probeVid123&time=8&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FprobeVid123%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/probeVid123/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/probeVid123/hqdefault.jpg")'
     );
 
     // Warm cache hit does NOT invoke querySelectorAll.
@@ -484,8 +522,10 @@ describe('DeArrow branding helpers', () => {
     globals.fetch = (async () =>
       new Response(
         JSON.stringify({
-          titles: [{ title: 'Clean Title', votes: 5 }],
-          thumbnails: [{ timestamp: 12, votes: 5 }],
+          mountedFb01: {
+            titles: [{ title: 'Clean Title', votes: 5 }],
+            thumbnails: [{ timestamp: 12, votes: 5 }],
+          },
         }),
         { status: 200, headers: { 'Content-Type': 'application/json' } }
       )) as typeof fetch;
@@ -505,7 +545,7 @@ describe('DeArrow branding helpers', () => {
 
     assert.equal(
       mountedThumbEl.style.backgroundImage,
-      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=mountedFb01&time=12"), url("https://i.ytimg.com/vi/mountedFb01/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/mountedFb01/hqdefault.jpg")'
+      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=mountedFb01&time=12&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FmountedFb01%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/mountedFb01/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/mountedFb01/hqdefault.jpg")'
     );
   });
 
@@ -515,10 +555,13 @@ describe('DeArrow branding helpers', () => {
     const origFetch = globalThis.fetch;
     globalThis.fetch = (async (): Promise<Response> => {
       fetchCalls++;
-      return new Response(JSON.stringify({ titles: [{ title: 'Cached Title', votes: 10 }], thumbnails: [] }), {
-        status: 200,
-        headers: { 'Content-Type': 'application/json' },
-      });
+      return new Response(
+        JSON.stringify({ dedupVid1: { titles: [{ title: 'Cached Title', votes: 10 }], thumbnails: [] } }),
+        {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        }
+      );
     }) as typeof globalThis.fetch;
 
     const makeItem = (id: string) => ({
@@ -551,10 +594,13 @@ describe('DeArrow branding helpers', () => {
       // Original/empty 200 OK branding caches as EMPTY_RESOLVED_BRANDING without refetching on next pass.
       globalThis.fetch = (async (): Promise<Response> => {
         fetchCalls++;
-        return new Response(JSON.stringify({ titles: [{ title: 'Orig', votes: 5, original: true }], thumbnails: [] }), {
-          status: 200,
-          headers: { 'Content-Type': 'application/json' },
-        });
+        return new Response(
+          JSON.stringify({ origOnly1: { titles: [{ title: 'Orig', votes: 5, original: true }], thumbnails: [] } }),
+          {
+            status: 200,
+            headers: { 'Content-Type': 'application/json' },
+          }
+        );
       }) as typeof globalThis.fetch;
       const origItem = makeItem('origOnly1');
       await applyDeArrowBranding([origItem]);
@@ -779,13 +825,15 @@ describe('installDeArrow lifecycle and edge cases', () => {
     const abortedTask = applyDeArrowBranding([createTileFeedItem({ contentId: 'abortDe0001' }).entry]);
     await new Promise((r) => setTimeout(r, 10));
     abortPendingDeArrowRequests();
-    resolveAbortedFetch(new Response(JSON.stringify({ titles: [{ title: 'Late', votes: 1 }] }), { status: 200 }));
+    resolveAbortedFetch(
+      new Response(JSON.stringify({ abortDe0001: { titles: [{ title: 'Late', votes: 1 }] } }), { status: 200 })
+    );
     await abortedTask;
 
     const abortedJsonTask = applyDeArrowBranding([createTileFeedItem({ contentId: 'abortJson01' }).entry]);
     await new Promise((r) => setTimeout(r, 10));
     abortPendingDeArrowRequests();
-    resolveAbortedJson({ titles: [{ title: 'LateJson', votes: 1 }] });
+    resolveAbortedJson({ abortJson01: { titles: [{ title: 'LateJson', votes: 1 }] } });
     await abortedJsonTask;
 
     await applyDeArrowBranding([createTileFeedItem({ contentId: 'nullDe00001' }).entry]);

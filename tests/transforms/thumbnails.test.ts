@@ -195,6 +195,12 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
       'https://i.ytimg.com/vi/xyz789/hq720.jpg?v=1'
     );
     assert.equal(
+      resolveFallbackThumbnailUrl(
+        'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=xyz789&time=12.5&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2Fxyz789%2Fhq720.jpg%3Fv%3D1'
+      ),
+      'https://i.ytimg.com/vi/xyz789/hq720.jpg?v=1'
+    );
+    assert.equal(
       resolveFallbackThumbnailUrl('https://i.ytimg.com/vi/xyz789/hq720.jpg?sqp=1'),
       'https://i.ytimg.com/vi/xyz789/hqdefault.jpg'
     );
@@ -243,7 +249,9 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
     assert.ok(domReadyHandler);
     domReadyHandler();
 
-    const img = new MockHTMLImageElement('https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=rec1&time=5');
+    const img = new MockHTMLImageElement(
+      'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=rec1&time=5&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2Frec1%2Fhq720.jpg%3Fv%3D1'
+    );
     errorHandler({ target: img } as unknown as Event);
     assert.equal(img.src, 'https://i.ytimg.com/vi/rec1/hq720.jpg?v=1');
 
@@ -251,7 +259,8 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
     assert.equal(img.src, 'https://i.ytimg.com/vi/rec1/hqdefault.jpg');
 
     // Recycled DOM element loads the same failing DeArrow URL again on a later scroll -> still recovers.
-    img.src = 'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=rec1&time=5';
+    img.src =
+      'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=rec1&time=5&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2Frec1%2Fhq720.jpg%3Fv%3D1';
     errorHandler({ target: img } as unknown as Event);
     assert.equal(img.src, 'https://i.ytimg.com/vi/rec1/hq720.jpg?v=1');
 
@@ -286,14 +295,15 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
     const deArrowThumb = {
       tagName: 'YTLR-THUMBNAIL-DETAILS',
       style: {
-        backgroundImage: 'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=deCard00001&time=5")',
+        backgroundImage:
+          'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=deCard00001&time=5&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FdeCard00001%2Fhq720.jpg%3Fv%3D1")',
       },
     };
     const lockupImageThumb = {
       tagName: 'IMAGE',
       style: {
         backgroundImage:
-          'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockupImg01&time=12")',
+          'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockupImg01&time=12&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FlockupImg01%2Fhq720.jpg%3Fv%3D1")',
       },
     };
     const alreadyStackedThumb = {
@@ -352,7 +362,7 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
       obs.cb([{ type: 'childList', target: bodyEl, addedNodes: [mountedThumb], removedNodes: [] }]);
       obs.cb([{ type: 'attributes', target: mountedThumb }]);
       lockupImageThumb.style.backgroundImage =
-        'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockupImg01&time=12")';
+        'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockupImg01&time=12&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FlockupImg01%2Fhq720.jpg%3Fv%3D1")';
       obs.cb([{ type: 'attributes', target: lockupImageThumb }]);
     }
 
@@ -362,11 +372,11 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
     );
     assert.equal(
       deArrowThumb.style.backgroundImage,
-      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=deCard00001&time=5"), url("https://i.ytimg.com/vi/deCard00001/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/deCard00001/hqdefault.jpg")'
+      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=deCard00001&time=5&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FdeCard00001%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/deCard00001/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/deCard00001/hqdefault.jpg")'
     );
     assert.equal(
       lockupImageThumb.style.backgroundImage,
-      'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockupImg01&time=12"), url("https://i.ytimg.com/vi/lockupImg01/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/lockupImg01/hqdefault.jpg")'
+      'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockupImg01&time=12&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FlockupImg01%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/lockupImg01/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/lockupImg01/hqdefault.jpg")'
     );
     assert.equal(
       buildStackedTvBackground('vid12345678', 'https://i.ytimg.com/vi/vid12345678/hq720.jpg?v=1', '  , url("x")'),
