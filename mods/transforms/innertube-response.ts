@@ -13,11 +13,11 @@ import {
   stripAdsFromPayload,
 } from './innertube-player.ts';
 import { addLongPress } from './long-press.ts';
+import { transformTransportControls } from '../features/player-bar-info.ts';
 import {
   injectChapters,
   recordTransportLikeCount,
   transformPlayerOverlays,
-  transformTransportControls,
 } from './player-overlays.ts';
 import { addPreviews } from './previews.ts';
 import { enrichShortsPlayerOverlay } from './shorts-overlay.ts';
