@@ -144,6 +144,59 @@ export function upgradeFeedThumbnails(items: FeedItem[]): void {
   }
 }
 
+const DEARROW_THUMBNAIL_WIDTH = 1280;
+const DEARROW_THUMBNAIL_HEIGHT = 640;
+
+/**
+ * Prepends the DeArrow crowd-sourced thumbnail for a feed item (first step of
+ * the thumbnail pipeline: DeArrow -> hq720 -> hqdefault). Returns the DeArrow
+ * thumbnail URL, or null when there is no replacement thumbnail.
+ * (Moved verbatim from `applyResolvedDeArrowToItem` in `features/dearrow.ts`;
+ * only `resolved.timestamp` became the `timestamp` parameter.)
+ */
+export function applyDeArrowThumbnailToItem(
+  feedItem: FeedItem,
+  videoId: string,
+  timestamp: number | null
+): string | null {
+  let resolvedThumbnailUrl: string | null = null;
+  if (timestamp !== null) {
+    const url = `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${encodeURIComponent(videoId)}&time=${timestamp}`;
+    resolvedThumbnailUrl = url;
+    const thumbnailHandle = getThumbnailListHandle(feedItem);
+    if (thumbnailHandle) {
+      const existingThumbnails = thumbnailHandle.getThumbnails();
+      const fallbackThumbnails = Array.isArray(existingThumbnails) ? existingThumbnails : [];
+      if (fallbackThumbnails[0]?.url !== url) {
+        thumbnailHandle.setThumbnails([
+          {
+            url,
+            width: DEARROW_THUMBNAIL_WIDTH,
+            height: DEARROW_THUMBNAIL_HEIGHT,
+          },
+          ...fallbackThumbnails,
+        ]);
+      }
+    }
+  }
+  return resolvedThumbnailUrl;
+}
+
+/**
+ * Applies a DeArrow thumbnail URL to an already-mounted TV thumbnail element
+ * via the stacked-background treatment (DeArrow -> hq720 -> hqdefault).
+ * (Moved verbatim from `updateMountedDeArrowDom` in `features/dearrow.ts`.)
+ */
+export function applyDeArrowThumbnailToMountedElement(
+  thumb: HTMLElement,
+  videoId: string,
+  thumbnailUrl: string | null
+): void {
+  if (thumbnailUrl && thumb.style?.backgroundImage) {
+    thumb.style.backgroundImage = buildStackedTvBackground(videoId, thumbnailUrl, thumb.style.backgroundImage);
+  }
+}
+
 /**
  * Resolves the next step-down thumbnail URL when an image fails to load:
  * `DeArrow -> hq720.jpg -> hqdefault.jpg -> null`.
