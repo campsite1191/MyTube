@@ -1,7 +1,7 @@
 import { isPlaybackPageActive } from '../core/lifecycle.ts';
 import { applyDeArrowBranding } from '../features/dearrow.ts';
-import { transformTransportControls } from '../features/player-bar-info.ts';
 import { applyShortsFeedMetadata } from '../features/shorts-metadata.ts';
+import { transformTransportControls } from '../features/transport-controls.ts';
 import type { FeedItem } from '../types/innertube.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 import { filterFeedItemsSync, filterShelvesInPlaceSync, isHiddenShelf, isStandaloneHeaderNode } from './feed-filter.ts';

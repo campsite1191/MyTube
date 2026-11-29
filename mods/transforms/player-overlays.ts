@@ -1,16 +1,16 @@
 import { dispatchYttvCommand } from '../core/yttv-bridge.ts';
+import { normalizeVoteCount, setWatchLikeCount } from '../features/return-youtube-dislike.ts';
+import { appendSponsorBlockTimelyActions, onSponsorBlockSegmentsReady } from '../features/sponsorblock.ts';
 import {
   extractPayloadVideoId,
   getTransportControlsRenderer,
   TRANSPORT_BUTTON_LIST_KEYS,
-} from '../features/player-bar-info.ts';
-import { normalizeVoteCount, setWatchLikeCount } from '../features/return-youtube-dislike.ts';
-import { appendSponsorBlockTimelyActions, onSponsorBlockSegmentsReady } from '../features/sponsorblock.ts';
+} from '../features/transport-controls.ts';
 import { readFormattedText } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 import { injectChapters as injectChaptersFromChapters } from './chapters.ts';
 
-export { installTransportControlsStyles, transformTransportControls } from '../features/player-bar-info.ts';
+export { installTransportControlsStyles, transformTransportControls } from '../features/transport-controls.ts';
 
 /**
  * Injects synthetic description chapters (implementation in `./chapters.ts`).
