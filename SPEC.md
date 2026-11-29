@@ -8,7 +8,7 @@ or quality bars change.
 
 A fast, reliable, clickbait-free YouTube TV experience on a low-RAM TV
 (3 GB RAM), with no freezes, minimal jank, and features that stay out of the
-way. MyTube is Ankit's personal Cobalt-based YouTube TV app: it takes
+way. MyTube is a personal Cobalt-based YouTube TV app: it takes
 upstream Cobalt, trims it for the target device, and layers a userscript of
 runtime modifications on top. The app must play video without interruption
 above all else; every feature is secondary to uninterrupted playback.
@@ -260,7 +260,7 @@ runs on push to main when `mods/`, `tests/`, or config changes) and by
 - **Keep the bundle small.** Dead code is removed (knip), not left in.
 - **No local checkout is assumed.** There is no local `tsc`/`esbuild`
   run in this environment; CI (the Lint workflow) is the backstop, and
-  Ankit runs lints/tests locally and pastes results.
+  Lints/tests are run locally and results pasted.
 - **Patches track upstream.** Patches must apply against current
   `27.lts` HEAD. When upstream moves, the patch context — not the
   change — is what gets updated.
