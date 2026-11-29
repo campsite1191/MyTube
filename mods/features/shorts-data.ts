@@ -1,0 +1,217 @@
+/**
+ * Shared Shorts data layer: fetching and caching real metadata for Shorts
+ * (`/youtubei/v1/reel/reel_item_watch`) plus parsing/formatting that metadata
+ * (`"views • uploaded"`) out of reel payloads. Used by the Shorts feed
+ * feature (`features/shorts-metadata.ts`) and the Shorts player overlay
+ * transform (`transforms/shorts-overlay.ts`).
+ *
+ * (Assembled verbatim from those two files; see each item's note. Only
+ * `fetchShortsMetadata` and `readYtcfgContext` gained `export`, and the
+ * suppression counter is an `export let` so the overlay can read its
+ * live value.)
+ */
+import pLimit from 'p-limit';
+import { createLruCache, formatCompactCount } from '../utils/feed-helpers.ts';
+import { META_SEPARATOR, readFormattedText } from '../utils/innertube-ast.ts';
+import { isRecord, readRecordPath } from '../utils/type-guards.ts';
+
+const COMPACT_VIEWS_RE = /^\d+(?:\.\d+)?[KMBT]\s+views?$/i;
+const RAW_VIEWS_NUM_RE = /^([\d,]+)\s+views?\b/i;
+
+export let suppressOverlayEnrichmentCount = 0;
+
+/**
+ * Increments or decrements the re-entrancy guard used when internal Shorts
+ * metadata prefetches parse `/youtubei/v1/reel/reel_item_watch` responses.
+ */
+export function adjustOverlayEnrichmentSuppression(delta: 1 | -1): void {
+  suppressOverlayEnrichmentCount += delta;
+}
+
+/**
+ * Normalizes a view-count string (e.g. `"12,318,166 views"`) into compact form (`"12.3M views"`).
+ */
+export function formatShortsViewCount(rawViews: string | null | undefined): string | null {
+  if (typeof rawViews !== 'string') return null;
+  const trimmed = rawViews.trim();
+  if (!trimmed) return null;
+  if (COMPACT_VIEWS_RE.test(trimmed)) return trimmed;
+
+  const match = trimmed.match(RAW_VIEWS_NUM_RE);
+  if (match?.[1]) {
+    const count = Number(match[1].replace(/,/g, ''));
+    if (Number.isFinite(count) && count > 0) {
+      if (count < 1000) return `${Math.round(count)} ${count === 1 ? 'view' : 'views'}`;
+      return `${formatCompactCount(count)} views`;
+    }
+  }
+  return trimmed;
+}
+
+/**
+ * Resolves the relative timestamp (e.g. `"1 day ago"`) with a cleaned publish-date fallback.
+ */
+export function formatShortsUploadedAt(
+  timestampText: string | null | undefined,
+  publishDateText: string | null | undefined
+): string | null {
+  const ts = typeof timestampText === 'string' ? timestampText.trim() : '';
+  if (ts) return ts;
+  const pub = typeof publishDateText === 'string' ? publishDateText.trim().replace(/^Published on\s+/i, '') : '';
+  return pub || null;
+}
+
+function findVideoDescriptionHeader(payload: Record<string, unknown>): Record<string, unknown> | undefined {
+  const panels = Array.isArray(payload.engagementPanels) ? payload.engagementPanels : [];
+  for (const panel of panels) {
+    const sdcr = readRecordPath(
+      panel,
+      'engagementPanelSectionListRenderer',
+      'content',
+      'structuredDescriptionContentRenderer'
+    );
+    const items = Array.isArray(sdcr?.items) ? sdcr.items : [];
+    for (const item of items) {
+      if (isRecord(item) && isRecord(item.videoDescriptionHeaderRenderer)) {
+        return item.videoDescriptionHeaderRenderer;
+      }
+    }
+  }
+  return undefined;
+}
+
+function readViewsFromDescription(descHeader: Record<string, unknown> | undefined): string | null {
+  if (!descHeader) return null;
+  const directViews = readFormattedText(descHeader.views);
+  if (directViews) return formatShortsViewCount(directViews);
+
+  const factoids = Array.isArray(descHeader.factoid) ? descHeader.factoid : [];
+  for (const entry of factoids) {
+    const factoid = readRecordPath(entry, 'factoidRenderer');
+    if (!factoid) continue;
+    const label = readFormattedText(factoid.label);
+    if (!/^views?$/i.test(label)) continue;
+    const val = readFormattedText(factoid.value);
+    if (val) return formatShortsViewCount(`${val} views`);
+  }
+  return null;
+}
+
+function readHeaderRenderer(payload: unknown): Record<string, unknown> | null {
+  return readRecordPath(
+    payload,
+    'overlay',
+    'reelPlayerOverlayRenderer',
+    'reelPlayerHeaderSupportedRenderers',
+    'reelPlayerHeaderRenderer'
+  );
+}
+
+/**
+ * Extracts formatted `"views • uploaded"` metadata from a `/youtubei/v1/reel/reel_item_watch` payload.
+ */
+export function extractShortsMetadataFromReel(payload: unknown): string | null {
+  if (!isRecord(payload)) return null;
+  const hdr = readHeaderRenderer(payload);
+  const desc = findVideoDescriptionHeader(payload);
+  const views = readViewsFromDescription(desc);
+  const uploaded = formatShortsUploadedAt(readFormattedText(hdr?.timestampText), readFormattedText(desc?.publishDate));
+  const combined = [views, uploaded].filter(Boolean).join(META_SEPARATOR);
+  return combined || null;
+}
+
+const MAX_SHORTS_META_CONCURRENCY = 2;
+const shortsMetaLimit = pLimit(MAX_SHORTS_META_CONCURRENCY);
+export const shortsMetadataCache = createLruCache<string, string>();
+export const inFlightShortsMeta = new Map<string, Promise<string | null>>();
+
+export function readYtcfgContext(): {
+  context: Record<string, unknown>;
+  clientName: string;
+  clientVersion: string;
+  visitorData?: string;
+} | null {
+  if (typeof window === 'undefined') return null;
+  const rawYtcfg = (window as unknown as { ytcfg?: { data_?: unknown; d?: () => unknown } }).ytcfg;
+  let ytcfg = readRecordPath(rawYtcfg, 'data_');
+  if (!ytcfg && typeof rawYtcfg?.d === 'function') {
+    try {
+      ytcfg = readRecordPath(rawYtcfg.d());
+    } catch {
+      return null;
+    }
+  }
+  if (!ytcfg || !isRecord(ytcfg.INNERTUBE_CONTEXT)) return null;
+  return {
+    context: ytcfg.INNERTUBE_CONTEXT,
+    clientName: String(ytcfg.INNERTUBE_CONTEXT_CLIENT_NAME ?? 7),
+    clientVersion: String(ytcfg.INNERTUBE_CONTEXT_CLIENT_VERSION ?? '7.20261118.19.00'),
+    visitorData: typeof ytcfg.VISITOR_DATA === 'string' ? ytcfg.VISITOR_DATA : undefined,
+  };
+}
+
+export function fetchShortsMetadata(videoId: string, controller: AbortController): Promise<string | null> {
+  const pending = inFlightShortsMeta.get(videoId);
+  if (pending) return pending;
+
+  const ytcfg = readYtcfgContext();
+  if (!ytcfg || typeof fetch !== 'function') return Promise.resolve(null);
+
+  const { signal } = controller;
+  const request = shortsMetaLimit(async (): Promise<string | null> => {
+    if (signal.aborted) return null;
+
+    let label: string | null = null;
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-YouTube-Client-Name': ytcfg.clientName,
+        'X-YouTube-Client-Version': ytcfg.clientVersion,
+      };
+      if (ytcfg.visitorData) headers['X-Goog-Visitor-Id'] = ytcfg.visitorData;
+
+      const response = await fetch('/youtubei/v1/reel/reel_item_watch?prettyPrint=false', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers,
+        body: JSON.stringify({
+          context: ytcfg.context,
+          playerRequest: { videoId },
+          disablePlayerResponse: true,
+        }),
+        signal,
+      });
+      if (response.ok) {
+        let json: unknown;
+        if (typeof response.text === 'function') {
+          const rawText = await response.text();
+          adjustOverlayEnrichmentSuppression(1);
+          try {
+            json = JSON.parse(rawText);
+          } finally {
+            adjustOverlayEnrichmentSuppression(-1);
+          }
+        } else {
+          adjustOverlayEnrichmentSuppression(1);
+          try {
+            json = await response.json();
+          } finally {
+            adjustOverlayEnrichmentSuppression(-1);
+          }
+        }
+        const resolved = extractShortsMetadataFromReel(json) ?? '';
+        shortsMetadataCache.set(videoId, resolved);
+        label = resolved;
+      }
+    } catch {
+      // Ignore aborted navigations, network failures, or JSON parse errors.
+    }
+    if (inFlightShortsMeta.get(videoId) === request) {
+      inFlightShortsMeta.delete(videoId);
+    }
+    return label;
+  });
+
+  inFlightShortsMeta.set(videoId, request);
+  return request;
+}
