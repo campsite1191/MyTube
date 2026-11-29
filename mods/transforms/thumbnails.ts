@@ -161,6 +161,9 @@ export function applyDeArrowThumbnailToItem(
 ): string | null {
   let resolvedThumbnailUrl: string | null = null;
   if (timestamp !== null) {
+    // time: the community-voted frame timestamp (seconds into the video) —
+    // the thumbnail service renders the frame at this moment as the
+    // replacement thumbnail. Only set when a thumbnail entry won the vote.
     // redirectUrl: if the thumbnail cannot be generated, the server
     // 307-redirects to this hq720 URL instead of answering 204. The
     // client-side fallback (DeArrow -> hq720 -> hqdefault) still owns the
@@ -210,6 +213,13 @@ export function resolveFallbackThumbnailUrl(failedUrl: string): string | null {
   if (!failedUrl) return null;
   const deArrowMatch = failedUrl.match(DEARROW_THUMBNAIL_URL_PATTERN);
   if (deArrowMatch?.[1]) {
+    // TODO: when the failed URL carries a redirectUrl, the browser may
+    // already have followed it (307 -> hq720 -> 404) before the error fired,
+    // but img.src still shows the original DeArrow URL, so we retry hq720
+    // once before stepping down to hqdefault. Revisit whether to skip
+    // straight to hqdefault here — but that would also skip hq720 when
+    // DeArrow is simply down (no redirect happened), where hq720 would still
+    // load fine, and the error event cannot tell the two cases apart.
     return buildHq720Url(deArrowMatch[1]);
   }
   const hq720Match = failedUrl.match(YOUTUBE_HQ720_URL_PATTERN);
