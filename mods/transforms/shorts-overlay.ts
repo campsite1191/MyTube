@@ -8,6 +8,7 @@ import {
   readHeaderRenderer,
   suppressOverlayEnrichmentCount,
 } from '../features/shorts-data.ts';
+import type { FormattedText } from '../types/innertube.ts';
 import { readFormattedText, VIDEO_ID_RE } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
@@ -148,7 +149,7 @@ export function enrichShortsPlayerOverlay(payload: unknown): boolean {
   if (cachedDeArrow?.title) {
     const currentTitle = readFormattedText(titleObj);
     if (currentTitle !== cachedDeArrow.title) {
-      setFormattedTitle(titleObj, cachedDeArrow.title);
+      setFormattedTitle(titleObj as FormattedText, cachedDeArrow.title);
       updated = true;
     }
   }
