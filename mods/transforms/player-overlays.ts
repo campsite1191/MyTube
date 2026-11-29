@@ -14,7 +14,7 @@ import {
   readFormattedText,
 } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
-import { buildChaptersMarkerEntity } from './chapters.ts';
+import { injectChapters as injectChaptersFromChapters } from './chapters.ts';
 
 const TRANSPORT_BUTTON_LIST_KEYS = ['promotedActions', 'actions', 'buttons', 'engagementActions'] as const;
 const DIRECT_PREV_NEXT_KEYS = ['skipPreviousButton', 'skipNextButton'] as const;
@@ -92,29 +92,10 @@ function getTransportControlsRenderer(r: Record<string, unknown>): Record<string
 }
 
 /**
- * Injects synthetic description chapters into `frameworkUpdates` and dispatches `loadMarkersCommand`
- * when no native chapter markers are present.
+ * Injects synthetic description chapters (implementation in `./chapters.ts`).
  */
 export function injectChapters(r: Record<string, unknown>): void {
-  const chapterData = buildChaptersMarkerEntity(r);
-  if (!chapterData) return;
-
-  const fwUpdates: Record<string, unknown> = isRecord(r.frameworkUpdates) ? r.frameworkUpdates : {};
-  r.frameworkUpdates = fwUpdates;
-  const batchUpdate: Record<string, unknown> = isRecord(fwUpdates.entityBatchUpdate) ? fwUpdates.entityBatchUpdate : {};
-  fwUpdates.entityBatchUpdate = batchUpdate;
-  const mutations: unknown[] = Array.isArray(batchUpdate.mutations) ? batchUpdate.mutations : [];
-  batchUpdate.mutations = mutations;
-  mutations.push(chapterData);
-  queueMicrotask(() => {
-    dispatchYttvCommand({
-      clickTrackingParams: null,
-      loadMarkersCommand: {
-        visibleOnLoadKeys: [chapterData.entityKey],
-        entityKeys: [chapterData.entityKey],
-      },
-    });
-  });
+  injectChaptersFromChapters(r);
 }
 
 function extractPayloadVideoId(r: Record<string, unknown>): string | null {
