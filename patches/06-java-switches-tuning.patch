@@ -1,8 +1,7 @@
 diff --git a/cobalt/android/androidtv_flag_map.cc b/cobalt/android/androidtv_flag_map.cc
-index 0b83390..1609f76 100644
 --- a/cobalt/android/androidtv_flag_map.cc
 +++ b/cobalt/android/androidtv_flag_map.cc
-@@ -50,10 +50,11 @@ constexpr char kAreaBasedVideoBufferBudgetFeature[] =
+@@ -50,10 +50,13 @@ constexpr char kAreaBasedVideoBufferBudgetFeature[] =
      "AreaBasedVideoBufferBudget";
  
  // Experiment-controlled defaults, used when the experiment key is absent.
@@ -58,7 +57,7 @@ index 0b83390..1609f76 100644
  
    std::vector<std::string> mojo_pipe_params;
    add_numeric_param(
-@@ -263,13 +273,12 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -263,18 +273,15 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
  
    append_switch_if_set(flags::kAvoidCcReuseResource,
                         ::switches::kAvoidCCReuseResource);
@@ -74,9 +73,27 @@ index 0b83390..1609f76 100644
 +      blink::features::kCobaltBypassHTMLPreloadScanner.name);
 +  enable_features.emplace_back(kEnableAv1StartupOptimizationFeature);
 +  enable_features.emplace_back(kCobaltMmapFontCacheFeature);
-   enable_feature_if_set(flags::kAreaBasedVideoBufferBudget,
-                         kAreaBasedVideoBufferBudgetFeature);
-   append_switch_if_set(
+-  enable_feature_if_set(flags::kAreaBasedVideoBufferBudget,
+-                        kAreaBasedVideoBufferBudgetFeature);
+-  append_switch_if_set(
+-      flags::kAllowCriticalMemoryPressureHandlingInForeground,
+-      switches::kAllowCriticalMemoryPressureHandlingInForeground);
++  enable_features.emplace_back(kAreaBasedVideoBufferBudgetFeature);
++  AppendSwitchIfAbsent(
++      cmd_line, switches::kAllowCriticalMemoryPressureHandlingInForeground);
+   enable_feature_if_set(
+       flags::kEvictMemoryCacheOnCriticalMemoryPressure,
+       blink::features::kEvictMemoryCacheOnCriticalMemoryPressure.name);
+@@ -284,8 +291,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+         blink::features::kLessAggressiveParkableString.name);
+   }
+ 
+-  enable_feature_if_set(
+-      flags::kEnableModerateMemoryPressure,
++  enable_features.emplace_back(
+       base::features::kCobaltEnableModerateMemoryPressure.name);
+   if (const auto cooldown =
+           flag_map.GetNumeric(flags::kMemoryPressureCooldownInSeconds)) {
 diff --git a/cobalt/android/apk/app/src/main/java/dev/cobalt/util/JavaSwitches.java b/cobalt/android/apk/app/src/main/java/dev/cobalt/util/JavaSwitches.java
 index 5bc8bc9..c7a3964 100644
 --- a/cobalt/android/apk/app/src/main/java/dev/cobalt/util/JavaSwitches.java
