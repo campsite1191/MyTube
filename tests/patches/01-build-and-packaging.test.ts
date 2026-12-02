@@ -29,12 +29,14 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(buildGn, 'if (cobalt_is_release_build) {'), true);
   });
 
-  test('[CP-01-02] restricts aapt locales to en-US and sets version_code, version_name, and intermediate keystore', () => {
+  test('[CP-01-02] restricts aapt locales to en-US and sets version_code and version_name without redundant keystore overrides', () => {
     const buildGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/android/BUILD.gn');
     assert.equal(hasAddedLineContaining(buildGn, 'aapt_locale_allowlist = [ "en-US" ]'), true);
     assert.equal(hasAddedLineContaining(buildGn, 'version_code = "1"'), true);
     assert.equal(hasAddedLineContaining(buildGn, 'version_name = "1.0.0"'), true);
-    assert.equal(hasAddedLineContaining(buildGn, 'keystore_path = "../../../../.android/debug.keystore"'), true);
+    assert.equal(hasAddedLineContaining(buildGn, 'keystore_path'), false);
+    assert.equal(hasAddedLineContaining(buildGn, 'keystore_name'), false);
+    assert.equal(hasAddedLineContaining(buildGn, 'keystore_password'), false);
   });
 
   test('[CP-01-03] bundles uncompressed assets/userscript.js alongside fonts/fonts.xml in coat_assets', () => {
@@ -46,11 +48,16 @@ describe(PATCH_NAME, () => {
     assert.equal(hasContextLineContaining(buildGn, 'disable_compression = true'), true);
   });
 
-  test('[CP-01-04] tunes android-arm for ARMv8 Cortex-A73 and disables ThinLTO for Rust/C++ triple compatibility', () => {
+  test('[CP-01-04] tunes android-arm for ARMv8 Cortex-A73 with form-factor-neutral comments and disables ThinLTO', () => {
     const argsGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/build/configs/android-arm/args.gn');
     assert.equal(hasAddedLineContaining(argsGn, 'arm_version = 8'), true);
     assert.equal(hasAddedLineContaining(argsGn, 'arm_tune = "cortex-a73"'), true);
     assert.equal(hasAddedLineContaining(argsGn, 'use_thin_lto = false'), true);
+    assert.equal(
+      argsGn.added.some((line) => /\btv\b/i.test(line)),
+      false,
+      'args.gn comments must not include TV form-factor labels'
+    );
   });
 
   test('[CP-01-05] targets Android 12 (SDK 31) while keeping NDK C/C++ sysroot at API 29', () => {

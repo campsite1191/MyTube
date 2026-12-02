@@ -201,15 +201,6 @@ jobs:
           rm -rf src/cobalt/shell/android/java/res/values-*
           git -C src diff --stat
 
-      - name: Generate Intermediate Android Keystore
-        run: |
-          KEYSTORE_DIR="$GITHUB_WORKSPACE/../.android"
-          mkdir -p "$KEYSTORE_DIR"
-          keytool -genkey -v -keystore "$KEYSTORE_DIR/debug.keystore" \
-            -storepass android -alias androiddebugkey -keypass android \
-            -keyalg RSA -keysize 2048 -validity 10000 \
-            -dname "C=US, O=Android, CN=Android Debug"
-
       - name: Inject APK Signing Fingerprint
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}

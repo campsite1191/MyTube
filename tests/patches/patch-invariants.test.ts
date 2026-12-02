@@ -126,6 +126,7 @@ describe('Cobalt patch overlay global invariants (CP-INV-01..07 & §5 exclusions
     const allTargets = new Set<string>();
 
     const forbiddenAddedTokens = [
+      'keystore_path =',
       'NdkAudioMode::kPullSink',
       'kEvictMemoryCacheOnCriticalMemoryPressure',
       'kDefaultForceGpuMemAvailableMb[] = "80"',

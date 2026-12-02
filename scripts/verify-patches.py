@@ -98,6 +98,7 @@ def verify_patches(cobalt_ref: str) -> None:
         assert '"fonts/fonts.xml"' in build_gn
         assert '"apk/app/src/app/assets/userscript.js"' in build_gn
         assert 'aapt_locale_allowlist = [ "en-US" ]' in build_gn
+        assert "keystore_path =" not in build_gn
 
         args_gn = read_text(tmpdir, "cobalt/build/configs/android-arm/args.gn")
         assert "arm_version = 8" in args_gn
@@ -106,6 +107,7 @@ def verify_patches(cobalt_ref: str) -> None:
         assert "default_min_sdk_version = 31" in args_gn
         assert "android_ndk_api_level = 29" in args_gn
         assert "hisense" not in args_gn.lower()
+        assert "tv cpu" not in args_gn.lower()
 
         common_gn = read_text(tmpdir, "cobalt/build/configs/common.gn")
         assert "enable_vectorized_html_scanning = true" in common_gn
