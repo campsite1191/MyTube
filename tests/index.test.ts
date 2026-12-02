@@ -161,12 +161,18 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     assert.equal(respEndscreen.endscreen, null);
 
     await new Promise((resolve) => setTimeout(resolve, 10));
+    assert.equal(headChildren.length, 2);
+    assert.equal(headChildren.find((el) => el.href === 'https://sponsor.ajay.app')?.crossOrigin, 'anonymous');
+    assert.equal(headChildren.find((el) => el.href === 'https://dearrow-thumb.ajay.app')?.crossOrigin, undefined);
+
     assert.equal(idleQueue.length, 1);
     idleQueue[0]?.();
 
     assert.equal(headChildren.length, 2);
-    assert.ok(headChildren.some((el) => el.href === 'https://sponsor.ajay.app'));
-    assert.ok(headChildren.some((el) => el.href === 'https://returnyoutubedislikeapi.com'));
+    assert.equal(
+      headChildren.find((el) => el.href === 'https://returnyoutubedislikeapi.com'),
+      undefined
+    );
     assert.ok(bodyChildren.some((el) => el.id === 'custom-clock'));
   });
 });

@@ -29,8 +29,9 @@ seedPreferredQualityStorage();
 seedPreferredAudioStorage();
 
 void waitForDomReady().then(() => {
+  preconnectOrigins(['https://sponsor.ajay.app']);
+  preconnectOrigins(['https://dearrow-thumb.ajay.app'], false);
   schedulePostFirstPaint(() => {
-    preconnectOrigins(['https://sponsor.ajay.app', 'https://returnyoutubedislikeapi.com']);
     initClock();
     installPreferredVideoQuality();
     installSponsorBlock();

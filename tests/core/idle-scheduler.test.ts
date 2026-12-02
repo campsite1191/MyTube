@@ -63,8 +63,8 @@ describe('schedulePostFirstPaint', () => {
 });
 
 describe('preconnectOrigins', () => {
-  test('appends unique preconnect link tags into document.head and ignores missing DOM', () => {
-    assert.doesNotThrow(() => preconnectOrigins(['https://sponsor.ajay.app'], undefined));
+  test('appends unique preconnect link tags with matching CORS vs no-cors credential mode and ignores missing DOM', () => {
+    assert.doesNotThrow(() => preconnectOrigins(['https://sponsor.ajay.app'], true, undefined));
 
     const appended: Array<{ rel?: string; href?: string; crossOrigin?: string }> = [];
     const fakeDoc = {
@@ -81,9 +81,11 @@ describe('preconnectOrigins', () => {
 
     preconnectOrigins(
       ['https://sponsor.ajay.app', 'https://returnyoutubedislikeapi.com', 'https://sponsor.ajay.app'],
+      true,
       fakeDoc
     );
-    assert.equal(appended.length, 2);
+    preconnectOrigins(['https://dearrow-thumb.ajay.app'], false, fakeDoc);
+    assert.equal(appended.length, 3);
     assert.deepEqual(appended[0], {
       rel: 'preconnect',
       href: 'https://sponsor.ajay.app',
@@ -94,6 +96,10 @@ describe('preconnectOrigins', () => {
       href: 'https://returnyoutubedislikeapi.com',
       crossOrigin: 'anonymous',
     });
+    assert.deepEqual(appended[2], {
+      rel: 'preconnect',
+      href: 'https://dearrow-thumb.ajay.app',
+    });
 
     // Empty origins are skipped, querySelector-less DOMs append safely, and global document is used by default.
     const noQueryAppended: unknown[] = [];
@@ -101,7 +107,7 @@ describe('preconnectOrigins', () => {
       head: { appendChild: (n: unknown) => noQueryAppended.push(n) },
       createElement: () => ({}),
     } as unknown as Document;
-    preconnectOrigins(['', 'https://fonts.gstatic.com'], noQueryDoc);
+    preconnectOrigins(['', 'https://fonts.gstatic.com'], true, noQueryDoc);
     assert.equal(noQueryAppended.length, 1);
 
     const prevDocument = (globalThis as Record<string, unknown>).document;

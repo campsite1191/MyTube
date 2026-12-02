@@ -65,10 +65,12 @@ export function waitForDomReady(): Promise<void> {
 
 /**
  * Installs idempotent `<link rel="preconnect">` hints for external addon origins
- * after first paint so DNS/TLS setup overlaps idle time before video playback.
+ * matching each origin's socket-pool credential mode (`anonymous = true` for CORS
+ * `fetch()`, `anonymous = false` for `no-cors` CSS/image loads).
  */
 export function preconnectOrigins(
   origins: readonly string[],
+  anonymous = true,
   targetDocument: Document | undefined = typeof document !== 'undefined' ? document : undefined
 ): void {
   const head = targetDocument?.head;
@@ -85,7 +87,9 @@ export function preconnectOrigins(
     const link = targetDocument.createElement('link');
     link.rel = 'preconnect';
     link.href = origin;
-    link.crossOrigin = 'anonymous';
+    if (anonymous) {
+      link.crossOrigin = 'anonymous';
+    }
     head.appendChild(link);
   }
 }
