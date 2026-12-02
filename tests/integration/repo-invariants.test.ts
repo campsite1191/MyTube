@@ -148,35 +148,7 @@ function findRuntimeCycles(nodes: readonly string[], adjacency: Map<string, Set<
   return cycles;
 }
 
-describe('Repository, patch & CI workflow invariants', () => {
-  test('[H1] patches/10 forces NdkAudioMode::kPullSink as default instead of keeping AudioTrackAudioSink', () => {
-    const patch10 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '10-media-hdr-aaudio-cache-tuning.patch'), 'utf8');
-    assert.equal(patch10.includes('NdkAudioMode::kPullSink'), true);
-    assert.equal(patch10.includes('player_components_factory.cc'), true);
-  });
-
-  test('[P10] enables Cobalt/foreground memory pressure without evicting MemoryCache, removes --disable-quic (enables HTTP/3 QUIC) and preserves kSmallerInterestArea, keeps the upstream 4K video buffer budget and the upstream V8 heap ceiling', () => {
-    const patch02 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '02-disable-splash-and-telemetry.patch'), 'utf8');
-    const patch06 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '06-java-switches-tuning.patch'), 'utf8');
-    const patch10 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '10-media-hdr-aaudio-cache-tuning.patch'), 'utf8');
-    const patch11 = fs.readFileSync(
-      path.join(ROOT_DIR, 'patches', '11-manifest-hardening-and-mojo-sizing.patch'),
-      'utf8'
-    );
-    assert.equal(patch02.includes('kEnableCobaltMemoryPressureEvaluator'), true);
-    assert.equal(patch06.includes('-    AppendSwitchIfAbsent(cmd_line, ::switches::kDisableQuic);'), true);
-    assert.equal(patch06.includes('-       "--no-decommit-pooled-pages,"'), true);
-    assert.equal(patch06.includes('+       "--no-decommit-pooled-pages"'), false);
-    assert.equal(patch06.includes('constexpr char kDefaultMaxOldSpaceSizeMb[] = "512";'), true);
-    assert.equal(patch06.includes('switches::kAllowCriticalMemoryPressureHandlingInForeground'), true);
-    assert.equal(patch06.includes('cmd_line, switches::kAllowCriticalMemoryPressureHandlingInForeground'), true);
-    assert.equal(patch06.includes('base::features::kCobaltEnableModerateMemoryPressure.name'), true);
-    assert.equal(patch10.includes('+      blink::features::kEvictMemoryCacheOnCriticalMemoryPressure'), false);
-    assert.equal(patch10.includes('-               features::kSmallerInterestArea.name,'), false);
-    assert.equal(patch10.includes('constexpr int kVideoBufferBudget4KHdr = 100 * 1024 * 1024;'), false);
-    assert.equal(patch11.includes('-  auto enable_feature_if_set'), false);
-  });
-
+describe('Repository, CI workflow & module invariants', () => {
   test('[M6] CI workflows use unpinned version/branch action refs, avoid npx --yes and raw input interpolation, pin retry cobalt_sha, and set monotonic version_code', () => {
     const workflowsDir = path.join(ROOT_DIR, '.github', 'workflows');
     const workflowFiles = fs
@@ -213,7 +185,7 @@ describe('Repository, patch & CI workflow invariants', () => {
     assert.ok(retrySectionMatch, 'Expected Auto-Retry gh workflow run invocation in build_apk.yml');
     assert.match(retrySectionMatch[0], /-f\s+cobalt_sha=/, 'Auto-retry must pin cobalt_sha across retry attempts');
 
-    const patch01 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '01-gn-arm-cortex-a73-and-trim.patch'), 'utf8');
+    const patch01 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '01-build-and-packaging.patch'), 'utf8');
     const hotswapYml = fs.readFileSync(path.join(workflowsDir, 'hotswap_js.yml'), 'utf8');
     assert.equal(
       buildApkYml.includes('target_commitish:') || hotswapYml.includes('target_commitish:'),
@@ -225,23 +197,6 @@ describe('Repository, patch & CI workflow invariants', () => {
       !buildApkYml.includes('version_code') &&
       !hotswapYml.includes('version_code');
     assert.equal(hasStaticVersionCodeOnly, false, 'APK builds must not ship a static version_code = "1"');
-  });
-
-  test('[L2] patches/04 caches UTF-16 userscript directly without duplicate UTF-8 heap buffer', () => {
-    const patch04 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '04-bundle-local-userscript.patch'), 'utf8');
-    assert.equal(patch04.includes('base::NoDestructor<std::u16string>'), true);
-    assert.equal(patch04.includes('base::NoDestructor<std::string>'), false);
-  });
-
-  test('[L3] patches/09 verifies signature before super.onCreate and patches/12 calls super.onNewIntent', () => {
-    const patch09 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '09-integrity-check.patch'), 'utf8');
-    const onCreateSlice = patch09.slice(patch09.indexOf('protected void onCreate(Bundle savedInstanceState)'));
-    const verifyPos = onCreateSlice.indexOf('verifyApkSignature()');
-    const superOnCreatePos = onCreateSlice.indexOf('super.onCreate(savedInstanceState)');
-    assert.ok(verifyPos !== -1 && superOnCreatePos !== -1 && verifyPos < superOnCreatePos);
-
-    const patch12 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '12-deeplink-url-allowlist.patch'), 'utf8');
-    assert.equal(patch12.includes('super.onNewIntent(intent)'), true);
   });
 
   test('[L4] repository does not track package-lock.json and workflows install with --no-package-lock', () => {
@@ -257,40 +212,8 @@ describe('Repository, patch & CI workflow invariants', () => {
       assert.equal(yml.includes('--no-package-lock'), true, `${wf} must pass --no-package-lock`);
     }
 
-    const patch06 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '06-java-switches-tuning.patch'), 'utf8');
-    assert.equal(patch06.includes('-      {::switches::kEnableBlinkFeatures, "PreciseMemoryInfo"},'), true);
-
     const keepAliveYml = fs.readFileSync(path.join(workflowsDir, 'keep_ccache_alive.yml'), 'utf8');
     assert.equal(keepAliveYml.includes("cron: '17 3 */3 * *'"), true);
-  });
-
-  test('[P02] removes fragile patches/15 while preserving full runtime telemetry, Crashpad, UMA, and Ad-ID disables in patches/02', () => {
-    assert.equal(
-      fs.existsSync(path.join(ROOT_DIR, 'patches', '15-strip-telemetry-crashpad-and-apk-bloat.patch')),
-      false
-    );
-    const patch02 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '02-disable-splash-and-telemetry.patch'), 'utf8');
-    const lintPatchesYml = fs.readFileSync(path.join(ROOT_DIR, '.github', 'workflows', 'lint_patches.yml'), 'utf8');
-
-    for (const token of [
-      'cobalt/app/cobalt_main_delegate.cc',
-      '-  const bool initialize_crashpad = true;',
-      'crash_reporter::SetUploadConsent(false);',
-      'cobalt/browser/metrics/cobalt_enabled_state_provider.cc',
-      'cobalt/browser/h5vcc_metrics/h5vcc_metrics_impl.cc',
-      '-  global_features->metrics_services_manager()->UpdateUploadPermissions(true);',
-      'cobalt/browser/metrics/cobalt_metrics_service_client.cc',
-      '-  return GURL("https://youtube.com/tv/uma");',
-      'cobalt/browser/metrics/cobalt_metrics_log_uploader.cc',
-      'AdvertisingId.java',
-      'return true;',
-    ]) {
-      assert.equal(patch02.includes(token), true, `Missing expected patch 02 telemetry/crashpad disable: ${token}`);
-    }
-
-    assert.equal(lintPatchesYml.includes('fonts/fonts.xml'), true);
-    assert.equal(lintPatchesYml.includes('SetUploadConsent(false)'), true);
-    assert.equal(lintPatchesYml.includes('https://youtube.com/tv/uma'), true);
   });
 
   test('mirrors every runtime module under mods/ 1:1 with tests/ bidirectionally', () => {

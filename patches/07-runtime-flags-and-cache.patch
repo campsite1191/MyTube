@@ -1,9 +1,8 @@
 diff --git a/cobalt/android/androidtv_flag_map.cc b/cobalt/android/androidtv_flag_map.cc
+index e87bdd1..00313bc 100644
 --- a/cobalt/android/androidtv_flag_map.cc
 +++ b/cobalt/android/androidtv_flag_map.cc
-@@ -50,10 +50,13 @@ constexpr char kAreaBasedVideoBufferBudgetFeature[] =
-     "AreaBasedVideoBufferBudget";
- 
+@@ -53,6 +53,9 @@ constexpr char kAreaBasedVideoBufferBudgetFeature[] =
  // Experiment-controlled defaults, used when the experiment key is absent.
  constexpr char kDefaultInitialOldSpaceSizeMb[] = "64";
  constexpr char kDefaultMaxOldSpaceSizeMb[] = "512";
@@ -11,12 +10,10 @@ diff --git a/cobalt/android/androidtv_flag_map.cc b/cobalt/android/androidtv_fla
 +constexpr char kEnableAv1StartupOptimizationFeature[] =
 +    "EnableAv1StartupOptimization";
  #if !defined(ARCH_CPU_ARM64) && !defined(ARCH_CPU_X86_64)
--constexpr char kDefaultForceGpuMemAvailableMb[] = "64";
-+constexpr char kDefaultForceGpuMemAvailableMb[] = "80";
+ constexpr char kDefaultForceGpuMemAvailableMb[] = "64";
  #endif
- 
- std::string KeepDigits(std::string_view value) {
-@@ -179,11 +182,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -179,12 +182,8 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+     }
    };
  
 -  if (!flag_map.Has(flags::kEnableQuic)) {
@@ -29,7 +26,7 @@ diff --git a/cobalt/android/androidtv_flag_map.cc b/cobalt/android/androidtv_fla
      js_flags.push_back(base::StrCat(
          {v8_switches::kMinorMsMinNewSpaceCapacityForConcurrentMarkingMb, "0"}));
    }
-@@ -192,6 +195,8 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -193,6 +192,8 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
      js_flags.push_back(v8_switches::kFlushBytecode);
      js_flags.push_back(
          base::StrCat({v8_switches::kBytecodeOldTime, *old_time}));
@@ -38,7 +35,7 @@ diff --git a/cobalt/android/androidtv_flag_map.cc b/cobalt/android/androidtv_fla
    }
  
    js_flags.push_back(
-@@ -223,12 +228,17 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -224,12 +225,17 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
                         ::switches::kDisableGpuMemoryBufferCompositorResources);
    append_numeric_switch(flags::kGpuImageCacheLimitItems,
                          ::switches::kCCImageCacheLimitItems);
@@ -60,34 +57,46 @@ diff --git a/cobalt/android/androidtv_flag_map.cc b/cobalt/android/androidtv_fla
  
    std::vector<std::string> mojo_pipe_params;
    add_numeric_param(
-@@ -263,18 +273,15 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -238,8 +244,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+   add_numeric_param(
+       mojo_pipe_params, flags::kCobaltDynamicMojoPipeMediaSize,
+       network::features::kCobaltDynamicMojoPipeSizingMediaSize.name);
+-  if (flag_map.Has(flags::kEnableCobaltDynamicMojoPipeSizing) ||
+-      !mojo_pipe_params.empty()) {
++  {
+     std::string feature = network::features::kCobaltDynamicMojoPipeSizing.name;
+     if (!mojo_pipe_params.empty()) {
+       base::StrAppend(&feature, {":", base::JoinString(mojo_pipe_params, "/")});
+@@ -247,8 +252,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+     enable_features.push_back(std::move(feature));
+   }
  
-   append_switch_if_set(flags::kAvoidCcReuseResource,
-                        ::switches::kAvoidCCReuseResource);
 -  enable_feature_if_set(
--      flags::kCobaltBypassResourceLoadScheduler,
+-      flags::kEnableCobaltContentLengthAwareMojoPipeSizing,
 +  enable_features.emplace_back(
+       network::features::kCobaltContentLengthAwareMojoPipeSizing.name);
+   enable_feature_if_set(flags::kEnableCobaltQuicDeferAckOnlyPackets,
+                         net::features::kCobaltQuicDeferAckOnlyPackets.name);
+@@ -271,13 +275,11 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
        blink::features::kCobaltBypassResourceLoadScheduler.name);
--  enable_feature_if_set(flags::kCobaltBypassHtmlPreloadScanner,
--                        blink::features::kCobaltBypassHTMLPreloadScanner.name);
+   enable_feature_if_set(flags::kCobaltBypassHtmlPreloadScanner,
+                         blink::features::kCobaltBypassHTMLPreloadScanner.name);
 -  enable_feature_if_set(flags::kEnableCobaltMmapFontCache,
 -                        kCobaltMmapFontCacheFeature);
-+  enable_features.emplace_back(
-+      blink::features::kCobaltBypassHTMLPreloadScanner.name);
-+  enable_features.emplace_back(kEnableAv1StartupOptimizationFeature);
-+  enable_features.emplace_back(kCobaltMmapFontCacheFeature);
 -  enable_feature_if_set(flags::kAreaBasedVideoBufferBudget,
 -                        kAreaBasedVideoBufferBudgetFeature);
 -  append_switch_if_set(
 -      flags::kAllowCriticalMemoryPressureHandlingInForeground,
 -      switches::kAllowCriticalMemoryPressureHandlingInForeground);
++  enable_features.emplace_back(kEnableAv1StartupOptimizationFeature);
++  enable_features.emplace_back(kCobaltMmapFontCacheFeature);
 +  enable_features.emplace_back(kAreaBasedVideoBufferBudgetFeature);
 +  AppendSwitchIfAbsent(
 +      cmd_line, switches::kAllowCriticalMemoryPressureHandlingInForeground);
    enable_feature_if_set(
        flags::kEvictMemoryCacheOnCriticalMemoryPressure,
        blink::features::kEvictMemoryCacheOnCriticalMemoryPressure.name);
-@@ -284,8 +291,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -287,8 +289,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
          blink::features::kLessAggressiveParkableString.name);
    }
  
@@ -124,23 +133,27 @@ index 5bc8bc9..c7a3964 100644
      // DeviceUtils.updateDeviceSpecificUserAgentSwitch().
      boolean force720pUi =
 diff --git a/cobalt/app/cobalt_switch_defaults_android.cc b/cobalt/app/cobalt_switch_defaults_android.cc
-index dece364..940a28c 100644
+index dece364..72ec6ff 100644
 --- a/cobalt/app/cobalt_switch_defaults_android.cc
 +++ b/cobalt/app/cobalt_switch_defaults_android.cc
-@@ -74,15 +74,6 @@ CommandLinePreprocessor::GetCobaltParamSwitchDefaults() {
+@@ -72,17 +72,12 @@ CommandLinePreprocessor::GetCobaltParamSwitchDefaults() {
+        ::switches::autoplay::kNoUserGestureRequiredPolicy},
+       // Set default raster threads to 2 for smoother performance.
        {::switches::kNumRasterThreads, "2"},
-       // Limit the HTTP disk cache to 25 MiB (25 * 1024 * 1024 bytes).
-       {switches::kMaxHttpCacheSize, "26214400"},
--      {blink::switches::kJavaScriptFlags,
--       // Disable decommitting pooled pages to prevent virtual memory
--       // fragmentation.
+-      // Limit the HTTP disk cache to 25 MiB (25 * 1024 * 1024 bytes).
+-      {switches::kMaxHttpCacheSize, "26214400"},
++      // Raise HTTP disk cache to 64 MiB to keep YouTube TV assets and JS warm.
++      {switches::kMaxHttpCacheSize, "67108864"},
+       {blink::switches::kJavaScriptFlags,
+        // Disable decommitting pooled pages to prevent virtual memory
+        // fragmentation.
 -       "--no-decommit-pooled-pages,"
 -       // Disable v8 concurrent marking by default.
 -       "--no-concurrent-marking"},
 -      // Enable precise memory info so we can make accurate client-side
 -      // measurements.
 -      {::switches::kEnableBlinkFeatures, "PreciseMemoryInfo"},
++       "--no-decommit-pooled-pages"},
        {::switches::kEnableFeatures,
         base::JoinString(
             {
-

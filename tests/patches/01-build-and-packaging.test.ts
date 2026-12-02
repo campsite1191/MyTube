@@ -1,0 +1,82 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import {
+  getFileDiff,
+  hasAddedLineContaining,
+  hasContextLineContaining,
+  hasRemovedLineContaining,
+  loadPatch,
+} from '../helpers/patch-parser.ts';
+
+const PATCH_NAME = '01-build-and-packaging.patch';
+
+describe(PATCH_NAME, () => {
+  test('owns exactly the 4 build and packaging GN files', () => {
+    const patch = loadPatch(PATCH_NAME);
+    assert.deepEqual([...patch.files.keys()].sort(), [
+      'cobalt/android/BUILD.gn',
+      'cobalt/build/configs/android-arm/args.gn',
+      'cobalt/build/configs/common.gn',
+      'cobalt/shell/android/BUILD.gn',
+    ]);
+  });
+
+  test('[CP-01-01] sets manifest_package=com.cobalt.mytube and forces debuggable=false on all release builds', () => {
+    const buildGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/android/BUILD.gn');
+    assert.equal(hasRemovedLineContaining(buildGn, '"manifest_package=dev.cobalt.coat"'), true);
+    assert.equal(hasAddedLineContaining(buildGn, '"manifest_package=com.cobalt.mytube"'), true);
+    assert.equal(hasRemovedLineContaining(buildGn, 'if (cobalt_is_release_build && !is_androidtv) {'), true);
+    assert.equal(hasAddedLineContaining(buildGn, 'if (cobalt_is_release_build) {'), true);
+  });
+
+  test('[CP-01-02] restricts aapt locales to en-US and sets version_code, version_name, and intermediate keystore', () => {
+    const buildGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/android/BUILD.gn');
+    assert.equal(hasAddedLineContaining(buildGn, 'aapt_locale_allowlist = [ "en-US" ]'), true);
+    assert.equal(hasAddedLineContaining(buildGn, 'version_code = "1"'), true);
+    assert.equal(hasAddedLineContaining(buildGn, 'version_name = "1.0.0"'), true);
+    assert.equal(hasAddedLineContaining(buildGn, 'keystore_path = "../../../../.android/debug.keystore"'), true);
+  });
+
+  test('[CP-01-03] bundles uncompressed assets/userscript.js alongside fonts/fonts.xml in coat_assets', () => {
+    const buildGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/android/BUILD.gn');
+    assert.equal(hasAddedLineContaining(buildGn, '"$root_out_dir/fonts/fonts.xml"'), true);
+    assert.equal(hasAddedLineContaining(buildGn, '"apk/app/src/app/assets/userscript.js"'), true);
+    assert.equal(hasAddedLineContaining(buildGn, '"fonts/fonts.xml"'), true);
+    assert.equal(hasAddedLineContaining(buildGn, '"userscript.js"'), true);
+    assert.equal(hasContextLineContaining(buildGn, 'disable_compression = true'), true);
+  });
+
+  test('[CP-01-04] tunes android-arm for ARMv8 Cortex-A73 and disables ThinLTO for Rust/C++ triple compatibility', () => {
+    const argsGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/build/configs/android-arm/args.gn');
+    assert.equal(hasAddedLineContaining(argsGn, 'arm_version = 8'), true);
+    assert.equal(hasAddedLineContaining(argsGn, 'arm_tune = "cortex-a73"'), true);
+    assert.equal(hasAddedLineContaining(argsGn, 'use_thin_lto = false'), true);
+  });
+
+  test('[CP-01-05] targets Android 12 (SDK 31) while keeping NDK C/C++ sysroot at API 29', () => {
+    const argsGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/build/configs/android-arm/args.gn');
+    assert.equal(hasAddedLineContaining(argsGn, 'default_min_sdk_version = 31'), true);
+    assert.equal(hasAddedLineContaining(argsGn, 'default_target_sdk_version = "31"'), true);
+    assert.equal(hasAddedLineContaining(argsGn, 'android_ndk_api_level = 29'), true);
+  });
+
+  test('[CP-01-06] enables NEON vectorized HTML scanning and disables printing in common.gn', () => {
+    const commonGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/build/configs/common.gn');
+    assert.equal(hasRemovedLineContaining(commonGn, 'enable_vectorized_html_scanning = false'), true);
+    assert.equal(hasAddedLineContaining(commonGn, 'enable_vectorized_html_scanning = true'), true);
+    assert.equal(hasAddedLineContaining(commonGn, 'enable_printing = false'), true);
+  });
+
+  test('[CP-01-07] registers full mdpi–xxxhdpi app_banner.png and ic_app.png densities', () => {
+    const shellGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/shell/android/BUILD.gn');
+    for (const asset of [
+      '"java/res/drawable-hdpi/app_banner.png"',
+      '"java/res/drawable-mdpi/app_banner.png"',
+      '"java/res/drawable-xxhdpi/app_banner.png"',
+      '"java/res/drawable-xxxhdpi/app_banner.png"',
+      '"java/res/mipmap-xxxhdpi/ic_app.png"',
+    ]) {
+      assert.equal(hasAddedLineContaining(shellGn, asset), true, `Missing resource registration: ${asset}`);
+    }
+  });
+});

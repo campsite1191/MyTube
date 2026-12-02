@@ -1,24 +1,3 @@
-diff --git a/cobalt/android/BUILD.gn b/cobalt/android/BUILD.gn
-index c015563..e0986c9 100644
---- a/cobalt/android/BUILD.gn
-+++ b/cobalt/android/BUILD.gn
-@@ -343,8 +343,14 @@ android_library("cobalt_apk_java") {
- 
- android_assets("coat_assets") {
-   sources = [ "apk/app/src/app/assets/web/cobalt_logo_1024.png" ]
--  renaming_sources = [ "$root_out_dir/fonts/fonts.xml" ]
--  renaming_destinations = [ "fonts/fonts.xml" ]
-+  renaming_sources = [
-+    "$root_out_dir/fonts/fonts.xml",
-+    "apk/app/src/app/assets/userscript.js",
-+  ]
-+  renaming_destinations = [
-+    "fonts/fonts.xml",
-+    "userscript.js",
-+  ]
-   disable_compression = true
-   deps = [
-     "//starboard/content/fonts:copy_font_data",
 diff --git a/cobalt/shell/browser/shell.cc b/cobalt/shell/browser/shell.cc
 index b08c7f1..f3bd2b1 100644
 --- a/cobalt/shell/browser/shell.cc
@@ -75,3 +54,25 @@ index b08c7f1..f3bd2b1 100644
  }
  
  void Shell::LoadSplashScreenWebContents() {
+diff --git a/third_party/blink/renderer/core/frame/csp/content_security_policy.cc b/third_party/blink/renderer/core/frame/csp/content_security_policy.cc
+index f03c185..69116ff 100644
+--- a/third_party/blink/renderer/core/frame/csp/content_security_policy.cc
++++ b/third_party/blink/renderer/core/frame/csp/content_security_policy.cc
+@@ -901,6 +901,17 @@ bool ContentSecurityPolicy::AllowFromSource(
+     }
+   }
+ 
++  if (url.ProtocolIs("https")) {
++    const StringView host = url.Host();
++    if ((type == CSPDirectiveName::ConnectSrc &&
++         (host == "sponsor.ajay.app" ||
++          host == "returnyoutubedislikeapi.com")) ||
++        (type == CSPDirectiveName::ImgSrc &&
++         host == "dearrow-thumb.ajay.app")) {
++      return true;
++    }
++  }
++
+   CSPCheckResult result = CSPCheckResult::Allowed();
+   for (const auto& policy : policies_) {
+     if (!CheckHeaderTypeMatches(check_header_type, reporting_disposition,

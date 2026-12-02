@@ -1,5 +1,5 @@
 diff --git a/cobalt/android/BUILD.gn b/cobalt/android/BUILD.gn
-index 440ccc8..c015563 100644
+index f1c7588..e96c0a2 100644
 --- a/cobalt/android/BUILD.gn
 +++ b/cobalt/android/BUILD.gn
 @@ -20,14 +20,14 @@ jinja_template("cobalt_manifest") {
@@ -19,7 +19,24 @@ index 440ccc8..c015563 100644
      variables += [ "debuggable=false" ]
    } else {
      variables += [ "debuggable=true" ]
-@@ -427,7 +427,13 @@ android_apk("cobalt_apk") {
+@@ -347,8 +347,14 @@ android_library("cobalt_apk_java") {
+ 
+ android_assets("coat_assets") {
+   sources = [ "apk/app/src/app/assets/web/cobalt_logo_1024.png" ]
+-  renaming_sources = [ "$root_out_dir/fonts/fonts.xml" ]
+-  renaming_destinations = [ "fonts/fonts.xml" ]
++  renaming_sources = [
++    "$root_out_dir/fonts/fonts.xml",
++    "apk/app/src/app/assets/userscript.js",
++  ]
++  renaming_destinations = [
++    "fonts/fonts.xml",
++    "userscript.js",
++  ]
+   disable_compression = true
+   deps = [
+     "//starboard/content/fonts:copy_font_data",
+@@ -431,7 +437,13 @@ android_apk("cobalt_apk") {
  
    shared_libraries = [ ":libchrobalt" ]
    srcjar_deps = [ ":libchrobalt__jni_registration" ]
@@ -34,7 +51,7 @@ index 440ccc8..c015563 100644
  
  robolectric_binary("cobalt_coat_junit_tests") {
 diff --git a/cobalt/build/configs/android-arm/args.gn b/cobalt/build/configs/android-arm/args.gn
-index 61f94d8..1fd8402 100644
+index 61f94d8..436d768 100644
 --- a/cobalt/build/configs/android-arm/args.gn
 +++ b/cobalt/build/configs/android-arm/args.gn
 @@ -1,3 +1,16 @@
@@ -42,14 +59,14 @@ index 61f94d8..1fd8402 100644
  
  target_cpu = "arm"
 +
-+# Target Hisense TV CPU (4x ARM Cortex-A73, ARMv8-A 32-bit).
++# Target ARMv8-A 32-bit Cortex-A73 TV CPU (4x ARM Cortex-A73).
 +arm_version = 8
 +arm_tune = "cortex-a73"
 +
 +# Required with arm_version = 8: Rust .rlib bitcode uses armv7-none-linux-android while C++ uses thumbv8a.
 +use_thin_lto = false
 +
-+# Target Hisense Android TV OS directly (Android 12 / API 31), dropping legacy < API 31 compatibility.
++# Target Android 12 (API 31) directly, dropping legacy < API 31 compatibility.
 +# Keep NDK C/C++ sysroot at API 29 so OpenSL ES (deprecated in API 30) compiles cleanly under -Werror.
 +default_min_sdk_version = 31
 +default_target_sdk_version = "31"
@@ -96,29 +113,3 @@ index f098770..dc2c0bd 100644
      "java/res/values/colors.xml",
      "java/res/values/ids.xml",
      "java/res/values/overlayable.xml",
-diff --git a/media/audio/BUILD.gn b/media/audio/BUILD.gn
-index fb56017..b393c5e 100644
---- a/media/audio/BUILD.gn
-+++ b/media/audio/BUILD.gn
-@@ -287,7 +287,7 @@ source_set("audio") {
-       ]
-     }
-     # Cobalt uses the Starboard layer instead of AAudio. AAudio also breaks SDK 24 compatibility. See b/508072838.
--    if (!is_cobalt) {
-+    if (!is_cobalt || android_ndk_api_level >= 26) {
-       libs += [ "aaudio" ]
-     }
- 
-diff --git a/media/gpu/BUILD.gn b/media/gpu/BUILD.gn
-index dda0145..bca3004 100644
---- a/media/gpu/BUILD.gn
-+++ b/media/gpu/BUILD.gn
-@@ -187,7 +187,7 @@ component("gpu") {
-       "mediandk",
-     ]
-     # Cobalt uses the Starboard layer instead of AAudio. AAudio also breaks SDK 24 compatibility. See b/508072838.
--    if (!is_cobalt) {
-+    if (!is_cobalt || android_ndk_api_level >= 26) {
-       libs += [ "aaudio" ]
-     }
-     deps += [

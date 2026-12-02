@@ -1,29 +1,18 @@
-diff --git a/cobalt/android/androidtv_flag_map.cc b/cobalt/android/androidtv_flag_map.cc
-index 39ea84b..0491d13 100644
---- a/cobalt/android/androidtv_flag_map.cc
-+++ b/cobalt/android/androidtv_flag_map.cc
-@@ -247,8 +247,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
-   add_numeric_param(
-       mojo_pipe_params, flags::kCobaltDynamicMojoPipeMediaSize,
-       network::features::kCobaltDynamicMojoPipeSizingMediaSize.name);
--  if (flag_map.Has(flags::kEnableCobaltDynamicMojoPipeSizing) ||
--      !mojo_pipe_params.empty()) {
-+  {
-     std::string feature = network::features::kCobaltDynamicMojoPipeSizing.name;
-     if (!mojo_pipe_params.empty()) {
-       base::StrAppend(&feature, {":", base::JoinString(mojo_pipe_params, "/")});
-@@ -256,8 +255,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
-     enable_features.push_back(std::move(feature));
-   }
+diff --git a/cobalt/shell/android/java/res/values/colors.xml b/cobalt/shell/android/java/res/values/colors.xml
+index 30fde0c..78730e3 100644
+--- a/cobalt/shell/android/java/res/values/colors.xml
++++ b/cobalt/shell/android/java/res/values/colors.xml
+@@ -16,6 +16,6 @@
+ -->
  
--  enable_feature_if_set(
--      flags::kEnableCobaltContentLengthAwareMojoPipeSizing,
-+  enable_features.emplace_back(
-       network::features::kCobaltContentLengthAwareMojoPipeSizing.name);
- 
-   std::vector<std::string> interest_area_params;
+ <resources>
+-  <color name="cobalt_blue">#ff16396b</color>
+-  <color name="primary">@color/cobalt_blue</color>
++  <color name="cobalt_gray">#0f0f0f</color>
++  <color name="primary">@color/cobalt_gray</color>
+ </resources>
 diff --git a/cobalt/shell/android/shell_apk/AndroidManifest.xml.jinja2 b/cobalt/shell/android/shell_apk/AndroidManifest.xml.jinja2
-index 4963006..f61a6e5 100644
+index 3ecd390..f61a6e5 100644
 --- a/cobalt/shell/android/shell_apk/AndroidManifest.xml.jinja2
 +++ b/cobalt/shell/android/shell_apk/AndroidManifest.xml.jinja2
 @@ -1,5 +1,5 @@
@@ -52,16 +41,26 @@ index 4963006..f61a6e5 100644
      <!-- This is needed when targeting API 28+ to use foreground services -->
      <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
      <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
-@@ -56,6 +51,8 @@
+@@ -55,9 +50,12 @@
+             android:icon="@mipmap/ic_app"
              android:banner="@drawable/app_banner"
              android:zygotePreloadName="org.chromium.content_public.app.ZygotePreload"
-             android:allowBackup="false"
++            android:allowBackup="false"
 +            android:extractNativeLibs="false"
 +            android:usesCleartextTraffic="false"
              android:debuggable="{{ debuggable }}"
              android:enableOnBackInvokedCallback="true"
-             android:label="{% block application_label %}YouTube{% endblock %}">
-@@ -70,12 +67,8 @@
+-            android:label="{% block application_label %}Cobalt Shell{% endblock %}">
++            android:label="{% block application_label %}YouTube{% endblock %}">
+         {% if debuggable == 'true' %}
+         <profileable android:shell="true" android:enabled="true" />
+         {% endif %}
+@@ -65,16 +63,12 @@
+         <activity android:name="dev.cobalt.app.MainActivity"
+                   android:launchMode="singleTask"
+                   android:theme="@style/CobaltTheme"
+-                  android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|uiMode"
++                  android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
                    android:windowSoftInputMode="adjustResize"
                    android:exported="true">
              <meta-data android:name="cobalt.APP_URL" android:value="https://www.youtube.com/tv"/>
@@ -75,7 +74,7 @@ index 4963006..f61a6e5 100644
              <meta-data android:name="android.app.lib_name" android:value="cobalt"/>
              <intent-filter>
                <action android:name="android.intent.action.MAIN"/>
-@@ -88,7 +81,6 @@
+@@ -87,7 +81,6 @@
                <action android:name="android.media.action.MEDIA_PLAY_FROM_SEARCH"/>
                <category android:name="android.intent.category.DEFAULT"/>
                <category android:name="android.intent.category.BROWSABLE"/>
@@ -83,7 +82,7 @@ index 4963006..f61a6e5 100644
                <data android:scheme="https"/>
                <data android:host="youtube.com"/>
                <data android:host="www.youtube.com"/>
-@@ -139,7 +131,8 @@
+@@ -138,7 +131,8 @@
                     android:value="org.chromium.content.browser.SmartClipProvider" />
  
          <service android:name="org.chromium.content_shell_apk.ChildProcessLauncherTestHelperService"

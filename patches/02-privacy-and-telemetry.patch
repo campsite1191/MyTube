@@ -123,6 +123,7 @@ index 701a0a8..7a4ec74 100644
    }
  }
 diff --git a/cobalt/app/cobalt_main_delegate.cc b/cobalt/app/cobalt_main_delegate.cc
+index ad5e9da..0aaf92e 100644
 --- a/cobalt/app/cobalt_main_delegate.cc
 +++ b/cobalt/app/cobalt_main_delegate.cc
 @@ -279,13 +279,7 @@ std::variant<int, content::MainFunctionParams> CobaltMainDelegate::RunProcess(
@@ -150,10 +151,10 @@ diff --git a/cobalt/app/cobalt_main_delegate.cc b/cobalt/app/cobalt_main_delegat
        // On 3P (Evergreen), the callback is registered by the Starboard-only
        // Crashpad wrapper module (//starboard/crashpad_wrapper).
 diff --git a/cobalt/browser/cobalt_browser_main_parts.cc b/cobalt/browser/cobalt_browser_main_parts.cc
-index 1b71674..0de40b7 100644
+index 6781748..27c285a 100644
 --- a/cobalt/browser/cobalt_browser_main_parts.cc
 +++ b/cobalt/browser/cobalt_browser_main_parts.cc
-@@ -902,7 +902,7 @@ void CobaltBrowserMainParts::StartMetricsRecording() {
+@@ -906,7 +906,7 @@ void CobaltBrowserMainParts::StartMetricsRecording() {
    // no uploads are sent.
    GlobalFeatures::GetInstance()
        ->metrics_services_manager()
@@ -162,87 +163,6 @@ index 1b71674..0de40b7 100644
    LOG(INFO) << "Metrics Service is now running/recording.";
  }
  
-diff --git a/cobalt/browser/features.cc b/cobalt/browser/features.cc
-index 4820de2..d572df8 100644
---- a/cobalt/browser/features.cc
-+++ b/cobalt/browser/features.cc
-@@ -63,7 +63,7 @@ BASE_FEATURE(kHangWatchThreadPoolDump,
- 
- BASE_FEATURE(kHangWatchRendererThreadDump,
-              "HangWatchRendererThreadDump",
--             base::FEATURE_ENABLED_BY_DEFAULT);
-+             base::FEATURE_DISABLED_BY_DEFAULT);
- 
- BASE_FEATURE(kHangWatcherLongHangDetection,
-              "HangWatcherLongHangDetection",
-@@ -88,7 +88,7 @@ const base::FeatureParam<int> kMemoryMetricsIntervalParam{
- 
- BASE_FEATURE(kCobaltVirtualAddressSpaceMetrics,
-              "CobaltVirtualAddressSpaceMetrics",
--             base::FEATURE_ENABLED_BY_DEFAULT);
-+             base::FEATURE_DISABLED_BY_DEFAULT);
- 
- const base::FeatureParam<double> kVirtualAddressSpaceSampleProbabilityParam{
-     &kCobaltVirtualAddressSpaceMetrics, "sample_probability", 0.01};
-@@ -110,7 +110,7 @@ const base::FeatureParam<int> kInMemoryUpdatesMemoryBufferParam{
- 
- BASE_FEATURE(kDisableSplashScreen,
-              "DisableSplashScreen",
--             base::FEATURE_DISABLED_BY_DEFAULT);
-+             base::FEATURE_ENABLED_BY_DEFAULT);
- 
- #if BUILDFLAG(IS_IOS_TVOS)
- BASE_FEATURE(kForceVideoSplashScreen,
-@@ -149,7 +149,7 @@ BASE_FEATURE_PARAM(std::string,
- #if BUILDFLAG(IS_ANDROID)
- BASE_FEATURE(kEnablePictureInPicture,
-              "PictureInPicture",
--             base::FEATURE_ENABLED_BY_DEFAULT);
-+             base::FEATURE_DISABLED_BY_DEFAULT);
- #else   // BUILDFLAG(IS_ANDROID)
- BASE_FEATURE(kEnablePictureInPicture,
-              "PictureInPicture",
-@@ -183,7 +183,7 @@ const base::FeatureParam<base::TimeDelta> kGpuMemoryAblationDelayParam{
- 
- BASE_FEATURE(kEnableCobaltMemoryPressureEvaluator,
-              "EnableCobaltMemoryPressureEvaluator",
--             base::FEATURE_DISABLED_BY_DEFAULT);
-+             base::FEATURE_ENABLED_BY_DEFAULT);
- 
- const base::FeatureParam<double> kCobaltMemoryPressureModerateFractionParam{
-     &kEnableCobaltMemoryPressureEvaluator, "moderate_fraction", 0.85};
-@@ -199,7 +199,7 @@ const base::FeatureParam<int> kCobaltMemoryPressurePollIntervalSecondsParam{
- 
- BASE_FEATURE(kCobaltSkipTrustedHeaderClient,
-              "CobaltSkipTrustedHeaderClient",
--             base::FEATURE_DISABLED_BY_DEFAULT);
-+             base::FEATURE_ENABLED_BY_DEFAULT);
- 
- BASE_FEATURE(kCobaltFreezeOnBackground,
-              "CobaltFreezeOnBackground",
-@@ -213,7 +213,7 @@ const base::FeatureParam<int> kCobaltFreezeOnBackgroundDelayMs{
- #if BUILDFLAG(IS_ANDROID)
- BASE_FEATURE(kCobaltProcessStateSummary,
-              "CobaltProcessStateSummary",
--             base::FEATURE_ENABLED_BY_DEFAULT);
-+             base::FEATURE_DISABLED_BY_DEFAULT);
- 
- BASE_FEATURE_PARAM(base::TimeDelta,
-                    kProcessStateSummaryMinFlushIntervalParam,
-@@ -228,11 +228,11 @@ BASE_FEATURE(kCobaltStabilityMetricsDeduplication,
- 
- BASE_FEATURE(kCobaltStartupPreconnect,
-              "CobaltStartupPreconnect",
--             base::FEATURE_DISABLED_BY_DEFAULT);
-+             base::FEATURE_ENABLED_BY_DEFAULT);
- 
- BASE_FEATURE(kCobaltFlushHttpServerPropertiesOnPause,
-              "CobaltFlushHttpServerPropertiesOnPause",
--             base::FEATURE_DISABLED_BY_DEFAULT);
-+             base::FEATURE_ENABLED_BY_DEFAULT);
- 
- }  // namespace features
- }  // namespace cobalt
 diff --git a/cobalt/browser/h5vcc_metrics/h5vcc_metrics_impl.cc b/cobalt/browser/h5vcc_metrics/h5vcc_metrics_impl.cc
 index e0bb04d..216335d 100644
 --- a/cobalt/browser/h5vcc_metrics/h5vcc_metrics_impl.cc
