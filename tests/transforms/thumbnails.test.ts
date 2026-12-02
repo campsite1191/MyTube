@@ -2,9 +2,10 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
   applyDeArrowThumbnailToItem,
+  applyDeArrowThumbnailToMountedElement,
   applyThumbnailUpgrade,
   buildHq720Url,
-  buildStackedTvBackground,
+  buildTvBackground,
   extractVideoIdForThumbnail,
   installThumbnailErrorFallback,
   resolveFallbackThumbnailUrl,
@@ -226,13 +227,11 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
     }
 
     let errorHandler: ((event: Event) => void) | undefined;
-    let domReadyHandler: (() => void) | undefined;
 
     globals.HTMLImageElement = MockHTMLImageElement;
     globals.document = {
       addEventListener: (type: string, listener: (event: Event) => void) => {
         if (type === 'error') errorHandler = listener;
-        if (type === 'DOMContentLoaded') domReadyHandler = listener as unknown as () => void;
       },
     };
 
@@ -247,8 +246,6 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
     // Repeated call on the same Document is a no-op.
     installThumbnailErrorFallback();
     assert.ok(errorHandler);
-    assert.ok(domReadyHandler);
-    domReadyHandler();
 
     const img = new MockHTMLImageElement(
       'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=rec1&time=5&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2Frec1%2Fhq720.jpg%3Fv%3D1'
@@ -265,89 +262,29 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
     errorHandler({ target: img } as unknown as Event);
     assert.equal(img.src, 'https://i.ytimg.com/vi/rec1/hq720.jpg?v=1');
 
-    // Non-image targets are ignored cleanly.
+    // Empty src and non-image targets are ignored cleanly.
+    errorHandler({ target: new MockHTMLImageElement('') } as unknown as Event);
     errorHandler({ target: {} } as unknown as Event);
   });
 
-  test('[H2] stacks CSS fallback layers on mounted TV ytlr-thumbnail-details and image elements, preserving overlay gradients', (t) => {
+  test('[H2] formats single-layer TV background-image preserving leading gradients without attaching permanent DOM MutationObservers', (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevDocument = globals.document;
     const prevMutationObserver = globals.MutationObserver;
 
-    const observers: Array<{ target: unknown; cb: (mutations: unknown[]) => void; disconnected: boolean }> = [];
+    let observerCreated = 0;
     globals.MutationObserver = class {
-      private readonly rec: { target: unknown; cb: (mutations: unknown[]) => void; disconnected: boolean };
-      constructor(cb: (mutations: unknown[]) => void) {
-        this.rec = { target: null, cb, disconnected: false };
+      constructor() {
+        observerCreated++;
       }
-      observe(target: unknown): void {
-        this.rec.target = target;
-        observers.push(this.rec);
-      }
-      disconnect(): void {
-        this.rec.disconnected = true;
-      }
+      observe(): void {}
+      disconnect(): void {}
     };
-
-    const mountedThumb = {
-      tagName: 'YTLR-THUMBNAIL-DETAILS',
-      style: { backgroundImage: 'url("https://i.ytimg.com/vi/sdUpload001/hq720.jpg")' },
-    };
-    const deArrowThumb = {
-      tagName: 'YTLR-THUMBNAIL-DETAILS',
-      style: {
-        backgroundImage:
-          'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=deCard00001&time=5&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FdeCard00001%2Fhq720.jpg%3Fv%3D1")',
-      },
-    };
-    const lockupImageThumb = {
-      tagName: 'IMAGE',
-      style: {
-        backgroundImage:
-          'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockupImg01&time=12&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FlockupImg01%2Fhq720.jpg%3Fv%3D1")',
-      },
-    };
-    const alreadyStackedThumb = {
-      tagName: 'YTLR-THUMBNAIL-DETAILS',
-      style: {
-        backgroundImage:
-          'url("https://i.ytimg.com/vi/stacked0001/hq720.jpg"), url("https://i.ytimg.com/vi/stacked0001/hqdefault.jpg")',
-      },
-    };
-    const invalidBgThumb = {
-      tagName: 'YTLR-THUMBNAIL-DETAILS',
-      style: { backgroundImage: 'none' },
-    };
-    const invalidIdThumb = {
-      tagName: 'YTLR-THUMBNAIL-DETAILS',
-      style: { backgroundImage: 'url("https://i.ytimg.com/vi/bad/hq720.jpg")' },
-    };
-    const missingStyleThumb = {
-      tagName: 'YTLR-THUMBNAIL-DETAILS',
-    };
-    const noUrlWithKeywordThumb = {
-      tagName: 'YTLR-THUMBNAIL-DETAILS',
-      style: { backgroundImage: 'none /* hq720.jpg */' },
-    };
-    const bodyEl = {};
 
     globals.document = {
-      body: bodyEl,
-      documentElement: bodyEl,
+      body: {},
+      documentElement: {},
       addEventListener: () => {},
-      querySelectorAll: (sel: string) =>
-        sel.includes('hq720.jpg') || sel.includes('ytlr-thumbnail-details')
-          ? [
-              mountedThumb,
-              deArrowThumb,
-              lockupImageThumb,
-              alreadyStackedThumb,
-              invalidBgThumb,
-              noUrlWithKeywordThumb,
-              invalidIdThumb,
-              missingStyleThumb,
-            ]
-          : [],
     };
 
     t.after(() => {
@@ -358,50 +295,42 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
     });
 
     installThumbnailErrorFallback();
-    for (const obs of observers.filter((o) => !o.disconnected)) {
-      obs.cb([{ type: 'childList', target: bodyEl, addedNodes: [], removedNodes: [] }]);
-      obs.cb([{ type: 'childList', target: bodyEl, addedNodes: [mountedThumb], removedNodes: [] }]);
-      obs.cb([{ type: 'attributes', target: mountedThumb }]);
-      lockupImageThumb.style.backgroundImage =
-        'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockupImg01&time=12&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FlockupImg01%2Fhq720.jpg%3Fv%3D1")';
-      obs.cb([{ type: 'attributes', target: lockupImageThumb }]);
-    }
+    assert.equal(observerCreated, 0);
 
     assert.equal(
-      mountedThumb.style.backgroundImage,
-      'url("https://i.ytimg.com/vi/sdUpload001/hq720.jpg"), url("https://i.ytimg.com/vi/sdUpload001/hqdefault.jpg")'
+      buildTvBackground('https://i.ytimg.com/vi/vid12345678/hq720.jpg?v=1'),
+      'url("https://i.ytimg.com/vi/vid12345678/hq720.jpg?v=1")'
     );
     assert.equal(
-      deArrowThumb.style.backgroundImage,
-      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=deCard00001&time=5&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FdeCard00001%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/deCard00001/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/deCard00001/hqdefault.jpg")'
+      buildTvBackground('https://i.ytimg.com/vi/vid12345678/hq720.jpg?v=1', '  , url("x")'),
+      'url("https://i.ytimg.com/vi/vid12345678/hq720.jpg?v=1")'
     );
     assert.equal(
-      lockupImageThumb.style.backgroundImage,
-      'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockupImg01&time=12&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FlockupImg01%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/lockupImg01/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/lockupImg01/hqdefault.jpg")'
+      buildTvBackground(
+        'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockupImg01&time=12',
+        'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://i.ytimg.com/vi/lockupImg01/hq720.jpg")'
+      ),
+      'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=lockupImg01&time=12")'
     );
-    assert.equal(
-      buildStackedTvBackground('vid12345678', 'https://i.ytimg.com/vi/vid12345678/hq720.jpg?v=1', '  , url("x")'),
-      'url("https://i.ytimg.com/vi/vid12345678/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/vid12345678/hqdefault.jpg")'
+
+    const noBgThumb = { style: { backgroundImage: '' } } as unknown as HTMLElement;
+    applyDeArrowThumbnailToMountedElement(
+      noBgThumb,
+      'https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=v1&time=1'
     );
-    assert.equal(
-      buildStackedTvBackground('vid12345678', 'https://i.ytimg.com/vi/vid12345678/hq720.jpg?v=1'),
-      'url("https://i.ytimg.com/vi/vid12345678/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/vid12345678/hqdefault.jpg")'
-    );
+    assert.equal(noBgThumb.style.backgroundImage, '');
+    applyDeArrowThumbnailToMountedElement(noBgThumb, null);
   });
 
-  test('covers helper edges, missing document guard, MutationObserver documentElement fallback, and mutation filters', (t) => {
+  test('covers helper edges and missing document guard', (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevDocument = globals.document;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevHtmlImg = globals.HTMLImageElement;
+    t.after(() => {
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+    });
 
     delete globals.document;
-    installThumbnailErrorFallback();
-
-    globals.document = {
-      body: {},
-      addEventListener: () => {},
-    };
     installThumbnailErrorFallback();
 
     const custThumb = { url: 'https://i.ytimg.com/vi/vid12345678/hqdefault_custom_1.jpg', width: 480, height: 360 };
@@ -432,136 +361,6 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
       false
     );
     upgradeFeedThumbnails(null as unknown as FeedItem[]);
-
-    const observers: Array<{ target: unknown; cb: (m: unknown[]) => void }> = [];
-    globals.MutationObserver = class {
-      private readonly cb: (m: unknown[]) => void;
-      constructor(cb: (m: unknown[]) => void) {
-        this.cb = cb;
-      }
-      observe(target: unknown): void {
-        observers.push({ target, cb: this.cb });
-      }
-      disconnect(): void {}
-    };
-    class MockImg {
-      src: string;
-      constructor(src: string) {
-        this.src = src;
-      }
-    }
-    globals.HTMLImageElement = MockImg;
-    let errorListener: ((e: Event) => void) | undefined;
-    const docEl = { nodeName: 'HTML' };
-
-    globals.document = {
-      body: null,
-      documentElement: docEl,
-      addEventListener: (type: string, cb: (e: Event) => void) => {
-        if (type === 'error') errorListener = cb;
-      },
-      querySelectorAll: () => [],
-    };
-
-    t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevHtmlImg === undefined) delete globals.HTMLImageElement;
-      else globals.HTMLImageElement = prevHtmlImg;
-    });
-
-    installThumbnailErrorFallback();
-    errorListener?.({ target: new MockImg('') } as unknown as Event);
-    const obs = observers.find((o) => o.target === docEl);
-    assert.ok(obs);
-    obs.cb([
-      { type: 'childList', addedNodes: undefined },
-      { type: 'attributes', target: null },
-      { type: 'attributes', target: { tagName: 'DIV' } },
-    ]);
-  });
-
-  test('coalesces childList DOM scans with requestAnimationFrame and upgrades attributes mutations directly in O(1)', (t) => {
-    const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevRaf = globals.requestAnimationFrame;
-
-    const observers: Array<{ target: unknown; cb: (m: unknown[]) => void }> = [];
-    const rafQueue: Array<() => void> = [];
-    let queryAllCalls = 0;
-
-    globals.MutationObserver = class {
-      private readonly cb: (m: unknown[]) => void;
-      constructor(cb: (m: unknown[]) => void) {
-        this.cb = cb;
-      }
-      observe(target: unknown): void {
-        observers.push({ target, cb: this.cb });
-      }
-      disconnect(): void {}
-    };
-    globals.requestAnimationFrame = (cb: () => void) => {
-      rafQueue.push(cb);
-      return rafQueue.length;
-    };
-
-    const attrThumb = {
-      tagName: 'IMAGE',
-      style: { backgroundImage: 'url("https://i.ytimg.com/vi/attrVid0001/hq720.jpg")' },
-    };
-    const alreadyDoneThumb = {
-      tagName: 'YTLR-THUMBNAIL-DETAILS',
-      style: {
-        backgroundImage:
-          'url("https://i.ytimg.com/vi/doneVid0001/hq720.jpg"), url("https://i.ytimg.com/vi/doneVid0001/hqdefault.jpg")',
-      },
-    };
-    const bodyEl = { nodeName: 'BODY' };
-    globals.document = {
-      body: bodyEl,
-      documentElement: bodyEl,
-      addEventListener: () => {},
-      querySelectorAll: () => {
-        queryAllCalls++;
-        return [];
-      },
-    };
-
-    t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
-    });
-
-    installThumbnailErrorFallback();
-    assert.equal(queryAllCalls, 1);
-    const obs = observers.find((o) => o.target === bodyEl);
-    assert.ok(obs);
-
-    // Attributes mutation upgrades target element directly without querySelectorAll.
-    obs.cb([
-      { type: 'attributes', target: attrThumb },
-      { type: 'attributes', target: alreadyDoneThumb },
-    ]);
-    assert.equal(queryAllCalls, 1);
-    assert.equal(
-      attrThumb.style.backgroundImage,
-      'url("https://i.ytimg.com/vi/attrVid0001/hq720.jpg"), url("https://i.ytimg.com/vi/attrVid0001/hqdefault.jpg")'
-    );
-
-    // Multiple childList batches in one frame coalesce into a single rAF querySelectorAll scan.
-    obs.cb([{ type: 'childList', addedNodes: [{}] }]);
-    obs.cb([{ type: 'childList', addedNodes: [{}] }]);
-    assert.equal(rafQueue.length, 1);
-    assert.equal(queryAllCalls, 1);
-    rafQueue.shift()?.();
-    assert.equal(queryAllCalls, 2);
   });
 });
 

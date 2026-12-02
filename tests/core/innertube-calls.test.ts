@@ -62,7 +62,10 @@ describe('innertube-calls error and fallback paths', () => {
                           singleColumnWatchNextResults: {
                             results: {
                               results: {
-                                contents: [{ itemSectionRenderer: { contents: [{ videoMetadataRenderer: {} }] } }],
+                                contents: [
+                                  { itemSectionRenderer: {} },
+                                  { itemSectionRenderer: { contents: [{ videoMetadataRenderer: {} }] } },
+                                ],
                               },
                             },
                           },
@@ -132,8 +135,85 @@ describe('innertube-calls error and fallback paths', () => {
     shouldRejectIdentity = true;
     requestNextAndNavigateChannel({ tileRenderer: { contentId: 'vidIdErr' } });
     await new Promise((r) => setTimeout(r, 0));
+    // Rejected or missing identity service falls back to unauthenticated feedback calls cleanly.
+    shouldFailFetch = false;
+    assert.deepEqual(await getFeedbackPanelTokens('p', 'params'), []);
+    serviceMap.delete('CurrentIdentityService');
+    assert.deepEqual(await getFeedbackPanelTokens('p', 'params'), []);
     assert.ok(errors.length >= 2);
     assert.equal(findFeedbackToken(null), null);
+
+    // Superseding or hashchange-cancelled channel navigation unsubscribes and drops late responses.
+    let unsubscribed = 0;
+    let lateNextCb: ((res: unknown) => void) | undefined;
+    let resolvePendingIdentity: ((val: unknown) => void) | undefined;
+    let holdIdentity = true;
+    const hashListeners: Array<() => void> = [];
+    serviceMap.set('CurrentIdentityService', {
+      get: () =>
+        holdIdentity
+          ? new Promise((r) => {
+              resolvePendingIdentity = r;
+            })
+          : Promise.resolve({ id: 'live' }),
+    });
+    serviceMap.set('KabukiInnerTubeClient', {
+      fetch: () => ({
+        subscribe: (onNext: (res: unknown) => void) => {
+          lateNextCb = onNext;
+          return {
+            unsubscribe: () => {
+              unsubscribed++;
+            },
+          };
+        },
+      }),
+    });
+    (globals.window as Record<string, unknown>).addEventListener = (type: string, cb: () => void) => {
+      if (type === 'hashchange') hashListeners.push(cb);
+    };
+    (globals.window as Record<string, unknown>).removeEventListener = () => {};
+
+    // 1) Cancelled while identity.get() is still in flight (hashchange)
+    requestNextAndNavigateChannel({ tileRenderer: { contentId: 'inFlightIdVid' } });
+    hashListeners.pop()?.();
+    resolvePendingIdentity?.({ id: 'stale' });
+    await Promise.resolve();
+    assert.equal(lateNextCb, undefined);
+
+    // 2) Superseded while client.fetch().subscribe() is pending -> calls unsubscribe() and ignores late emission
+    holdIdentity = false;
+    requestNextAndNavigateChannel({ tileRenderer: { contentId: 'supersededVid1' } });
+    await new Promise((r) => setTimeout(r, 0));
+    const capturedStaleCb = lateNextCb as ((res: unknown) => void) | undefined;
+    requestNextAndNavigateChannel({ lockupViewModel: {} });
+    assert.equal(unsubscribed, 1);
+    capturedStaleCb?.({
+      contents: {
+        singleColumnWatchNextResults: {
+          results: {
+            results: {
+              contents: [
+                {
+                  itemSectionRenderer: {
+                    contents: [
+                      {
+                        videoMetadataRenderer: {
+                          owner: {
+                            videoOwnerRenderer: { navigationEndpoint: { browseEndpoint: { browseId: 'UCX' } } },
+                          },
+                        },
+                      },
+                    ],
+                  },
+                },
+              ],
+            },
+          },
+        },
+      },
+    });
+    assert.equal(resolved.length, 0);
   });
 
   test('[L5] getFeedbackPanelTokens and sendFeedbackToken settle when Observable completes empty without emitting next', async (t) => {

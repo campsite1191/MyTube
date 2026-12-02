@@ -1,5 +1,6 @@
 type IdleWindow = {
   requestIdleCallback?: (callback: () => void, options?: { timeout?: number }) => number;
+  cancelIdleCallback?: (handle: number) => void;
 };
 
 /**
@@ -30,21 +31,36 @@ export function schedulePostFirstPaint(task: () => void): void {
 export function scheduleIdleWork(task: () => void, signal?: AbortSignal): () => void {
   if (signal?.aborted) return () => {};
   let cancelled = false;
+  let idleHandle: number | null = null;
+  let timeoutHandle: ReturnType<typeof setTimeout> | null = null;
+
   const cancel = (): void => {
+    if (cancelled) return;
     cancelled = true;
+    signal?.removeEventListener('abort', cancel);
+    const idleWindow = typeof window !== 'undefined' ? (window as unknown as IdleWindow) : undefined;
+    if (idleHandle !== null && typeof idleWindow?.cancelIdleCallback === 'function') {
+      idleWindow.cancelIdleCallback(idleHandle);
+    }
+    if (timeoutHandle !== null) {
+      clearTimeout(timeoutHandle);
+    }
   };
+
   const run = (): void => {
+    signal?.removeEventListener('abort', cancel);
     if (!cancelled) task();
   };
+
   if (typeof window === 'undefined') {
     run();
     return cancel;
   }
   const idleWindow = window as unknown as IdleWindow;
   if (typeof idleWindow.requestIdleCallback === 'function') {
-    idleWindow.requestIdleCallback(run, { timeout: 1000 });
+    idleHandle = idleWindow.requestIdleCallback(run, { timeout: 1000 });
   } else {
-    setTimeout(run, 0);
+    timeoutHandle = setTimeout(run, 0);
   }
   signal?.addEventListener('abort', cancel, { once: true });
   return cancel;
@@ -75,12 +91,13 @@ export function preconnectOrigins(
 ): void {
   const head = targetDocument?.head;
   if (!targetDocument || !head) return;
+  const modeSelector = anonymous ? '[crossorigin="anonymous"]' : ':not([crossorigin])';
 
   for (const origin of origins) {
     if (!origin) continue;
     const existing =
       typeof targetDocument.querySelector === 'function'
-        ? targetDocument.querySelector(`link[rel="preconnect"][href="${origin}"]`)
+        ? targetDocument.querySelector(`link[rel="preconnect"][href="${origin}"]${modeSelector}`)
         : null;
     if (existing) continue;
 

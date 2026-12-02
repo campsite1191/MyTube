@@ -523,14 +523,15 @@ describe('fetchSponsorBlockSegments', () => {
     hostObs.cb([{ removedNodes: [overlay] }]);
     assert.equal(appendedOverlays.length, 2);
     hostRect = { left: 0, top: 0, width: 0, height: 0 };
-    barVisible = 'false';
     hostObs.cb([{ removedNodes: [] }]);
-    hostObs.cb([{ removedNodes: [] }]);
-    assert.equal(overlay.style.display, 'none');
     trackRect = { left: 0, top: 0, width: 0, height: 0 };
     hostObs.cb([{ removedNodes: [] }]);
     mountTrack = false;
     hostObs.cb([{ removedNodes: [] }]);
+    barVisible = 'false';
+    hostObs.cb([{ removedNodes: [] }]);
+    hostObs.cb([{ removedNodes: [] }]);
+    assert.equal(overlay.style.display, 'none');
     mountTrack = true;
     trackRect = { left: 10, top: 5, width: 800, height: 8 };
     hostRect = { left: 0, top: 0, width: 1000, height: 20 };

@@ -106,9 +106,20 @@ describe('formatCompactCount', () => {
     }
   });
 
-  test('accepts numeric strings and rejects invalid or negative values', () => {
+  test('accepts numeric strings and rejects invalid, blank, non-primitive, or negative values', () => {
     assert.equal(formatCompactCount('12'), '12');
-    for (const value of [-1, Number.NaN, Number.POSITIVE_INFINITY, 'not a count']) {
+    for (const value of [
+      -1,
+      Number.NaN,
+      Number.POSITIVE_INFINITY,
+      'not a count',
+      '',
+      '   ',
+      null,
+      undefined,
+      false,
+      [],
+    ]) {
       assert.equal(formatCompactCount(value), '');
     }
   });

@@ -50,7 +50,13 @@ export function extractWatchVideoId(route: string | null | undefined): string | 
 
 export function getActiveWatchVideoId(): string | null {
   if (typeof window === 'undefined') return null;
-  return extractWatchVideoId(window.location?.hash) ?? extractWatchVideoId(window.location?.search);
+  const hash = window.location?.hash;
+  const hashVideoId = extractWatchVideoId(hash);
+  if (hashVideoId) return hashVideoId;
+  if (!hash || hash === '#') {
+    return extractWatchVideoId(window.location?.search);
+  }
+  return null;
 }
 
 function isShortsPageActive(): boolean {
@@ -60,7 +66,7 @@ function isShortsPageActive(): boolean {
 export function isPlaybackPageActive(): boolean {
   if (typeof window !== 'undefined') {
     const hash = String(window.location?.hash || '');
-    if (hash.includes('/watch') || Boolean(extractWatchVideoId(hash))) return true;
+    if (hash.includes('/watch') || getActiveWatchVideoId()) return true;
   }
   return isShortsPageActive();
 }
@@ -111,7 +117,7 @@ type WatchSessionHandler = (videoId: string, signal: AbortSignal) => void;
 const watchSessionHandlers = new Set<WatchSessionHandler>();
 let activeWatchVideoId: string | null = null;
 let activeWatchAbort: AbortController | null = null;
-let watchRouterInstalled = false;
+let restoreWatchRouter: (() => void) | null = null;
 
 function syncWatchSession(): void {
   const nextVideoId = getActiveWatchVideoId();
@@ -135,6 +141,37 @@ function syncWatchSession(): void {
       console.error('[Lifecycle] Watch session handler failed:', error);
     }
   }
+}
+
+function installWatchRouter(): void {
+  if (typeof window === 'undefined' || restoreWatchRouter) return;
+  const targetWindow = window;
+  targetWindow.addEventListener?.('hashchange', syncWatchSession);
+  targetWindow.addEventListener?.('popstate', syncWatchSession);
+
+  const hist = targetWindow.history;
+  const origPushState = typeof hist?.pushState === 'function' ? hist.pushState : null;
+  const origReplaceState = typeof hist?.replaceState === 'function' ? hist.replaceState : null;
+  if (hist && origPushState) {
+    hist.pushState = function (this: History, ...args: Parameters<History['pushState']>): void {
+      origPushState.apply(this, args);
+      syncWatchSession();
+    };
+  }
+  if (hist && origReplaceState) {
+    hist.replaceState = function (this: History, ...args: Parameters<History['replaceState']>): void {
+      origReplaceState.apply(this, args);
+      syncWatchSession();
+    };
+  }
+
+  restoreWatchRouter = () => {
+    targetWindow.removeEventListener?.('hashchange', syncWatchSession);
+    targetWindow.removeEventListener?.('popstate', syncWatchSession);
+    if (hist && origPushState) hist.pushState = origPushState;
+    if (hist && origReplaceState) hist.replaceState = origReplaceState;
+    restoreWatchRouter = null;
+  };
 }
 
 export const PLAYER_BAR_SELECTOR = 'ytlr-progress-bar';
@@ -241,15 +278,12 @@ export function observePlayerBar(
  */
 export function onWatchSession(handler: WatchSessionHandler): () => void {
   watchSessionHandlers.add(handler);
-  if (typeof window !== 'undefined' && !watchRouterInstalled) {
-    watchRouterInstalled = true;
-    window.addEventListener('hashchange', syncWatchSession);
-  }
+  installWatchRouter();
   if (activeWatchAbort && activeWatchVideoId && !activeWatchAbort.signal.aborted) {
     try {
       handler(activeWatchVideoId, activeWatchAbort.signal);
     } catch (error) {
-      console.error('[TizenTube] onWatchSession handler error:', error);
+      console.error('[Lifecycle] onWatchSession handler error:', error);
     }
   } else {
     syncWatchSession();
@@ -260,10 +294,7 @@ export function onWatchSession(handler: WatchSessionHandler): () => void {
       activeWatchAbort?.abort();
       activeWatchAbort = null;
       activeWatchVideoId = null;
-      if (typeof window !== 'undefined') {
-        window.removeEventListener?.('hashchange', syncWatchSession);
-      }
-      watchRouterInstalled = false;
+      restoreWatchRouter?.();
     }
   };
 }

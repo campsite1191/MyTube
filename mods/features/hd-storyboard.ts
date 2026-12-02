@@ -8,14 +8,6 @@ let installed = false;
 
 function patchExperimentFlags(flags: AnyRecord): void {
   flags.web_l3_storyboard = true;
-  flags.force_full_animation = true;
-  flags.force_memory_saving_mode = false;
-}
-
-function patchEnvironmentObject(env: unknown): void {
-  if (!isRecord(env)) return;
-  env.enable_animation = true;
-  env.enable_memory_saving_mode = false;
 }
 
 function patchTectonicFeatureSwitches(switches: unknown): void {
@@ -51,8 +43,6 @@ function wrapYtcfg(ytcfgObj: unknown): unknown {
           patchExperimentFlags(args[0].EXPERIMENT_FLAGS);
         }
         if ('web_l3_storyboard' in args[0]) args[0].web_l3_storyboard = true;
-        if ('force_full_animation' in args[0]) args[0].force_full_animation = true;
-        if ('force_memory_saving_mode' in args[0]) args[0].force_memory_saving_mode = false;
       } else if (args[0] === 'EXPERIMENT_FLAGS' && isRecord(args[1])) {
         patchExperimentFlags(args[1]);
       }
@@ -115,9 +105,8 @@ function patchYtNamespace(ytObj: unknown): void {
 }
 
 /**
- * Forces YouTube TV's HD storyboard flags (`web_l3_storyboard`, `force_full_animation`, and
- * `enableHdStoryboardThumbnails`) at `document-start` so seek previews use high-res `320x180` (`L3`)
- * frames instead of dropping levels `>= 180px` or falling back to limited-memory low-res previews.
+ * Forces YouTube TV's HD storyboard flags (`web_l3_storyboard` and `enableHdStoryboardThumbnails`)
+ * at `document-start` so seek previews use `320x180` (`L3`) frames without disabling memory-saving mode.
  */
 export function installHdStoryboard(targetWindow?: AnyRecord): void {
   const defaultWindow = typeof window !== 'undefined' ? (window as unknown as AnyRecord) : undefined;
@@ -128,7 +117,6 @@ export function installHdStoryboard(targetWindow?: AnyRecord): void {
     installed = true;
   }
 
-  installPropertyTrap(win, 'environment', patchEnvironmentObject);
   installPropertyTrap(win, 'ytcfg', wrapYtcfg);
   installPropertyTrap(win, 'yt', patchYtNamespace);
   installPropertyTrap(win, 'tectonicConfig', patchTectonicConfig);

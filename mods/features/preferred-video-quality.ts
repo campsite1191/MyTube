@@ -11,7 +11,7 @@ const PLAYER_QUALITY_MAX_AGE_MS = 2_592_000_000;
 const PLAYER_QUALITY_EXPIRY_MS = 31_104_000_000;
 const PLAYER_DRC_EXPIRY_MS = 31_536_000_000;
 const TARGET_VIDEO_HEIGHT = 2160;
-const HIGHRES_QUALITY_ID = 'highres';
+const TARGET_QUALITY_ID = 'hd2160';
 
 export interface QualityControllablePlayer {
   addEventListener: (
@@ -141,7 +141,7 @@ export function parseResolutionHeight(label: string | null | undefined): number 
 }
 
 export function selectPlaybackQuality(availableQualities: readonly YtQualityData[] | null | undefined): string {
-  if (!availableQualities || availableQualities.length === 0) return HIGHRES_QUALITY_ID;
+  if (!availableQualities || availableQualities.length === 0) return TARGET_QUALITY_ID;
 
   const candidates: ResolutionCandidate[] = [];
   for (const qualityEntry of availableQualities) {
@@ -152,7 +152,7 @@ export function selectPlaybackQuality(availableQualities: readonly YtQualityData
     }
   }
 
-  if (candidates.length === 0) return HIGHRES_QUALITY_ID;
+  if (candidates.length === 0) return TARGET_QUALITY_ID;
 
   const exactMatch = candidates.find((candidate) => candidate.height === TARGET_VIDEO_HEIGHT);
   if (exactMatch) return exactMatch.quality;

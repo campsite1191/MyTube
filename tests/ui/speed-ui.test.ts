@@ -20,7 +20,7 @@ interface ModalItem {
 }
 
 describe('speed-ui', () => {
-  test('setPlaybackSpeed validates range, updates video without redundant writes, and speedSettings highlights 1.0001x cleanly', (t) => {
+  test('setPlaybackSpeed validates 0.25x-2x range, avoids redundant writes, and speedSettings builds 8 options', (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     const prevDocument = globals.document;
@@ -67,20 +67,20 @@ describe('speed-ui', () => {
       else globals.document = prevDocument;
     });
 
-    // Rejects invalid speeds
+    // Rejects invalid or >2x speeds
     setPlaybackSpeed(0);
     setPlaybackSpeed(-1);
     setPlaybackSpeed(Number.NaN);
-    setPlaybackSpeed(6);
+    setPlaybackSpeed(2.25);
     assert.equal(rateWrites, 0);
 
     // Selecting 1x when already 1 avoids redundant playbackRate write
     setPlaybackSpeed(1);
     assert.equal(rateWrites, 0);
 
-    // Highlights Fix stuttering (1.0001x) at the end of the modal list
-    setPlaybackSpeed(1.0001);
-    assert.equal(playbackRateValue, 1.0001);
+    // Highlights 2x at the end of the 8-item modal list
+    setPlaybackSpeed(2);
+    assert.equal(playbackRateValue, 2);
     assert.equal(rateWrites, 1);
 
     speedSettings();
@@ -119,14 +119,14 @@ describe('speed-ui', () => {
         ?.overlayPanelRenderer;
     assert.equal(panel?.header?.overlayPanelHeaderRenderer?.title?.simpleText, 'Playback speed');
     const list = panel?.content?.overlayPanelItemListRenderer;
-    assert.equal(list?.items?.length, 21);
-    assert.equal(list?.selectedIndex, 20);
+    assert.equal(list?.items?.length, 8);
+    assert.equal(list?.selectedIndex, 7);
     assert.equal(list?.items?.[3]?.compactLinkRenderer?.title?.simpleText, 'Normal');
-    assert.equal(list?.items?.[20]?.compactLinkRenderer?.title?.simpleText, 'Fix stuttering (1.0001x)');
+    assert.equal(list?.items?.[7]?.compactLinkRenderer?.title?.simpleText, '2x');
     assert.equal(
-      list?.items?.[20]?.compactLinkRenderer?.serviceEndpoint?.commandExecutorCommand?.commands?.[1]?.customAction
+      list?.items?.[7]?.compactLinkRenderer?.serviceEndpoint?.commandExecutorCommand?.commands?.[1]?.customAction
         ?.parameters,
-      '1.0001'
+      '2'
     );
   });
 

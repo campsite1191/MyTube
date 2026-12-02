@@ -75,7 +75,10 @@ describe('preconnectOrigins', () => {
         },
       },
       querySelector: (selector: string) =>
-        appended.find((item) => selector === `link[rel="preconnect"][href="${item.href}"]`) ?? null,
+        appended.find((item) => {
+          const mode = item.crossOrigin === 'anonymous' ? '[crossorigin="anonymous"]' : ':not([crossorigin])';
+          return selector === `link[rel="preconnect"][href="${item.href}"]${mode}`;
+        }) ?? null,
       createElement: () => ({}),
     } as unknown as Document;
 
@@ -84,7 +87,7 @@ describe('preconnectOrigins', () => {
       true,
       fakeDoc
     );
-    preconnectOrigins(['https://dearrow-thumb.ajay.app'], false, fakeDoc);
+    preconnectOrigins(['https://dearrow-thumb.ajay.app', 'https://dearrow-thumb.ajay.app'], false, fakeDoc);
     assert.equal(appended.length, 3);
     assert.deepEqual(appended[0], {
       rel: 'preconnect',
@@ -183,12 +186,14 @@ describe('waitForDomReady', () => {
 });
 
 describe('scheduleIdleWork', () => {
-  test('runs synchronously when window is unavailable', () => {
+  test('runs synchronously when window is unavailable and supports idempotent cancel', () => {
     let called = false;
-    scheduleIdleWork(() => {
+    const cancel = scheduleIdleWork(() => {
       called = true;
     });
     assert.equal(called, true);
+    cancel();
+    cancel();
   });
 
   test('does nothing when the signal is already aborted', () => {
@@ -199,16 +204,16 @@ describe('scheduleIdleWork', () => {
       called = true;
     }, controller.signal);
     assert.equal(called, false);
-    // The returned cancel is a no-op for an already-aborted signal; calling it is safe.
     cancel();
     assert.equal(called, false);
   });
 
-  test('uses requestIdleCallback when provided on window and honors cancel', (t) => {
+  test('uses requestIdleCallback when provided on window and honors cancelIdleCallback', (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     let captured: (() => void) | undefined;
     let idleTimeout: number | undefined;
+    let cancelledHandle: number | undefined;
     globals.window = {
       requestIdleCallback: (cb: () => void, opts?: { timeout?: number }) => {
         captured = cb;
@@ -222,16 +227,17 @@ describe('scheduleIdleWork', () => {
     });
 
     let called = false;
+    const activeCtrl = new AbortController();
     scheduleIdleWork(() => {
       called = true;
-    });
+    }, activeCtrl.signal);
     assert.equal(called, false);
     assert.equal(idleTimeout, 1000);
     assert.equal(typeof captured, 'function');
     captured?.();
     assert.equal(called, true);
 
-    // Cancel prevents a later idle callback from running the task.
+    // Cancel invokes cancelIdleCallback when available and prevents a late callback from running.
     let called2 = false;
     let captured2: (() => void) | undefined;
     globals.window = {
@@ -239,12 +245,16 @@ describe('scheduleIdleWork', () => {
         captured2 = cb;
         return 2;
       },
+      cancelIdleCallback: (handle: number) => {
+        cancelledHandle = handle;
+      },
     };
     const cancel2 = scheduleIdleWork(() => {
       called2 = true;
     });
     cancel2();
     captured2?.();
+    assert.equal(cancelledHandle, 2);
     assert.equal(called2, false);
   });
 

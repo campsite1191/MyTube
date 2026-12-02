@@ -558,6 +558,7 @@ function createE2EHarness(t: TestContext) {
     removeEventListener: windowEvents.removeEventListener,
     dispatchEvent: windowEvents.dispatchEvent,
   };
+  fakeWindow.top = fakeWindow;
 
   class MockCSSStyleSheet {
     cssText = '';
@@ -700,11 +701,11 @@ describe('End-to-end userscript bundle lifecycle', () => {
       `,
       context
     );
-    assert.equal((fakeWindow.environment as { enable_animation?: boolean }).enable_animation, true);
+    assert.equal((fakeWindow.environment as { enable_memory_saving_mode?: boolean }).enable_memory_saving_mode, true);
     assert.equal(
       (
         fakeWindow.ytcfg as {
-          data_: { EXPERIMENT_FLAGS: { web_l3_storyboard?: boolean; force_full_animation?: boolean } };
+          data_: { EXPERIMENT_FLAGS: { web_l3_storyboard?: boolean; force_memory_saving_mode?: boolean } };
         }
       ).data_.EXPERIMENT_FLAGS.web_l3_storyboard,
       true
@@ -712,9 +713,9 @@ describe('End-to-end userscript bundle lifecycle', () => {
     assert.equal(
       (
         fakeWindow.ytcfg as {
-          data_: { EXPERIMENT_FLAGS: { force_full_animation?: boolean } };
+          data_: { EXPERIMENT_FLAGS: { force_memory_saving_mode?: boolean } };
         }
-      ).data_.EXPERIMENT_FLAGS.force_full_animation,
+      ).data_.EXPERIMENT_FLAGS.force_memory_saving_mode,
       true
     );
     assert.equal(
@@ -747,10 +748,9 @@ describe('End-to-end userscript bundle lifecycle', () => {
     assert.ok(clockEl, 'Clock element mounted after DOM ready');
     assert.equal(headEl.children.filter((c) => c.tagName === 'LINK' && c.rel === 'preconnect').length, 2);
 
-    // 3. Initialize mock window._yttv and notify observers
+    // 3. Initialize mock window._yttv and verify readiness without redundant startup double-fetch
     const flagsMap = new Map<string, unknown>([['ENABLE_PREVIEWS_WITH_SOUND', false]]);
     const yttvJsonParse = (s: string) => JSON.parse(s);
-    // Real YouTube TV exports Closure singleton constructors (`typeof entry === 'function'`) on `window._yttv`.
     function resolveHost(): void {}
     resolveHost.instance = {
       resolveCommand: (cmd: unknown) => {
@@ -758,43 +758,16 @@ describe('End-to-end userscript bundle lifecycle', () => {
         return true;
       },
     };
-    function ActionFn(this: { actionName: string }, actionName: string) {
-      this.actionName = actionName;
-    }
-    class ExecutorInstance {
-      runAction(action: { actionName: string }): void {
-        // Includes literal marker matched by yttv-bridge.ts
-        void 'ytlrActionRouter';
-        executedActions.push(action.actionName);
-      }
-    }
-    function executorHost(): void {}
-    executorHost.getInstance = () => new ExecutorInstance();
     fakeWindow._yttv = {
       flagsMap,
       resolveHost,
-      ActionFn,
-      executorHost,
       yttvMod: { JSON: { parse: yttvJsonParse, stringify: JSON.stringify } },
     };
-    for (const obs of observers.filter((o) => !o.disconnected)) obs.cb([], obs);
-    await waitFor(
-      () =>
-        flagsMap.get('ENABLE_PREVIEWS_WITH_SOUND') === true &&
-        executedActions.includes('reloadGuideAction') &&
-        resolvedCommands.some(
-          (c) => (c as { browseEndpoint?: { browseId?: string } }).browseEndpoint?.browseId === 'FEtopics'
-        )
-    );
+    await waitFor(() => flagsMap.get('ENABLE_PREVIEWS_WITH_SOUND') === true);
 
     assert.equal(flagsMap.get('ENABLE_PREVIEWS_WITH_SOUND'), true);
-    assert.ok(executedActions.includes('reloadGuideAction'));
-    assert.ok(
-      resolvedCommands.some(
-        (c) => (c as { browseEndpoint?: { browseId?: string } }).browseEndpoint?.browseId === 'FEtopics'
-      ),
-      'launchToOnStartup dispatched cleanly when on Home'
-    );
+    assert.equal(executedActions.length, 0);
+    assert.equal(resolvedCommands.length, 0);
 
     // disable-whos-watching should have pushed localStorage timestamps 7 days into the future.
     const updatedRecurring = JSON.parse(localStorageMap.get('yt.leanback.default::recurring_actions') || '{}');

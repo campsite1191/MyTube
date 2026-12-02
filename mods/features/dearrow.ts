@@ -104,7 +104,7 @@ function applyMountedDeArrowDom(videoId: string, title: string | null, thumbnail
         titleEl.textContent = title;
       }
     }
-    applyDeArrowThumbnailToMountedElement(thumb, videoId, thumbnailUrl);
+    applyDeArrowThumbnailToMountedElement(thumb, thumbnailUrl);
   }
 }
 

@@ -136,6 +136,7 @@ function extractReelVideoId(payload: Record<string, unknown>): string | null {
  * longer matches the fetched videoId.
  */
 let currentReelVideoId: string | null = null;
+let activeReelTitleObserverAbort: AbortController | null = null;
 
 /** VideoIds with a reel-title DeArrow fetch already in flight (dedup). */
 const inFlightReelTitleFetches = new Set<string>();
@@ -212,7 +213,11 @@ function setReelTitle(titleObj: Record<string, unknown>, replacementTitle: strin
  * title. Deduped per videoId while a fetch is in flight; no caching.
  */
 function requestReelDeArrowTitle(videoId: string, titleObj: Record<string, unknown>, originalTitle: string): void {
-  currentReelVideoId = videoId;
+  if (currentReelVideoId !== videoId) {
+    activeReelTitleObserverAbort?.abort();
+    activeReelTitleObserverAbort = null;
+    currentReelVideoId = videoId;
+  }
   if (inFlightReelTitleFetches.has(videoId)) return;
   inFlightReelTitleFetches.add(videoId);
   void fetchDeArrowBranding(videoId).then((resolved) => {
@@ -221,16 +226,21 @@ function requestReelDeArrowTitle(videoId: string, titleObj: Record<string, unkno
     const title = resolved.title;
     setReelTitle(titleObj, title);
     if (updateMountedReelTitle(videoId, title, originalTitle)) return;
-    // The overlay is not mounted yet; wait for it, then apply once.
+    // The overlay is not mounted yet; wait for it, then apply once or abort if swiped away.
     if (typeof document === 'undefined') return;
     const root = document.body ?? document.documentElement;
     if (!root) return;
+    activeReelTitleObserverAbort?.abort();
     const controller = new AbortController();
+    activeReelTitleObserverAbort = controller;
     observeDom(
       root,
       () => {
-        if (updateMountedReelTitle(videoId, title, originalTitle)) {
+        if (updateMountedReelTitle(videoId, title, originalTitle) || currentReelVideoId !== videoId) {
           controller.abort();
+          if (activeReelTitleObserverAbort === controller) {
+            activeReelTitleObserverAbort = null;
+          }
         }
       },
       { childList: true, subtree: true },

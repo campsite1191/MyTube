@@ -52,6 +52,7 @@ const COMPACT_COUNT_FORMATTER = new Intl.NumberFormat('en', {
 });
 
 export function formatCompactCount(value: unknown): string {
+  if (typeof value !== 'number' && (typeof value !== 'string' || value.trim() === '')) return '';
   const numericValue = Number(value);
   if (!Number.isFinite(numericValue) || numericValue < 0) return '';
   return COMPACT_COUNT_FORMATTER.format(Math.round(numericValue));

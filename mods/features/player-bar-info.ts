@@ -20,7 +20,7 @@ const OURS = /\s*(?:\(-\d+:\d{2}(?::\d{2})?\)|•\s*-\d+:\d{2}(?::\d{2})?)/g;
 const CLOCK_RE = /\d+:\d{2}(?::\d{2})?/;
 const CLOCK_SPLIT_RE = /^(.*?\d+:\d{2}(?::\d{2})?)([\s\S]*)$/;
 const TRAILING_CLOCK_RE = /(\d+:\d{2}(?::\d{2})?)\s*$/;
-const MAX_DISPLAY_SPEED = 5;
+const MAX_DISPLAY_SPEED = 2;
 const VIDEO_EVENTS = [
   'timeupdate',
   'durationchange',

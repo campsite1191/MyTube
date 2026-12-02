@@ -19,26 +19,33 @@ import { installThumbnailErrorFallback } from './transforms/thumbnails.ts';
 import { initClock } from './ui/clock.ts';
 import { installUiHooks } from './ui/ui.ts';
 
-installInnertubeInterceptor(transformInnertubeResponseSync);
-installThumbnailErrorFallback();
-installUiHooks();
-installDeArrow();
-installDisableWhosWatching();
-installHdStoryboard();
-seedPreferredQualityStorage();
-seedPreferredAudioStorage();
+export function bootstrapMods(): void {
+  const win = globalThis.window;
+  if (!win || win !== win.top) return;
 
-void waitForDomReady().then(() => {
-  preconnectOrigins(['https://sponsor.ajay.app']);
-  preconnectOrigins(['https://dearrow-thumb.ajay.app'], false);
-  schedulePostFirstPaint(() => {
-    initClock();
-    installPreferredVideoQuality();
-    installSponsorBlock();
-    installPlayerBarInfo();
-    installReturnYouTubeDislike();
-    installRewindOnPause();
-    installShortsMetadata();
-    installTransportControlsStyles();
+  installInnertubeInterceptor(transformInnertubeResponseSync);
+  installThumbnailErrorFallback();
+  installTransportControlsStyles();
+  installUiHooks();
+  installDeArrow();
+  installDisableWhosWatching();
+  installHdStoryboard();
+  seedPreferredQualityStorage();
+  seedPreferredAudioStorage();
+
+  void waitForDomReady().then(() => {
+    preconnectOrigins(['https://sponsor.ajay.app']);
+    preconnectOrigins(['https://dearrow-thumb.ajay.app'], false);
+    schedulePostFirstPaint(() => {
+      initClock();
+      installPreferredVideoQuality();
+      installSponsorBlock();
+      installPlayerBarInfo();
+      installReturnYouTubeDislike();
+      installRewindOnPause();
+      installShortsMetadata();
+    });
   });
-});
+}
+
+bootstrapMods();

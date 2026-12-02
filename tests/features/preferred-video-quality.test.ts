@@ -126,10 +126,10 @@ describe('selectPlaybackQuality', () => {
     { quality: 'large', qualityLabel: '480p' },
   ];
 
-  test('falls back to highres when available qualities are missing or unlabeled', () => {
-    assert.equal(selectPlaybackQuality([]), 'highres');
-    assert.equal(selectPlaybackQuality(null), 'highres');
-    assert.equal(selectPlaybackQuality([{ quality: 'auto', qualityLabel: 'Auto' }]), 'highres');
+  test('falls back to hd2160 (4K) without requesting 8K highres when available qualities are missing or unlabeled', () => {
+    assert.equal(selectPlaybackQuality([]), 'hd2160');
+    assert.equal(selectPlaybackQuality(null), 'hd2160');
+    assert.equal(selectPlaybackQuality([{ quality: 'auto', qualityLabel: 'Auto' }]), 'hd2160');
   });
 
   test('selects exact 2160p match when present', () => {

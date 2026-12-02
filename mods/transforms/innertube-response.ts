@@ -350,36 +350,37 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
   try {
     const playerResponse = readRecordPath(r, 'playerResponse');
 
-    runStage('guide', () => {
-      if (Array.isArray(r.items)) {
+    if (Array.isArray(r.items)) {
+      runStage('guide', () => {
         transformGuideResponse(r);
-      }
-    });
+      });
+    }
 
-    runStage('stripPlayerNoise', () => {
-      stripPlayerNoise(r);
-      if (playerResponse) {
-        stripPlayerNoise(playerResponse);
-      }
-    });
+    if (r.adPlacements || r.playerAds || r.adSlots || r.entries || r.endscreen || r.messages || playerResponse) {
+      runStage('stripPlayerNoise', () => {
+        stripPlayerNoise(r);
+        if (playerResponse) stripPlayerNoise(playerResponse);
+      });
+    }
 
-    runStage('streamingFormats', () => {
-      const streamingData =
-        readRecordPath(r, 'streamingData') ?? readRecordPath(playerResponse, 'streamingData') ?? undefined;
-      if (Array.isArray(streamingData?.adaptiveFormats)) {
-        streamingData.adaptiveFormats = filterStreamingFormats(streamingData.adaptiveFormats as AudioFormatEntry[]);
-      }
-    });
+    if (r.streamingData || playerResponse?.streamingData) {
+      runStage('streamingFormats', () => {
+        const streamingData = readRecordPath(r, 'streamingData') ?? readRecordPath(playerResponse, 'streamingData');
+        if (Array.isArray(streamingData?.adaptiveFormats)) {
+          streamingData.adaptiveFormats = filterStreamingFormats(streamingData.adaptiveFormats as AudioFormatEntry[]);
+        }
+      });
+    }
 
-    runStage('disableAutoCaptions', () => {
-      disableAutoCaptionsInPayload(r);
-    });
+    if (r.captions || playerResponse?.captions) {
+      runStage('disableAutoCaptions', () => disableAutoCaptionsInPayload(r));
+    }
 
-    runStage('shortsOverlay', () => {
-      if (r.overlay) {
+    if (r.overlay) {
+      runStage('shortsOverlay', () => {
         enrichShortsPlayerOverlay(r);
-      }
-    });
+      });
+    }
 
     const contents = readRecordPath(r, 'contents');
     const isWatchNextPayload = Boolean(
@@ -387,44 +388,37 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
     );
     const allowPreviews = !isWatchNextPayload && !isPlaybackPageActive();
 
-    runStage('browseContent', () => {
-      if (contents) {
+    if (contents) {
+      runStage('browseContent', () => {
         processBrowseContentSync(contents, allowPreviews);
-
         const tvBrowseInner = readRecordPath(contents, 'tvBrowseRenderer', 'content');
-        if (tvBrowseInner) {
-          processBrowseContentSync(tvBrowseInner, allowPreviews);
-        }
+        if (tvBrowseInner) processBrowseContentSync(tvBrowseInner, allowPreviews);
         processSecondaryNavSync(readRecordPath(tvBrowseInner, 'tvSecondaryNavRenderer') ?? undefined, allowPreviews);
 
         const singleColTabs = readRecordPath(contents, 'singleColumnBrowseResultsRenderer')?.tabs;
         if (Array.isArray(singleColTabs)) {
           for (const tab of singleColTabs) {
             const tabRenderer = readRecordPath(tab, 'tabRenderer');
-            if (tabRenderer?.content) {
-              processBrowseContentSync(tabRenderer.content, allowPreviews);
-            }
+            if (tabRenderer?.content) processBrowseContentSync(tabRenderer.content, allowPreviews);
           }
         }
-      }
-    });
+      });
+    }
 
-    runStage('tvBrowseContent', () => {
-      const tvBrowseContent = readRecordPath(r, 'tvBrowseContent');
-      if (tvBrowseContent) {
+    const tvBrowseContent = readRecordPath(r, 'tvBrowseContent');
+    if (tvBrowseContent) {
+      runStage('tvBrowseContent', () => {
         processBrowseContentSync(tvBrowseContent, allowPreviews);
         processSecondaryNavSync(readRecordPath(tvBrowseContent, 'tvSecondaryNavRenderer') ?? undefined, allowPreviews);
-      }
-    });
+      });
+    }
 
-    runStage('continuationContents', () => {
-      const cont = readRecordPath(r, 'continuationContents');
-      if (cont) {
+    const cont = readRecordPath(r, 'continuationContents');
+    if (cont) {
+      runStage('continuationContents', () => {
         for (const key of ['sectionListContinuation', 'itemSectionContinuation', 'richGridContinuation'] as const) {
           const listCont = readRecordPath(cont, key);
-          if (Array.isArray(listCont?.contents)) {
-            processShelvesSync(listCont.contents as FeedItem[], allowPreviews);
-          }
+          if (Array.isArray(listCont?.contents)) processShelvesSync(listCont.contents as FeedItem[], allowPreviews);
         }
         const horizCont = readRecordPath(cont, 'horizontalListContinuation');
         if (Array.isArray(horizCont?.items)) {
@@ -435,58 +429,53 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
           gridCont.items = processItemsListSync(gridCont.items as FeedItem[], allowPreviews);
         }
         const surfaceCont = readRecordPath(cont, 'tvSurfaceContentContinuation');
-        if (surfaceCont?.content) {
-          processBrowseContentSync(surfaceCont.content, allowPreviews);
-        }
-      }
-    });
+        if (surfaceCont?.content) processBrowseContentSync(surfaceCont.content, allowPreviews);
+      });
+    }
 
-    runStage('browseActions', () => {
-      for (const actionsKey of [
-        'onResponseReceivedActions',
-        'onResponseReceivedCommands',
-        'onResponseReceivedEndpoints',
-      ] as const) {
-        if (Array.isArray(r[actionsKey])) {
-          processBrowseActionsSync(r[actionsKey], allowPreviews);
+    if (
+      Array.isArray(r.onResponseReceivedActions) ||
+      Array.isArray(r.onResponseReceivedCommands) ||
+      Array.isArray(r.onResponseReceivedEndpoints) ||
+      isRecord(r.onResponseReceivedCommand) ||
+      isRecord(r.listMutationCommand)
+    ) {
+      runStage('browseActions', () => {
+        for (const actionsKey of [
+          'onResponseReceivedActions',
+          'onResponseReceivedCommands',
+          'onResponseReceivedEndpoints',
+        ] as const) {
+          if (Array.isArray(r[actionsKey])) processBrowseActionsSync(r[actionsKey], allowPreviews);
         }
-      }
-      if (isRecord(r.onResponseReceivedCommand)) {
-        processBrowseActionsSync([r.onResponseReceivedCommand], allowPreviews);
-      }
-      if (isRecord(r.listMutationCommand)) {
-        processBrowseActionsSync([{ listMutationCommand: r.listMutationCommand }], allowPreviews);
-      }
-    });
+        if (isRecord(r.onResponseReceivedCommand))
+          processBrowseActionsSync([r.onResponseReceivedCommand], allowPreviews);
+        if (isRecord(r.listMutationCommand)) {
+          processBrowseActionsSync([{ listMutationCommand: r.listMutationCommand }], allowPreviews);
+        }
+      });
+    }
 
-    runStage('pivot', () => {
-      const pivotSectionList = readRecordPath(contents, 'singleColumnWatchNextResults', 'pivot', 'sectionListRenderer');
-      if (pivotSectionList && Array.isArray(pivotSectionList.contents)) {
-        const pivotContents = pivotSectionList.contents.filter(
+    const pivotSectionList = readRecordPath(contents, 'singleColumnWatchNextResults', 'pivot', 'sectionListRenderer');
+    if (pivotSectionList && Array.isArray(pivotSectionList.contents)) {
+      runStage('pivot', () => {
+        const pivotContents = (pivotSectionList.contents as unknown[]).filter(
           (elm) => !isRecord(elm) || !elm.alertWithActionsRenderer
         );
         pivotSectionList.contents = pivotContents;
         processShelvesSync(pivotContents as FeedItem[], false);
-      }
-    });
+      });
+    }
 
-    runStage('chapters', () => {
-      if (isWatchNextPayload || r.videoDetails || playerResponse) {
-        injectChapters(r);
-      }
-    });
+    if (isWatchNextPayload || r.videoDetails || playerResponse) {
+      runStage('chapters', () => injectChapters(r));
+    }
 
-    runStage('playerOverlays', () => {
-      transformPlayerOverlays(r);
-    });
-
-    runStage('transportLikeCount', () => {
-      recordTransportLikeCount(r);
-    });
-
-    runStage('transportControls', () => {
-      transformTransportControls(r);
-    });
+    if (r.playerOverlays || r.transportControls) {
+      runStage('playerOverlays', () => transformPlayerOverlays(r));
+      runStage('transportLikeCount', () => recordTransportLikeCount(r));
+      runStage('transportControls', () => transformTransportControls(r));
+    }
   } catch (error) {
     console.error('[InnertubeInterceptor] Failed to process JSON payload:', error);
     return r;

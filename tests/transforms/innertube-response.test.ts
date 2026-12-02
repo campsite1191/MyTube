@@ -819,12 +819,11 @@ describe('innertube-response synchronous transforms', () => {
     console.warn = (...args: unknown[]) => {
       warnings.push(args);
     };
-    // Stage 1 (guide) runs fast (0ms); stage 2 (stripPlayerNoise) takes 25ms.
-    const values = [0, 0, 0, 25];
+    const values = [0, 25];
     let i = 0;
     performance.now = () => values[Math.min(i++, values.length - 1)] ?? 0;
     try {
-      transformInnertubeResponseSync({ contents: { sectionListRenderer: { contents: [] } } });
+      transformInnertubeResponseSync({ adPlacements: [] });
       assert.equal(warnings.length, 1);
       const firstWarning = warnings[0];
       assert.ok(firstWarning);

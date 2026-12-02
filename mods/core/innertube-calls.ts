@@ -18,7 +18,22 @@ interface NextNavParams {
   };
 }
 
+let activeChannelNavCancel: (() => void) | null = null;
+
+async function resolveOptionalIdentity(): Promise<unknown> {
+  const identityService = getCurrentIdentityService();
+  if (!identityService) return undefined;
+  try {
+    return await identityService.get();
+  } catch {
+    return undefined;
+  }
+}
+
 export function requestNextAndNavigateChannel(params: NextNavParams): void {
+  activeChannelNavCancel?.();
+  activeChannelNavCancel = null;
+
   const identityService = getCurrentIdentityService();
   const client = getKabukiInnerTubeClient();
   const videoId = params.tileRenderer ? params.tileRenderer.contentId : params.lockupViewModel?.contentId;
@@ -27,11 +42,23 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
   const paramsValue = params.tileRenderer
     ? params.tileRenderer.onSelectCommand?.watchEndpoint?.params
     : params.lockupViewModel?.rendererContext?.commandContext?.onTap?.innertubeCommand?.watchEndpoint?.params;
-  const randomDelay = Math.floor(Math.random() * 2000);
+
+  let cancelled = false;
+  let subscription: { unsubscribe?: () => void } | undefined;
+  const cancel = (): void => {
+    if (cancelled) return;
+    cancelled = true;
+    window.removeEventListener?.('hashchange', cancel);
+    subscription?.unsubscribe?.();
+    if (activeChannelNavCancel === cancel) activeChannelNavCancel = null;
+  };
+  activeChannelNavCancel = cancel;
+  window.addEventListener?.('hashchange', cancel, { once: true });
 
   void identityService
     .get()
     .then((identity) => {
+      if (cancelled) return;
       const request = {
         identity,
         isPrefetch: false,
@@ -42,7 +69,7 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
           racyCheckOk: true,
           contentCheckOk: true,
           playbackContext: {
-            lactMilliseconds: randomDelay,
+            lactMilliseconds: -1,
             isLyricsMode: false,
           },
           autonavState: 'STATE_NONE',
@@ -57,8 +84,12 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
         },
       };
 
-      client.fetch(request).subscribe(
+      subscription = client.fetch(request).subscribe(
         (response: unknown) => {
+          const wasCancelled = cancelled;
+          cancel();
+          if (wasCancelled) return;
+
           const innerResults = readRecordPath(
             response,
             'contents',
@@ -82,10 +113,16 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
             }
           }
         },
-        (err) => console.error('[InnerTubeCalls] Failed to resolve channel navigation:', err)
+        (err) => {
+          cancel();
+          console.error('[InnerTubeCalls] Failed to resolve channel navigation:', err);
+        }
       );
     })
-    .catch((err) => console.error('[InnerTubeCalls] Failed to read active identity:', err));
+    .catch((err) => {
+      cancel();
+      console.error('[InnerTubeCalls] Failed to read active identity:', err);
+    });
 }
 
 const MAX_FEEDBACK_TOKEN_DEPTH = 12;
@@ -97,20 +134,22 @@ export function findFeedbackToken(obj: unknown, depth = 0): string | null {
   if (!obj || typeof obj !== 'object' || depth > MAX_FEEDBACK_TOKEN_DEPTH) return null;
   const record = obj as Record<string, unknown>;
   if (typeof record.feedbackToken === 'string') return record.feedbackToken;
-  for (const value of Object.values(record)) {
-    const token = findFeedbackToken(value, depth + 1);
+  for (const key in record) {
+    const token = findFeedbackToken(record[key], depth + 1);
     if (token) return token;
   }
   return null;
 }
 
-export function getFeedbackPanelTokens(panelId: string, params: string): Promise<string[]> {
+export async function getFeedbackPanelTokens(panelId: string, params: string): Promise<string[]> {
   const client = getKabukiInnerTubeClient();
-  if (!client) return Promise.resolve([]);
+  if (!client) return [];
 
+  const identity = await resolveOptionalIdentity();
   const { promise, resolve, reject } = Promise.withResolvers<string[]>();
   client
     .fetch({
+      ...(identity !== undefined ? { identity } : {}),
       path: '/youtubei/v1/get_panel',
       payload: { panelId, params },
     })
@@ -142,13 +181,15 @@ export function getFeedbackPanelTokens(panelId: string, params: string): Promise
   return promise;
 }
 
-export function sendFeedbackToken(feedbackToken: string): Promise<unknown> {
+export async function sendFeedbackToken(feedbackToken: string): Promise<unknown> {
   const client = getKabukiInnerTubeClient();
-  if (!client) return Promise.resolve(null);
+  if (!client) return null;
 
+  const identity = await resolveOptionalIdentity();
   const { promise, resolve, reject } = Promise.withResolvers<unknown>();
   client
     .fetch({
+      ...(identity !== undefined ? { identity } : {}),
       path: '/youtubei/v1/feedback',
       payload: { feedbackTokens: [feedbackToken] },
     })

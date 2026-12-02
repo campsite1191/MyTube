@@ -11,6 +11,7 @@ interface YtVideoData {
   video_id?: string;
   title?: string;
   author?: string;
+  isLive?: boolean;
 }
 
 export interface YtQualityData {
@@ -32,7 +33,11 @@ export interface YtPlayerElement extends HTMLElement {
 
 export interface KabukiInnerTubeClient {
   fetch: (req: Record<string, unknown>) => {
-    subscribe: (onNext: (res: unknown) => void, onError?: (err: unknown) => void, onComplete?: () => void) => void;
+    subscribe: (
+      onNext: (res: unknown) => void,
+      onError?: (err: unknown) => void,
+      onComplete?: () => void
+    ) => { unsubscribe?: () => void } | undefined;
   };
 }
 
@@ -44,11 +49,6 @@ export interface YttvResolveCommandHost {
   instance: {
     resolveCommand: (cmd: InnertubeCommand, unused?: unknown) => unknown;
   };
-}
-
-export interface YttvCommandExecutor {
-  executeFunction: (command: unknown) => unknown;
-  commandFunction?: new (actionName: string) => unknown;
 }
 
 declare global {

@@ -1,6 +1,8 @@
 import { NOOP, onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
 import { onVideo } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
+import type { YtPlayerElement } from '../types/yttv.ts';
+import { PLAYER_SELECTOR } from '../utils/innertube-ast.ts';
 
 const CLOCK_ID = 'custom-clock';
 const MAX_VOD_DURATION_SEC = 86400 * 7;
@@ -18,19 +20,19 @@ export function formatClockTime(date: Date): string {
 }
 
 /**
- * Computes the projected end-time label (`Ends HH:MM`) for the active video, or `''` if unavailable.
+ * Computes the projected end-time label (`Ends HH:MM`) for the active VOD, or `''` for live/invalid streams.
  */
 export function computeEndTimeLabel(
   now: Date,
   durationSec: number,
   currentTimeSec: number,
-  playbackRate: number
+  playbackRate: number,
+  isLive = false
 ): string {
-  if (!Number.isFinite(durationSec) || durationSec <= 0 || durationSec >= MAX_VOD_DURATION_SEC) return '';
+  if (isLive || !Number.isFinite(durationSec) || durationSec <= 0 || durationSec >= MAX_VOD_DURATION_SEC) return '';
   const rate = playbackRate > 0 ? playbackRate : 1;
   const secondsLeft = Math.max(0, durationSec - currentTimeSec);
-  const at = new Date(now.getTime() + Math.round(secondsLeft / rate) * 1000);
-  const end = new Date(at.getTime() + (at.getSeconds() >= 30 ? 60000 : 0));
+  const end = new Date(now.getTime() + Math.round(secondsLeft / rate) * 1000);
   return `Ends ${formatClockTime(end)}`;
 }
 
@@ -77,7 +79,9 @@ function installClockStyles(): void {
 const VIDEO_SYNC_EVENTS = [
   'loadedmetadata',
   'play',
+  'playing',
   'pause',
+  'waiting',
   'seeked',
   'ratechange',
   'durationchange',
@@ -119,6 +123,11 @@ export function initClock(): () => void {
   let activeVideo: HTMLVideoElement | null = null;
   let inWatchSession = false;
 
+  const isLiveStreamActive = (): boolean => {
+    const player = targetDoc.querySelector?.<YtPlayerElement>(PLAYER_SELECTOR);
+    return Boolean(player?.getVideoData?.()?.isLive);
+  };
+
   const renderAndSchedule = (): void => {
     clearScheduledTick();
     if (!clock.isConnected) return;
@@ -129,7 +138,13 @@ export function initClock(): () => void {
 
     const nextEnd =
       inWatchSession && activeVideo && !activeVideo.ended
-        ? computeEndTimeLabel(now, activeVideo.duration, activeVideo.currentTime, activeVideo.playbackRate)
+        ? computeEndTimeLabel(
+            now,
+            activeVideo.duration,
+            activeVideo.currentTime,
+            activeVideo.playbackRate,
+            isLiveStreamActive()
+          )
         : '';
 
     const nextEndDisplay = nextEnd ? 'block' : 'none';

@@ -69,7 +69,20 @@ export function parseXtags(raw: string | undefined): Record<string, string> {
   return tags;
 }
 
+function isAudioMimeSupported(mimeType: string | undefined): boolean {
+  if (!mimeType || typeof MediaSource === 'undefined' || typeof MediaSource.isTypeSupported !== 'function') {
+    return true;
+  }
+  try {
+    return MediaSource.isTypeSupported(mimeType);
+  } catch {
+    return false;
+  }
+}
+
 function getAudioTierFromTags(fmt: AudioFormatEntry, tags: Record<string, string>): number {
+  if (!isAudioMimeSupported(fmt.mimeType)) return 6;
+
   const channels = typeof fmt.audioChannels === 'number' ? fmt.audioChannels : 0;
   if (channels > 6) return 1;
   if (channels > 2 || /ec-3|ac-3/i.test(fmt.mimeType || '')) return 2;

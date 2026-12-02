@@ -113,7 +113,7 @@ describe('mods/index.ts entrypoint bootstrap', () => {
       },
       removeEventListener: () => {},
     };
-    globals.window = {
+    const fakeWin: Record<string, unknown> = {
       location: { hash: '#/', search: '' },
       fetch: async () => new Response('{}', { status: 200 }),
       requestIdleCallback: (cb: () => void) => {
@@ -126,6 +126,8 @@ describe('mods/index.ts entrypoint bootstrap', () => {
         host: { instance: { resolveCommand: () => true } },
       },
     };
+    fakeWin.top = fakeWin;
+    globals.window = fakeWin;
 
     t.after(() => {
       for (const id of activeTimeouts) origClearTimeout(id);
@@ -145,10 +147,23 @@ describe('mods/index.ts entrypoint bootstrap', () => {
       else globals.CSSStyleSheet = prevCSSStyleSheet;
     });
 
-    await import('../mods/index.ts');
+    // Top-level frame runs full bootstrap.
+    globals.window = fakeWin;
+    const { bootstrapMods } = await import('../mods/index.ts');
     assert.ok(storageMap.has('yt.leanback.default::recurring_actions'));
     assert.ok(storageMap.has('yt-player-quality'));
     assert.ok(storageMap.has('yt-player-drc-pref'));
+
+    // Missing window and subframe execution (window !== window.top) skip bootstrap cleanly.
+    const savedEntries = [...storageMap.entries()];
+    storageMap.clear();
+    delete globals.window;
+    bootstrapMods();
+    globals.window = { top: {} };
+    bootstrapMods();
+    assert.equal(storageMap.size, 0);
+    for (const [k, v] of savedEntries) storageMap.set(k, v);
+    globals.window = fakeWin;
     assert.ok(docListeners.includes('error'));
     assert.ok(docListeners.includes('keydown'));
     assert.ok(docListeners.includes('click'));

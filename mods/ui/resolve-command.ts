@@ -55,13 +55,16 @@ function handleSetClientSetting(endpoint: Record<string, unknown>): boolean {
     if (enumObj?.item === 'I18N_LANGUAGE') {
       const lang =
         typeof (rawSetting as Record<string, unknown>).stringValue === 'string'
-          ? ((rawSetting as Record<string, unknown>).stringValue as string)
+          ? ((rawSetting as Record<string, unknown>).stringValue as string).trim()
           : '';
+      if (!lang) return false;
       const date = new Date();
       date.setFullYear(date.getFullYear() + 10);
       const nextPref = buildUpdatedPrefCookieValue(document.cookie, lang);
+      const host = String(window.location?.hostname || '');
+      const domainAttr = /(?:^|\.)youtube\.com$/i.test(host) ? ' domain=.youtube.com; Secure;' : '';
       // biome-ignore lint/suspicious/noDocumentCookie: YouTube TV reads PREF cookie synchronously before RELOAD_PAGE.
-      document.cookie = `PREF=${nextPref}; path=/; expires=${date.toUTCString()};`;
+      document.cookie = `PREF=${nextPref}; path=/;${domainAttr} expires=${date.toUTCString()};`;
       resolveCommand({ signalAction: { signal: 'RELOAD_PAGE' } });
       return true;
     }
@@ -155,7 +158,7 @@ function patchPlaybackSettingsPopup(cmd: Record<string, unknown>, isPrimaryPlayb
     if (iconType === 'SLOW_MOTION_VIDEO' || iconType === 'SPEEDOMETER') {
       clr.subtitle = { simpleText: formatPlaybackSpeedLabel() };
       clr.serviceEndpoint = {
-        clickTrackingParams: 'null',
+        clickTrackingParams: null,
         signalAction: {
           customAction: {
             action: 'TT_SPEED_SETTINGS_SHOW',
@@ -261,7 +264,7 @@ export function patchResolveCommand(): void {
           if (extracted) {
             runCustomAction(extracted.action, extracted.parameters);
           } else {
-            instance.resolveCommand(unwrappedSub ?? subCmd, arg);
+            instance.resolveCommand.call(this, subCmd, arg);
           }
         }
         return true;
@@ -309,7 +312,6 @@ async function customAction(action: string, parameters?: unknown): Promise<void>
       if (typeof params?.token === 'string') {
         void sendFeedbackToken(params.token)
           .then(() => {
-            resolveCommand({ signalAction: { signal: 'POPUP_BACK' } });
             showToast('Feedback', t('toasts.feedbackSent'));
           })
           .catch((err) => console.error('Failed to send feedback:', err));
@@ -333,7 +335,11 @@ async function markFeedback(
     if (!token) return;
 
     const response = await sendFeedbackToken(token);
-    if (!showReasons || !isRecord(response)) return;
+    if (!showReasons) {
+      showToast('Feedback', t('toasts.feedbackSent'));
+      return;
+    }
+    if (!isRecord(response)) return;
 
     const feedbackResponses = Array.isArray(response.feedbackResponses) ? response.feedbackResponses : [];
     const dismissal = readRecordPath(feedbackResponses[0], 'followUpDialog', 'dismissalFollowUpRenderer');

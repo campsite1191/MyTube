@@ -138,6 +138,8 @@ class SponsorBlockHandler {
   private overlayDuration = 0;
   private segments: SponsorBlockSegment[] = [];
 
+  private lastLayoutKey = '';
+
   private readonly durationChangeHandler = (): void => {
     const overlay = this.segmentsOverlay;
     if (
@@ -202,18 +204,23 @@ class SponsorBlockHandler {
 
     const left = hostRect && hostRect.width > 0 ? trackRect.left - hostRect.left : trackRect.left;
     const top = hostRect && hostRect.height > 0 ? trackRect.top - hostRect.top : trackRect.top;
+    const layoutKey = `${left},${top},${trackRect.width},${trackRect.height}`;
+    if (layoutKey === this.lastLayoutKey) return;
+    this.lastLayoutKey = layoutKey;
     this.segmentsOverlay.style.setProperty('left', `${left}px`, 'important');
     this.segmentsOverlay.style.setProperty('top', `${top}px`, 'important');
     this.segmentsOverlay.style.setProperty('width', `${trackRect.width}px`, 'important');
     this.segmentsOverlay.style.setProperty('height', `${trackRect.height}px`, 'important');
   }
 
-  private syncOverlayVisibility(overlay: HTMLDivElement, bar?: Element | null): void {
+  private syncOverlayVisibility(overlay: HTMLDivElement, bar?: Element | null): boolean {
     const progressBar = bar ?? document.querySelector(PLAYER_BAR_SELECTOR);
-    const nextDisplay = isPlayerBarVisible(progressBar) ? 'block' : 'none';
+    const visible = isPlayerBarVisible(progressBar);
+    const nextDisplay = visible ? 'block' : 'none';
     if (overlay.style.display !== nextDisplay) {
       overlay.style.setProperty('display', nextDisplay, 'important');
     }
+    return visible;
   }
 
   private renderSegmentBars(overlay: HTMLDivElement, duration: number): void {
@@ -232,6 +239,7 @@ class SponsorBlockHandler {
     const mountCtrl = new AbortController();
     this.overlayAbort = mountCtrl;
     const mountSignal = mountCtrl.signal;
+    this.lastLayoutKey = '';
 
     const overlay = document.createElement('div');
     overlay.classList.add('ytLrProgressBarSlider', 'ytLrProgressBarSliderRectangularProgressBar');
@@ -250,8 +258,9 @@ class SponsorBlockHandler {
         this.buildOverlay();
         return;
       }
-      this.syncOverlayVisibility(overlay, bar);
-      this.syncOverlayLayout();
+      if (this.syncOverlayVisibility(overlay, bar)) {
+        this.syncOverlayLayout();
+      }
     });
     observeDom(
       host,
@@ -265,8 +274,9 @@ class SponsorBlockHandler {
             }
           }
         }
-        this.syncOverlayVisibility(overlay);
-        this.syncOverlayLayout();
+        if (this.syncOverlayVisibility(overlay)) {
+          this.syncOverlayLayout();
+        }
       },
       { childList: true },
       mountSignal

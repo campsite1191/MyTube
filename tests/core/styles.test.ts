@@ -36,20 +36,20 @@ describe('injectCss', () => {
     assert.equal(adopted.length, 0);
     assert.equal(appended.length, 0);
 
-    let syncedCss = '';
+    const syncedCss: string[] = [];
     globals.CSSStyleSheet = class MockSheet {
       replaceSync(css: string): void {
-        syncedCss = css;
+        syncedCss.push(css);
       }
     };
     injectCss('.tt-rule{display:none}');
-    assert.equal(syncedCss, '.tt-rule{display:none}');
+    assert.deepEqual(syncedCss, ['.tt-rule{display:none}']);
     assert.equal((globals.document as { adoptedStyleSheets: unknown[] }).adoptedStyleSheets.length, 1);
 
-    // Subsequent calls on the same Document append into the shared stylesheet without adding another sheet.
+    // Subsequent calls append a dedicated CSSStyleSheet without re-parsing previously injected rules.
     injectCss('.tt-second{color:red}');
-    assert.equal(syncedCss, '.tt-rule{display:none}\n.tt-second{color:red}');
-    assert.equal((globals.document as { adoptedStyleSheets: unknown[] }).adoptedStyleSheets.length, 1);
+    assert.deepEqual(syncedCss, ['.tt-rule{display:none}', '.tt-second{color:red}']);
+    assert.equal((globals.document as { adoptedStyleSheets: unknown[] }).adoptedStyleSheets.length, 2);
   });
 
   test('[L1] removes dead trusted-types createElement wrapper and unreachable style-element fallback', () => {

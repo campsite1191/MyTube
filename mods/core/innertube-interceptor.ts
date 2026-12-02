@@ -9,7 +9,7 @@ const rawJsonParse: typeof JSON.parse = JSON.parse;
 let interceptorInstalled = false;
 
 export function patchPlaybackContextBody(rawBody: string): string | null {
-  if (!rawBody.includes('playbackContext')) return null;
+  if (!rawBody.includes('contentPlaybackContext')) return null;
   try {
     const body = rawJsonParse(rawBody);
     const contentCtx = readRecordPath(body, 'playbackContext', 'contentPlaybackContext');

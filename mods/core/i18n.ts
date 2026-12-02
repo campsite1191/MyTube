@@ -6,7 +6,6 @@ export const EN_TRANSLATIONS = {
   'player.chapters.navNudge': 'Navigate between chapters',
   'player.chapters.navNudgeA11y': 'Press the left or right arrow button to navigate between chapters',
   'player.chapters.title': 'Chapters',
-  'player.playbackSpeed.fixStuttering': 'Fix stuttering (1.0001x)',
   'player.playbackSpeed.normal': 'Normal',
   'player.playbackSpeed.title': 'Playback speed',
   'sponsorblock.segments.filler': 'tangents',

@@ -85,6 +85,24 @@ describe('getAudioTier and filterStreamingFormats', () => {
     assert.equal(getAudioTier(voiceBoostName), 4);
     assert.equal(getAudioTier(drc), 5);
     assert.equal(getAudioTier(drcProto), 5);
+
+    // Demotes codecs rejected by MediaSource.isTypeSupported (or throwing) below Clean Stereo.
+    const globals = globalThis as Record<string, unknown>;
+    const prevMediaSource = globals.MediaSource;
+    globals.MediaSource = {
+      isTypeSupported: (mime: string) => {
+        if (mime.includes('throw')) throw new Error('bad mime');
+        return !mime.includes('ec-3');
+      },
+    };
+    try {
+      assert.equal(getAudioTier(surround51), 6);
+      assert.equal(getAudioTier({ mimeType: 'audio/mp4; codecs="throw"', audioChannels: 6 }), 6);
+      assert.equal(getAudioTier(stereo), 3);
+    } finally {
+      if (prevMediaSource === undefined) delete globals.MediaSource;
+      else globals.MediaSource = prevMediaSource;
+    }
   });
 
   test('preserves all video/audio formats and ranks Original > Surround > Clean Stereo > Voice Boost > DRC', () => {

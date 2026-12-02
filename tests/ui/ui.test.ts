@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { ensureResolveHooksOnActionKey, initUi, installUiHooks } from '../../mods/ui/ui.ts';
+import { ensureResolveHooksOnActionKey, installUiHooks } from '../../mods/ui/ui.ts';
 
 describe('ui bootstrap and event hooks', () => {
-  test('installUiHooks registers and cleans up document/window listeners and handles whenYttvReady callback', (t) => {
+  test('installUiHooks registers and cleans up document/window listeners without re-dispatching FEtopics on startup', (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     const prevDocument = globals.document;
@@ -14,12 +14,13 @@ describe('ui bootstrap and event hooks', () => {
     const docListeners = new Map<string, Set<(e: unknown) => void>>();
     const resolvedCommands: unknown[] = [];
 
+    const origResolve = (cmd: unknown) => {
+      resolvedCommands.push(cmd);
+      return true;
+    };
     const host = {
       instance: {
-        resolveCommand: (cmd: unknown) => {
-          resolvedCommands.push(cmd);
-          return true;
-        },
+        resolveCommand: origResolve,
       },
     };
     globals.location = { hash: '#/' };
@@ -57,7 +58,8 @@ describe('ui bootstrap and event hooks', () => {
     });
 
     cleanup = installUiHooks();
-    assert.deepEqual(resolvedCommands, [{ browseEndpoint: { browseId: 'FEtopics' } }]);
+    assert.notEqual(host.instance.resolveCommand, origResolve);
+    assert.deepEqual(resolvedCommands, []);
     assert.equal(winListeners.get('hashchange')?.size, 1);
     assert.equal(docListeners.get('keydown')?.size, 1);
     assert.equal(docListeners.get('click')?.size, 1);
@@ -72,91 +74,6 @@ describe('ui bootstrap and event hooks', () => {
     assert.equal(winListeners.get('hashchange')?.size, 0);
     assert.equal(docListeners.get('keydown')?.size, 0);
     assert.equal(docListeners.get('click')?.size, 0);
-  });
-
-  test('initUi dispatches FEtopics only on home startup routes and executes reloadGuideAction', (t) => {
-    const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevLocation = globals.location;
-
-    const resolvedCommands: unknown[] = [];
-    const executedActions: string[] = [];
-
-    function ActionFn(this: { actionName: string }, actionName: string) {
-      this.actionName = actionName;
-    }
-    class RouterInstance {
-      execute(action: { actionName: string }) {
-        void 'ytlrActionRouter';
-        executedActions.push(action.actionName);
-      }
-    }
-    const executorEntry = {
-      getInstance: () => new RouterInstance(),
-    };
-
-    const fakeLocation = { hash: '#/' };
-    globals.location = fakeLocation;
-    globals.window = {
-      _yttv: {
-        router: {
-          instance: {
-            resolveCommand: (cmd: unknown) => {
-              resolvedCommands.push(cmd);
-              return true;
-            },
-          },
-        },
-        ActionFn,
-        executorEntry,
-      },
-    };
-
-    t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevLocation === undefined) delete globals.location;
-      else globals.location = prevLocation;
-    });
-
-    // Empty / '#' / '#/' all trigger startup FEtopics command.
-    fakeLocation.hash = '';
-    initUi(true);
-    assert.deepEqual(resolvedCommands.at(-1), { browseEndpoint: { browseId: 'FEtopics' } });
-    assert.deepEqual(executedActions, ['reloadGuideAction']);
-
-    // Repeated call without force is a no-op.
-    initUi(false);
-    assert.equal(resolvedCommands.length, 1);
-
-    fakeLocation.hash = '#';
-    initUi(true);
-    assert.equal(resolvedCommands.length, 2);
-
-    // Deep links (watch, shorts, channels, search) must NOT be clobbered by FEtopics.
-    for (const deepHash of ['#/watch?v=vid1', '#/shorts/short1', '#/browse?c=UC123', '#/results?search_query=test']) {
-      fakeLocation.hash = deepHash;
-      initUi(true);
-    }
-    assert.equal(resolvedCommands.length, 2);
-    assert.equal(executedActions.length, 6);
-
-    // Missing location defaults to Home startup; missing commandExecutor skips reloadGuideAction cleanly.
-    delete globals.location;
-    globals.window = {
-      _yttv: {
-        router: {
-          instance: {
-            resolveCommand: (cmd: unknown) => {
-              resolvedCommands.push(cmd);
-              return true;
-            },
-          },
-        },
-      },
-    };
-    initUi(true);
-    assert.equal(resolvedCommands.length, 3);
   });
 
   test('ensureResolveHooksOnActionKey patches resolveCommand only on action keys', (t) => {

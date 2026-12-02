@@ -179,6 +179,54 @@ describe('onWatchSession helper', () => {
       delete globals.window;
       if (prevWindow !== undefined) globals.window = prevWindow;
     }
+
+    // History pushState/replaceState transitions and deep-link location.search clearing after hash navigation.
+    const histCalls: string[] = [];
+    const origPush = (_s: unknown, _t: string, url?: string | URL | null) => {
+      histCalls.push(`push:${String(url ?? '')}`);
+    };
+    const origReplace = (_s: unknown, _t: string, url?: string | URL | null) => {
+      histCalls.push(`replace:${String(url ?? '')}`);
+    };
+    const fakeHist = { pushState: origPush, replaceState: origReplace };
+    const histLocation = { hash: '', search: '?v=deepSearchVid' };
+    globals.window = {
+      location: histLocation,
+      history: fakeHist,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    try {
+      const histEvents: string[] = [];
+      const unsubHist = onWatchSession((vid, sig) => {
+        histEvents.push(`start:${vid}`);
+        onAbort(sig, () => histEvents.push(`abort:${vid}`));
+      });
+      assert.deepEqual(histEvents, ['start:deepSearchVid']);
+
+      // Navigating via pushState to #/browse clears Watch session even though location.search still holds ?v=deepSearchVid.
+      histLocation.hash = '#/browse?c=FEtopics';
+      fakeHist.pushState(null, '', '#/browse?c=FEtopics');
+      assert.deepEqual(histEvents, ['start:deepSearchVid', 'abort:deepSearchVid']);
+
+      // Advancing via replaceState to a new Watch video starts a new session.
+      histLocation.hash = '#/watch?v=autoNavVid';
+      fakeHist.replaceState(null, '', '#/watch?v=autoNavVid');
+      assert.deepEqual(histEvents, ['start:deepSearchVid', 'abort:deepSearchVid', 'start:autoNavVid']);
+      assert.equal(histCalls.length, 2);
+
+      unsubHist();
+      assert.equal(fakeHist.pushState, origPush);
+      assert.equal(fakeHist.replaceState, origReplace);
+
+      // Missing window guard when unsubscribing last handler.
+      delete globals.window;
+      const unsubNoWin = onWatchSession(() => {});
+      unsubNoWin();
+    } finally {
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+    }
   });
 
   test('observePlayerBar waits for late mount, re-binds on parent detachment or manual getter, and cleans up on abort', (t) => {

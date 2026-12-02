@@ -13,12 +13,13 @@ describe('clock helpers', () => {
     assert.equal(formatClockTime(midnight), '00:07');
   });
 
-  test('computeEndTimeLabel projects end time and rounds >= 30s up', () => {
+  test('computeEndTimeLabel projects end time consistently with formatClockTime and suppresses live streams', () => {
     const now = new Date(2026, 0, 1, 10, 0, 0);
     assert.equal(computeEndTimeLabel(now, 120, 0, 1), 'Ends 10:02');
     assert.equal(computeEndTimeLabel(now, 120, 0, 2), 'Ends 10:01');
-    assert.equal(computeEndTimeLabel(now, 90, 0, 1), 'Ends 10:02');
+    assert.equal(computeEndTimeLabel(now, 90, 0, 1), 'Ends 10:01');
     assert.equal(computeEndTimeLabel(now, 120, 0, 0), 'Ends 10:02');
+    assert.equal(computeEndTimeLabel(now, 7200, 7190, 1, true), '');
     assert.equal(computeEndTimeLabel(now, Number.POSITIVE_INFINITY, 0, 1), '');
   });
 
@@ -27,7 +28,7 @@ describe('clock helpers', () => {
     assert.equal(getNextClockDelayMs(midMinute), 44_750);
   });
 
-  test('initClock installs #f1f1f1 Roboto clock and updates Watch end-time via onWatchSession', (t) => {
+  test('initClock installs #f1f1f1 Roboto clock, updates Watch end-time, and hides end-time on MSE live streams', (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     const prevDocument = globals.document;
@@ -76,6 +77,10 @@ describe('clock helpers', () => {
       },
     });
     const fakeBody = makeEl();
+    let isLiveStream = false;
+    const fakePlayer = {
+      getVideoData: () => ({ isLive: isLiveStream }),
+    };
     const fakeVideo = {
       duration: 120,
       currentTime: 0,
@@ -109,7 +114,11 @@ describe('clock helpers', () => {
         createdElements.push(el);
         return el;
       },
-      querySelector: (selector: string) => (selector === 'video' ? fakeVideo : null),
+      querySelector: (selector: string) => {
+        if (selector === 'video') return fakeVideo;
+        if (selector === '.html5-video-player') return fakePlayer;
+        return null;
+      },
       querySelectorAll: () => [],
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -131,6 +140,11 @@ describe('clock helpers', () => {
     fakeLocation.hash = '#/watch?v=clockTestVid';
     for (const cb of windowListeners.get('hashchange') ?? []) cb();
     assert.ok(endEl?.textContent.startsWith('Ends '), `Expected Ends HH:MM, got ${endEl?.textContent}`);
+
+    isLiveStream = true;
+    fakeLocation.hash = '#/watch?v=liveStreamVid';
+    for (const cb of windowListeners.get('hashchange') ?? []) cb();
+    assert.equal(endEl?.textContent, '');
 
     fakeLocation.hash = '#/';
     for (const cb of windowListeners.get('hashchange') ?? []) cb();

@@ -3,14 +3,13 @@ import { buttonItem, overlayPanelItemListRenderer, showModal } from './yt-ui.ts'
 
 const DEFAULT_PLAYBACK_SPEED = 1;
 const SPEED_INCREMENT = 0.25;
-const MAX_PLAYBACK_SPEED = 5;
-const STUTTER_FIX_SPEED = 1.0001;
+const MAX_PLAYBACK_SPEED = 2;
 
 let activeSpeedSubtitleEl: WeakRef<Element> | null = null;
 
 function normalizeSpeed(speed: number): number | undefined {
   if (!Number.isFinite(speed) || speed <= 0 || speed > MAX_PLAYBACK_SPEED) return undefined;
-  return Math.round(speed * 10000) / 10000;
+  return Math.round(speed * 100) / 100;
 }
 
 function queryLiveVideo(): HTMLVideoElement | null {
@@ -75,11 +74,6 @@ export function speedSettings(): void {
     if (activeSpeed === fixedSpeed) {
       selectedIndex = buttons.length - 1;
     }
-  }
-
-  buttons.push(createSpeedOption(t('player.playbackSpeed.fixStuttering'), STUTTER_FIX_SPEED));
-  if (activeSpeed === STUTTER_FIX_SPEED) {
-    selectedIndex = buttons.length - 1;
   }
 
   showModal(t('player.playbackSpeed.title'), overlayPanelItemListRenderer(buttons, selectedIndex), 'tt-speed');

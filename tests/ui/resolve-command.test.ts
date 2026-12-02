@@ -548,7 +548,7 @@ describe('resolve-command', () => {
     assert.equal(host.instance.resolveCommand('plain-string', 42), 'native-res');
     assert.deepEqual(dispatched.at(-1), { cmd: 'plain-string', arg: 42 });
 
-    // setClientSettingEndpoint without settingDatas array and with non-string I18N_LANGUAGE stringValue.
+    // setClientSettingEndpoint without settingDatas array or with empty/non-string I18N_LANGUAGE delegates cleanly.
     assert.equal(host.instance.resolveCommand({ setClientSettingEndpoint: {} }), 'native-res');
     assert.equal(
       host.instance.resolveCommand({
@@ -556,9 +556,18 @@ describe('resolve-command', () => {
           settingDatas: [{ clientSettingEnum: { item: 'I18N_LANGUAGE' }, stringValue: 123 }],
         },
       }),
+      'native-res'
+    );
+    (globals.window as Record<string, unknown>).location = { hostname: 'www.youtube.com' };
+    assert.equal(
+      host.instance.resolveCommand({
+        setClientSettingEndpoint: {
+          settingDatas: [{ clientSettingEnum: { item: 'I18N_LANGUAGE' }, stringValue: 'fr-FR' }],
+        },
+      }),
       true
     );
-    assert.match(cookieVal, /PREF=hl=;/);
+    assert.match(cookieVal, /PREF=hl=fr-FR; path=\/; domain=\.youtube\.com; Secure;/);
 
     // requestAccountSelectorCommand with missing identityActionContext and non-exit trigger passes through (also inside commandExecutorCommand).
     assert.equal(host.instance.resolveCommand({ requestAccountSelectorCommand: {} }), 'native-res');

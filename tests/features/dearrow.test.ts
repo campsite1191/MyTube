@@ -379,12 +379,12 @@ describe('DeArrow branding helpers', () => {
     assert.equal(mountedTitleEl.textContent, 'Mounted DeArrow Title');
     assert.equal(
       mountedThumbEl.style.backgroundImage,
-      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=mountedVid1&time=19&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FmountedVid1%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/mountedVid1/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/mountedVid1/hqdefault.jpg")'
+      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=mountedVid1&time=19&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FmountedVid1%2Fhq720.jpg%3Fv%3D1")'
     );
     assert.equal(mountedLockupTitleEl.textContent, 'Mounted DeArrow Title');
     assert.equal(
       mountedLockupImageEl.style.backgroundImage,
-      'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=mountedVid1&time=19&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FmountedVid1%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/mountedVid1/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/mountedVid1/hqdefault.jpg")'
+      'linear-gradient(rgba(0, 0, 0, 0), rgba(0, 0, 0, 0.8)), url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=mountedVid1&time=19&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FmountedVid1%2Fhq720.jpg%3Fv%3D1")'
     );
   });
 
@@ -562,7 +562,7 @@ describe('DeArrow branding helpers', () => {
     assert.equal(tileTitle.textContent, 'New Clean Title');
     assert.equal(
       bgThumb.style.backgroundImage,
-      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=probeVid123&time=8&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FprobeVid123%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/probeVid123/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/probeVid123/hqdefault.jpg")'
+      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=probeVid123&time=8&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FprobeVid123%2Fhq720.jpg%3Fv%3D1")'
     );
 
     // Without a cache the second pass refetches and queries the DOM again.
@@ -575,7 +575,7 @@ describe('DeArrow branding helpers', () => {
     assert.equal(queriedSelectors.length, 3);
   });
 
-  test('[H2] stacks CSS multi-background fallback layers on mounted TV ytlr-thumbnail-details when applying DeArrow branding', async (t) => {
+  test('[H2] sets single-URL DeArrow background-image on mounted TV ytlr-thumbnail-details without multi-layer GPU decode', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevDocument = globals.document;
@@ -620,7 +620,7 @@ describe('DeArrow branding helpers', () => {
 
     assert.equal(
       mountedThumbEl.style.backgroundImage,
-      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=mountedFb01&time=12&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FmountedFb01%2Fhq720.jpg%3Fv%3D1"), url("https://i.ytimg.com/vi/mountedFb01/hq720.jpg?v=1"), url("https://i.ytimg.com/vi/mountedFb01/hqdefault.jpg")'
+      'url("https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=mountedFb01&time=12&redirectUrl=https%3A%2F%2Fi.ytimg.com%2Fvi%2FmountedFb01%2Fhq720.jpg%3Fv%3D1")'
     );
   });
 

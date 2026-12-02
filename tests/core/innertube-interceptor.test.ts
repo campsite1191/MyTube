@@ -159,14 +159,15 @@ describe('innertube-interceptor hooks', () => {
 
     assert.equal(patchPlaybackContextBody('no-context'), null);
     assert.equal(patchPlaybackContextBody('{"playbackContext":null}'), null);
-    assert.equal(patchPlaybackContextBody('{"playbackContext":{}}'), null);
+    assert.equal(patchPlaybackContextBody('{"contentPlaybackContext":null}'), null);
+    assert.equal(patchPlaybackContextBody('{"playbackContext":{"contentPlaybackContext":null}}'), null);
     assert.equal(
       patchPlaybackContextBody(
         JSON.stringify({ playbackContext: { contentPlaybackContext: { isInlinePlaybackNoAd: true } } })
       ),
       null
     );
-    assert.equal(patchPlaybackContextBody('{"playbackContext":'), null);
+    assert.equal(patchPlaybackContextBody('{"contentPlaybackContext":'), null);
     assert.equal(errorLogs, 1);
 
     globals.window = {};
