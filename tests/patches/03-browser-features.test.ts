@@ -43,9 +43,16 @@ describe(PATCH_NAME, () => {
     assert.equal(hasContextLineContaining(featuresCc, '"moderate_fraction", 0.85'), true);
   });
 
-  test('[CP-03-05] enables startup preconnect and HTTP server properties flush on pause (TrustedHeaderClient skip is now enabled upstream)', () => {
+  test('[CP-03-05] enables kCobaltStartupPreconnect without overriding kCobaltFlushHttpServerPropertiesOnPause', () => {
     assertFeatureDefaultFlipped('kCobaltStartupPreconnect', 'base::FEATURE_ENABLED_BY_DEFAULT');
-    assertFeatureDefaultFlipped('kCobaltFlushHttpServerPropertiesOnPause', 'base::FEATURE_ENABLED_BY_DEFAULT');
+    const featuresCc = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/browser/features.cc');
+    const lastHunk = featuresCc.hunks.at(-1);
+    assert.ok(lastHunk);
+    assert.equal(
+      lastHunk.added.length === 1 && lastHunk.removed.length === 1,
+      true,
+      'kCobaltFlushHttpServerPropertiesOnPause after kCobaltStartupPreconnect must remain untouched'
+    );
   });
 
   test('[CP-03-06] enables kCobaltFreezeOnBackground by default', () => {

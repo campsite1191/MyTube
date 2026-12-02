@@ -147,7 +147,7 @@ def verify_patches(cobalt_ref: str) -> None:
             'BASE_FEATURE(kCobaltSkipTrustedHeaderClient,\n             "CobaltSkipTrustedHeaderClient",\n             base::FEATURE_ENABLED_BY_DEFAULT);',
             'BASE_FEATURE(kCobaltFreezeOnBackground,\n             "CobaltFreezeOnBackground",\n             base::FEATURE_ENABLED_BY_DEFAULT);',
             'BASE_FEATURE(kCobaltStartupPreconnect,\n             "CobaltStartupPreconnect",\n             base::FEATURE_ENABLED_BY_DEFAULT);',
-            'BASE_FEATURE(kCobaltFlushHttpServerPropertiesOnPause,\n             "CobaltFlushHttpServerPropertiesOnPause",\n             base::FEATURE_ENABLED_BY_DEFAULT);',
+            'BASE_FEATURE(kCobaltFlushHttpServerPropertiesOnPause,\n             "CobaltFlushHttpServerPropertiesOnPause",\n             base::FEATURE_DISABLED_BY_DEFAULT);',
         ]:
             assert enabled_feat in features_src, f"Missing expected feature state:\n{enabled_feat}"
 
