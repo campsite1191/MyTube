@@ -51,7 +51,7 @@ index 3ecd390..f61a6e5 100644
              android:debuggable="{{ debuggable }}"
              android:enableOnBackInvokedCallback="true"
 -            android:label="{% block application_label %}Cobalt Shell{% endblock %}">
-+            android:label="{% block application_label %}YouTube{% endblock %}">
++            android:label="{% block application_label %}MyTube{% endblock %}">
          {% if debuggable == 'true' %}
          <profileable android:shell="true" android:enabled="true" />
          {% endif %}

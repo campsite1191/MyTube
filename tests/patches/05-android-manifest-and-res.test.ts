@@ -30,7 +30,7 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(manifest, 'android:extractNativeLibs="false"'), true);
     assert.equal(hasAddedLineContaining(manifest, 'android:usesCleartextTraffic="false"'), true);
     assert.equal(
-      hasAddedLineContaining(manifest, 'android:label="{% block application_label %}YouTube{% endblock %}">'),
+      hasAddedLineContaining(manifest, 'android:label="{% block application_label %}MyTube{% endblock %}">'),
       true
     );
   });
