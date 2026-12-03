@@ -14,7 +14,7 @@ describe(PATCH_NAME, () => {
     ]);
   });
 
-  test('[CP-06-01] verifies APK SHA-256 signature in onCreate strictly before super.onCreate', () => {
+  test('[CP-06-01] verifies APK SHA-256 signature in onCreate strictly before super.onCreate and fails closed when unconfigured', () => {
     const activity = getFileDiff(
       loadPatch(PATCH_NAME),
       'cobalt/android/apk/app/src/main/java/dev/cobalt/coat/CobaltActivity.java'
@@ -27,6 +27,16 @@ describe(PATCH_NAME, () => {
       true
     );
     assert.equal(hasAddedLineContaining(activity, 'PackageManager.GET_SIGNING_CERTIFICATES'), true);
+    // Fail closed when the build never substituted the expected SHA-256: an
+    // unconfigured check must refuse to run, not silently pass.
+    assert.equal(
+      hasAddedLineContaining(
+        activity,
+        'Log.e(TAG, "Signing SHA-256 not configured; APK integrity check failed.");'
+      ),
+      true
+    );
+    assert.equal(hasAddedLineContaining(activity, 'skipping APK integrity check.'), false);
 
     const onCreateHunk = activity.hunks.find((h) =>
       h.rawLines.some((line) => line.includes('protected void onCreate(Bundle savedInstanceState)'))

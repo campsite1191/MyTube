@@ -89,8 +89,8 @@ index 5f04631..493bcf4 100644
  
 +  private boolean verifyApkSignature() {
 +    if (EXPECTED_SIGNING_SHA256.length() != 64) {
-+      Log.w(TAG, "Signing SHA-256 not configured; skipping APK integrity check.");
-+      return true;
++      Log.e(TAG, "Signing SHA-256 not configured; APK integrity check failed.");
++      return false;
 +    }
 +    try {
 +      PackageManager pm = getPackageManager();
