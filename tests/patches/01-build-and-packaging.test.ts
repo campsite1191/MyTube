@@ -86,4 +86,11 @@ describe(PATCH_NAME, () => {
       assert.equal(hasAddedLineContaining(shellGn, asset), true, `Missing resource registration: ${asset}`);
     }
   });
+
+  test('[CP-01-08] links libaaudio into libchrobalt when android_ndk_api_level >= 26', () => {
+    const buildGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/android/BUILD.gn');
+    assert.equal(hasContextLineContaining(buildGn, 'sources = [ "cobalt_library_loader.cc" ]'), true);
+    assert.equal(hasAddedLineContaining(buildGn, 'if (android_ndk_api_level >= 26) {'), true);
+    assert.equal(hasAddedLineContaining(buildGn, 'libs = [ "aaudio" ]'), true);
+  });
 });

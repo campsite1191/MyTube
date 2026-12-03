@@ -99,6 +99,8 @@ def verify_patches(cobalt_ref: str) -> None:
         assert '"apk/app/src/app/assets/userscript.js"' in build_gn
         assert 'aapt_locale_allowlist = [ "en-US" ]' in build_gn
         assert "keystore_path =" not in build_gn
+        assert "if (android_ndk_api_level >= 26) {" in build_gn
+        assert 'libs = [ "aaudio" ]' in build_gn
 
         args_gn = read_text(tmpdir, "cobalt/build/configs/android-arm/args.gn")
         assert "arm_version = 8" in args_gn

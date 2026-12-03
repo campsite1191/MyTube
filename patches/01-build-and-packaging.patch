@@ -1,5 +1,5 @@
 diff --git a/cobalt/android/BUILD.gn b/cobalt/android/BUILD.gn
-index f1c7588..de61a2d 100644
+index f1c7588..586ba6d 100644
 --- a/cobalt/android/BUILD.gn
 +++ b/cobalt/android/BUILD.gn
 @@ -20,14 +20,14 @@ jinja_template("cobalt_manifest") {
@@ -36,7 +36,22 @@ index f1c7588..de61a2d 100644
    disable_compression = true
    deps = [
      "//starboard/content/fonts:copy_font_data",
-@@ -431,7 +437,10 @@ android_apk("cobalt_apk") {
+@@ -404,6 +410,14 @@ shared_library_with_jni("libchrobalt") {
+     ]
+   }
+   sources = [ "cobalt_library_loader.cc" ]
++  if (is_android) {
++    # Upstream media/audio/BUILD.gn omits -laaudio for SDK 24 Cobalt builds,
++    # where AAudio symbols stay weak. At android_ndk_api_level >= 26 (29 here),
++    # AAudioStreamWrapper emits strong AAudio_* symbol references.
++    if (android_ndk_api_level >= 26) {
++      libs = [ "aaudio" ]
++    }
++  }
+   configs -= [ "//build/config/android:hide_all_but_jni_onload" ]
+   configs += [ "//build/config/android:hide_all_but_jni" ]
+   if (is_official_build) {
+@@ -431,7 +445,10 @@ android_apk("cobalt_apk") {
  
    shared_libraries = [ ":libchrobalt" ]
    srcjar_deps = [ ":libchrobalt__jni_registration" ]
