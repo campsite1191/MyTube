@@ -1,13 +1,7 @@
 diff --git a/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/AdvertisingId.java b/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/AdvertisingId.java
-index 701a0a8..7a4ec74 100644
+index 701a0a8..cfe998b 100644
 --- a/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/AdvertisingId.java
 +++ b/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/AdvertisingId.java
-@@ -1,4 +1,4 @@
--// Copyright 2022 The Cobalt Authors. All Rights Reserved.
-+// Copyright 2017 The Cobalt Authors. All Rights Reserved.
- //
- // Licensed under the Apache License, Version 2.0 (the "License");
- // you may not use this file except in compliance with the License.
 @@ -14,107 +14,21 @@
  
  package dev.cobalt.coat;
