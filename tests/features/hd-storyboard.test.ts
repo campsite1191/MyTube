@@ -39,6 +39,10 @@ describe('installHdStoryboard', () => {
     ytcfg.set('EXPERIMENT_FLAGS', { web_l3_storyboard: false });
     assert.equal((configData.EXPERIMENT_FLAGS as Record<string, unknown>).web_l3_storyboard, true);
 
+    // 2b. Direct two-arg set of the flag itself is forced back on.
+    ytcfg.set('web_l3_storyboard', false);
+    assert.equal(configData.web_l3_storyboard, true);
+
     win.yt = {
       config_: {
         EXPERIMENT_FLAGS: { web_l3_storyboard: false },

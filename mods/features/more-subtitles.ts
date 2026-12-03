@@ -13,15 +13,22 @@ export const ALLOWED_SUBTITLE_LANGUAGES: readonly SubtitleLanguageDescriptor[] =
 function extractTranslationLanguage(item: unknown): { languageCode?: string; languageName?: string } | null {
   const exec = readRecordPath(item, 'compactLinkRenderer', 'serviceEndpoint', 'commandExecutorCommand');
   const commands = exec?.commands;
-  const translationLanguage = Array.isArray(commands)
-    ? readRecordPath(commands[0], 'selectSubtitlesTrackCommand', 'translationLanguage')
-    : null;
-  if (!translationLanguage) return null;
+  if (!Array.isArray(commands)) return null;
 
-  return {
-    languageCode: typeof translationLanguage.languageCode === 'string' ? translationLanguage.languageCode : undefined,
-    languageName: typeof translationLanguage.languageName === 'string' ? translationLanguage.languageName : undefined,
-  };
+  // Scan every command: the language command is first today, but nothing
+  // guarantees its position if YouTube reorders the row's commands.
+  for (const command of commands) {
+    const translationLanguage = readRecordPath(command, 'selectSubtitlesTrackCommand', 'translationLanguage');
+    if (!translationLanguage) continue;
+
+    return {
+      languageCode:
+        typeof translationLanguage.languageCode === 'string' ? translationLanguage.languageCode : undefined,
+      languageName:
+        typeof translationLanguage.languageName === 'string' ? translationLanguage.languageName : undefined,
+    };
+  }
+  return null;
 }
 
 function findExistingLanguageItem(

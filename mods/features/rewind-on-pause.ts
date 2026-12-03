@@ -79,10 +79,13 @@ export function installRewindOnPause(): () => void {
                 () => {
                   cancelPending();
                   // Re-apply once playback starts if YouTube/Cobalt snapped currentTime back on play.
+                  // Only when it snapped back to (about) the resume point: a deliberate small
+                  // seek after pressing play is the user's choice, not a snap-back.
                   if (
                     !video.paused &&
                     video.currentTime > nextTime + PLAYING_VERIFY_TOLERANCE_SEC &&
-                    resumeTime > nextTime
+                    resumeTime > nextTime &&
+                    Math.abs(video.currentTime - resumeTime) <= PLAYING_VERIFY_TOLERANCE_SEC
                   ) {
                     video.currentTime = nextTime;
                   }

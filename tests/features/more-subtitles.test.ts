@@ -12,9 +12,9 @@ function readOptionCode(item: Record<string, unknown> | undefined): string | und
   const renderer = item?.compactLinkRenderer as Record<string, unknown> | undefined;
   const serviceEndpoint = renderer?.serviceEndpoint as Record<string, unknown> | undefined;
   const executor = serviceEndpoint?.commandExecutorCommand as { commands?: Array<Record<string, unknown>> } | undefined;
-  const selectCmd = executor?.commands?.[0]?.selectSubtitlesTrackCommand as
-    | { translationLanguage?: { languageCode?: string } }
-    | undefined;
+  const selectCmd = executor?.commands?.find(
+    (command) => command.selectSubtitlesTrackCommand !== undefined
+  )?.selectSubtitlesTrackCommand as { translationLanguage?: { languageCode?: string } } | undefined;
   return selectCmd?.translationLanguage?.languageCode;
 }
 
@@ -45,8 +45,20 @@ function createAutoTranslatePopup(items: Record<string, unknown>[]): Record<stri
 
 describe('filterAutoTranslateLanguages', () => {
   test('filters auto-translate menu down to only English and Hindi, removing headers and other languages', () => {
+    // A row whose commands carry no language command at all exercises the
+    // scan-exhausted path in extractTranslationLanguage.
+    const noLanguageRow = {
+      compactLinkRenderer: {
+        serviceEndpoint: {
+          commandExecutorCommand: {
+            commands: [{ openClientOverlayAction: { type: 'CLIENT_OVERLAY_TYPE_CAPTIONS_LANGUAGE' } }],
+          },
+        },
+      },
+    };
     const items: Record<string, unknown>[] = [
       { overlayMessageRenderer: { subtitle: { simpleText: 'Recommended languages' } } },
+      noLanguageRow,
       createAutoTranslateLanguageOption('es', 'Spanish'),
       { overlayMessageRenderer: { subtitle: { simpleText: 'Other languages' } } },
       createAutoTranslateLanguageOption('fr', 'French'),
@@ -72,6 +84,28 @@ describe('filterAutoTranslateLanguages', () => {
       { overlayMessageRenderer: { subtitle: { simpleText: 'Other languages' } } },
       existingHindi,
       createAutoTranslateLanguageOption('zu', 'Zulu'),
+    ];
+
+    assert.equal(filterAutoTranslateLanguages(items), true);
+    assert.equal(items.length, 2);
+    assert.equal(readOptionCode(items[0]), 'en');
+    assert.equal(items[1], existingHindi);
+  });
+
+  test('finds the language command even when it is not the first command in the row', () => {
+    const existingHindi = createAutoTranslateLanguageOption('hi', 'Hindi');
+    (existingHindi.compactLinkRenderer as Record<string, unknown>).secondaryIcon = {
+      iconType: 'RADIO_BUTTON_CHECKED',
+    };
+    // Simulate YouTube reordering the row's commands: language command last.
+    const executor = (
+      (existingHindi.compactLinkRenderer as Record<string, unknown>).serviceEndpoint as Record<string, unknown>
+    ).commandExecutorCommand as { commands: unknown[] };
+    executor.commands = [executor.commands[1], executor.commands[2], executor.commands[0]];
+
+    const items: Record<string, unknown>[] = [
+      createAutoTranslateLanguageOption('de', 'German'),
+      existingHindi,
     ];
 
     assert.equal(filterAutoTranslateLanguages(items), true);

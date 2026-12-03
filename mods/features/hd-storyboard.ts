@@ -45,6 +45,9 @@ function wrapYtcfg(ytcfgObj: unknown): unknown {
         if ('web_l3_storyboard' in args[0]) args[0].web_l3_storyboard = true;
       } else if (args[0] === 'EXPERIMENT_FLAGS' && isRecord(args[1])) {
         patchExperimentFlags(args[1]);
+      } else if (args[0] === 'web_l3_storyboard') {
+        // Direct two-arg set of the flag itself: force it back on.
+        args[1] = true;
       }
 
       const result = origSet.apply(this, args);

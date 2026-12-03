@@ -128,6 +128,21 @@ describe('installRewindOnPause Watch session lifecycle', () => {
       videoEl.dispatch('playing');
       assert.equal(videoEl.currentTime, 220);
 
+      // Small manual seek (<=5s) between play and playing is the user's choice: kept, not rewound
+      videoEl.paused = true;
+      videoEl.currentTime = 150;
+      videoEl.dispatch('pause');
+      fakeNow += 35_000;
+      videoEl.paused = false;
+      videoEl.dispatch('play');
+      assert.equal(videoEl.currentTime, 145);
+      videoEl.currentTime = 148;
+      videoEl.dispatch('seeking');
+      assert.equal(videoListeners.get('playing')?.size ?? 0, 1);
+      videoEl.dispatch('playing');
+      assert.equal(videoEl.currentTime, 148);
+      assert.equal(videoListeners.get('playing')?.size ?? 0, 0);
+
       // Manual seek (>5s) while paused cancels play/seeking immediately
       videoEl.paused = true;
       videoEl.currentTime = 120;
