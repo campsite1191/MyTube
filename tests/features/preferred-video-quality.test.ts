@@ -18,6 +18,13 @@ interface MockPlayerOptions {
   playerState?: YtPlayerStateObject;
   videoId?: string;
   throwOnSet?: boolean;
+  /**
+   * Models a player whose addEventListener ignores the options bag (a custom
+   * player-API event system rather than DOM EventTarget semantics): the
+   * signal is neither checked nor honored, so only an explicit
+   * removeEventListener detaches.
+   */
+  ignoreSignal?: boolean;
 }
 
 function createMockMedia(options: MockPlayerOptions = {}): {
@@ -44,7 +51,7 @@ function createMockMedia(options: MockPlayerOptions = {}): {
 
   const bindListeners = (map: Map<string, Set<EventListenerOrEventListenerObject>>) => ({
     add(type: string, listener: EventListenerOrEventListenerObject, opts?: boolean | AddEventListenerOptions) {
-      const signal = typeof opts === 'object' ? opts.signal : undefined;
+      const signal = typeof opts === 'object' && !options.ignoreSignal ? opts.signal : undefined;
       if (signal?.aborted) return;
       let set = map.get(type);
       if (!set) {
@@ -354,6 +361,28 @@ describe('attachPreferredQualityController', () => {
 
     mock.setState({ isOrWillBePlaying: true });
     assert.deepEqual(mock.appliedRanges, []);
+  });
+
+  test('dispose detaches via removeEventListener when the player ignores the AbortSignal option', () => {
+    // The player element's `onStateChange` is a custom player-API event, not
+    // a DOM event: the explicit removeEventListener in dispose() is the only
+    // guaranteed detach if the player's addEventListener ignores the signal
+    // option, so dispose() must not rely on signal-scoping alone.
+    const mock = createMockMedia({ ignoreSignal: true, playerState: { isOrWillBePlaying: false } });
+    const controller = attachPreferredQualityController(mock.player);
+    assert.equal(mock.playerListenerCount(), 1);
+
+    controller.dispose();
+    assert.equal(mock.playerListenerCount(), 0);
+
+    // Same guarantee on the Watch-session abort path: the session signal
+    // aborts the controller, and dispose() still detaches explicitly.
+    const abortController = new AbortController();
+    const sessionMock = createMockMedia({ ignoreSignal: true, playerState: { isOrWillBePlaying: false } });
+    attachPreferredQualityController(sessionMock.player, abortController.signal);
+    assert.equal(sessionMock.playerListenerCount(), 1);
+    abortController.abort();
+    assert.equal(sessionMock.playerListenerCount(), 0);
   });
 
   test('installPreferredVideoQuality seeds storage and scopes locking strictly to Watch sessions', (t) => {

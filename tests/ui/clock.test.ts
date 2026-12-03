@@ -177,6 +177,7 @@ describe('clock helpers', () => {
     };
 
     const docListeners = new Map<string, Set<() => void>>();
+    const docListenerOptions = new Map<string, { signal?: AbortSignal }>();
     const makeEl = () => ({
       id: '',
       className: '',
@@ -201,7 +202,7 @@ describe('clock helpers', () => {
       adoptedStyleSheets: unknown[];
       getElementById: () => unknown;
       createElement: () => ReturnType<typeof makeEl>;
-      addEventListener: (type: string, fn: () => void) => void;
+      addEventListener: (type: string, fn: () => void, options?: { signal?: AbortSignal }) => void;
       removeEventListener: (type: string, fn: () => void) => void;
     } = {
       body: fakeBody,
@@ -214,10 +215,15 @@ describe('clock helpers', () => {
         if (!clockNode) clockNode = el;
         return el;
       },
-      addEventListener: (type: string, fn: () => void) => {
+      addEventListener: (type: string, fn: () => void, options?: { signal?: AbortSignal }) => {
         const set = docListeners.get(type) ?? new Set();
         set.add(fn);
         docListeners.set(type, set);
+        docListenerOptions.set(type, options ?? {});
+        // Honor the install AbortSignal the way a real document does, so the
+        // test proves the visibilitychange listener is signal-owned, not
+        // removeEventListener-owned.
+        options?.signal?.addEventListener('abort', () => set.delete(fn), { once: true });
       },
       removeEventListener: (type: string, fn: () => void) => {
         docListeners.get(type)?.delete(fn);
@@ -272,6 +278,12 @@ describe('clock helpers', () => {
     assert.equal(scheduled.length, 3);
     uninstall();
 
+    // The visibilitychange listener is owned by the install AbortSignal:
+    // uninstall aborts it, which removes the listener — no bare
+    // removeEventListener pair owns it anymore.
+    assert.equal(docListenerOptions.get('visibilitychange')?.signal?.aborted, true);
+    assert.equal(docListeners.get('visibilitychange')?.size ?? 0, 0);
+
     // Early guards: missing root returns NOOP, existing #custom-clock returns NOOP, and documentElement fallback mounts when body is null.
     const docElem = makeEl();
     fakeDoc.body = null;
@@ -284,5 +296,267 @@ describe('clock helpers', () => {
     fakeDoc.getElementById = () => docElem.children[0] ?? null;
     assert.equal(initClock(), NOOP);
     stopElemClock();
+  });
+
+  test('initClock uninstall runs teardowns in reverse order and removes the clock exactly once', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevLocation = globals.location;
+    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevSetTimeout = globals.setTimeout;
+    const prevClearTimeout = globals.clearTimeout;
+
+    const order: string[] = [];
+    const scheduled: Array<{ id: number; delay: number; cb: () => void }> = [];
+    const cleared: number[] = [];
+    let nextId = 1;
+    let tickId = -1;
+    let removeCount = 0;
+    globals.setTimeout = ((cb: () => void, delay: number) => {
+      const id = nextId++;
+      scheduled.push({ id, delay, cb });
+      return id;
+    }) as unknown as typeof setTimeout;
+    globals.clearTimeout = ((id: number) => {
+      cleared.push(id);
+      if (id === tickId) order.push('tick');
+    }) as unknown as typeof clearTimeout;
+    globals.CSSStyleSheet = class {
+      replaceSync(): void {}
+    };
+
+    const docListeners = new Map<string, Set<() => void>>();
+    const docListenerOptions = new Map<string, { signal?: AbortSignal }>();
+    const winListeners = new Map<string, Set<() => void>>();
+    const makeEl = () => ({
+      id: '',
+      className: '',
+      textContent: '',
+      isConnected: true,
+      style: { display: '' },
+      children: [] as unknown[],
+      appendChild(c: unknown) {
+        this.children.push(c);
+        return c;
+      },
+      remove() {
+        removeCount++;
+        order.push('remove');
+        this.isConnected = false;
+      },
+    });
+    const fakeBody = makeEl();
+    let clockNode: ReturnType<typeof makeEl> | null = null;
+    const fakeDoc = {
+      body: fakeBody,
+      documentElement: fakeBody,
+      hidden: false,
+      adoptedStyleSheets: [] as unknown[],
+      getElementById: () => null,
+      createElement: () => {
+        const el = makeEl();
+        if (!clockNode) clockNode = el;
+        return el;
+      },
+      addEventListener: (type: string, fn: () => void, options?: { signal?: AbortSignal }) => {
+        const set = docListeners.get(type) ?? new Set();
+        set.add(fn);
+        docListeners.set(type, set);
+        docListenerOptions.set(type, options ?? {});
+        options?.signal?.addEventListener('abort', () => set.delete(fn), { once: true });
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        docListeners.get(type)?.delete(fn);
+      },
+    };
+    globals.location = { hash: '#/', search: '' };
+    globals.window = {
+      location: globals.location,
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        order.push(`nav:${type}`);
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    globals.document = fakeDoc;
+
+    let cleanup: () => void = () => {};
+    t.after(() => {
+      cleanup();
+      globals.setTimeout = prevSetTimeout;
+      globals.clearTimeout = prevClearTimeout;
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      if (prevLocation === undefined) delete globals.location;
+      else globals.location = prevLocation;
+      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
+      else globals.CSSStyleSheet = prevCssStyleSheet;
+    });
+
+    cleanup = initClock();
+    assert.ok(clockNode);
+    assert.equal(scheduled.length, 1);
+    tickId = scheduled[0]?.id ?? -1;
+    const installSignal = docListenerOptions.get('visibilitychange')?.signal;
+    assert.ok(installSignal instanceof AbortSignal);
+    installSignal?.addEventListener('abort', () => order.push('visibility'), { once: true });
+
+    cleanup();
+    // Uninstall clears the pending tick and drops the visibilitychange
+    // listener (via the install signal) before leaving the Watch session and
+    // removing the clock element — the DisposableStack's LIFO order.
+    assert.deepEqual(order, ['tick', 'visibility', 'nav:hashchange', 'nav:popstate', 'remove']);
+    assert.equal(removeCount, 1);
+    assert.equal(installSignal?.aborted, true);
+    assert.equal(docListeners.get('visibilitychange')?.size ?? 0, 0);
+    assert.equal(cleared.includes(tickId), true);
+
+    // A second uninstall is a no-op: dispose() is idempotent, so the clock
+    // element is not removed twice and no teardown runs twice.
+    assert.doesNotThrow(() => cleanup());
+    assert.deepEqual(order, ['tick', 'visibility', 'nav:hashchange', 'nav:popstate', 'remove']);
+    assert.equal(removeCount, 1);
+    cleanup = () => {};
+  });
+
+  test('initClock uninstall still removes the clock when leaving the Watch session throws', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevLocation = globals.location;
+    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevSetTimeout = globals.setTimeout;
+    const prevClearTimeout = globals.clearTimeout;
+
+    const scheduled: Array<{ id: number; delay: number; cb: () => void }> = [];
+    const cleared: number[] = [];
+    let nextId = 1;
+    let tickId = -1;
+    let removeCount = 0;
+    let throwOnce = true;
+    globals.setTimeout = ((cb: () => void, delay: number) => {
+      const id = nextId++;
+      scheduled.push({ id, delay, cb });
+      return id;
+    }) as unknown as typeof setTimeout;
+    globals.clearTimeout = ((id: number) => {
+      cleared.push(id);
+    }) as unknown as typeof clearTimeout;
+    globals.CSSStyleSheet = class {
+      replaceSync(): void {}
+    };
+
+    const docListeners = new Map<string, Set<() => void>>();
+    const docListenerOptions = new Map<string, { signal?: AbortSignal }>();
+    const winListeners = new Map<string, Set<() => void>>();
+    const makeEl = () => ({
+      id: '',
+      className: '',
+      textContent: '',
+      isConnected: true,
+      style: { display: '' },
+      children: [] as unknown[],
+      appendChild(c: unknown) {
+        this.children.push(c);
+        return c;
+      },
+      remove() {
+        removeCount++;
+        this.isConnected = false;
+      },
+    });
+    const fakeBody = makeEl();
+    let clockNode: ReturnType<typeof makeEl> | null = null;
+    const fakeDoc = {
+      body: fakeBody,
+      documentElement: fakeBody,
+      hidden: false,
+      adoptedStyleSheets: [] as unknown[],
+      getElementById: () => null,
+      createElement: () => {
+        const el = makeEl();
+        if (!clockNode) clockNode = el;
+        return el;
+      },
+      addEventListener: (type: string, fn: () => void, options?: { signal?: AbortSignal }) => {
+        const set = docListeners.get(type) ?? new Set();
+        set.add(fn);
+        docListeners.set(type, set);
+        docListenerOptions.set(type, options ?? {});
+        options?.signal?.addEventListener('abort', () => set.delete(fn), { once: true });
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        docListeners.get(type)?.delete(fn);
+      },
+    };
+    globals.location = { hash: '#/', search: '' };
+    globals.window = {
+      location: globals.location,
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        if (throwOnce) {
+          throwOnce = false;
+          throw new Error('window removeEventListener boom');
+        }
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    globals.document = fakeDoc;
+
+    let cleanup: () => void = () => {};
+    t.after(() => {
+      cleanup();
+      globals.setTimeout = prevSetTimeout;
+      globals.clearTimeout = prevClearTimeout;
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      if (prevLocation === undefined) delete globals.location;
+      else globals.location = prevLocation;
+      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
+      else globals.CSSStyleSheet = prevCssStyleSheet;
+    });
+
+    cleanup = initClock();
+    assert.ok(clockNode);
+    const disconnectedClock = clockNode as ReturnType<typeof makeEl> | null;
+    assert.equal(scheduled.length, 1);
+    tickId = scheduled[0]?.id ?? -1;
+    const installSignal = docListenerOptions.get('visibilitychange')?.signal;
+    assert.ok(installSignal instanceof AbortSignal);
+
+    // Leaving the Watch session throws mid-restore; the old sequential
+    // cleanup aborted the chain there, leaving the clock mounted and the
+    // install flag set so no fresh clock could install. The stack runs every
+    // teardown.
+    assert.throws(() => cleanup(), /removeEventListener boom/);
+    assert.equal(cleared.includes(tickId), true);
+    assert.equal(installSignal?.aborted, true);
+    assert.equal(docListeners.get('visibilitychange')?.size ?? 0, 0);
+    assert.equal(removeCount, 1);
+    assert.equal(disconnectedClock?.isConnected, false);
+
+    // The install flag was still reset, so a fresh clock installs, and its
+    // own uninstall restores the router cleanly now that the fake no longer
+    // throws.
+    const reinstall = initClock();
+    assert.notEqual(reinstall, NOOP);
+    cleanup = reinstall;
+    cleanup();
+    cleanup = () => {};
+    assert.equal(winListeners.get('hashchange')?.size, 0);
+    assert.equal(winListeners.get('popstate')?.size, 0);
   });
 });

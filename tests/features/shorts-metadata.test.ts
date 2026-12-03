@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { installInnertubeInterceptor } from '../../mods/core/innertube-interceptor.ts';
+import { NOOP } from '../../mods/core/lifecycle.ts';
 import {
   abortPendingShortsMetadataRequests,
   applyShortsFeedMetadata,
@@ -361,6 +362,68 @@ describe('shorts-metadata', () => {
     fakeHist.pushState(null, '', '#/watch?v=pushStateVid2');
     assert.equal(fetchSignal?.aborted, true);
     assert.deepEqual(histCalls, ['push:#/watch?v=pushStateVid2']);
+  });
+
+  test('installShortsMetadata owns its focusin listener via an install AbortSignal and removes it on uninstall', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+
+    abortPendingShortsMetadataRequests();
+
+    const docListeners = new Map<string, Set<(ev: unknown) => void>>();
+    const docListenerOptions = new Map<string, { signal?: AbortSignal; capture?: boolean }>();
+    const fakeLocation = { hash: '#/', search: '' };
+    const origPush = (_s: unknown, _t: string, _url?: string | URL | null) => {};
+    const fakeHist = { pushState: origPush, replaceState: (_s: unknown, _t: string) => {} };
+    globals.window = {
+      location: fakeLocation,
+      history: fakeHist,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    globals.document = {
+      addEventListener: (
+        type: string,
+        cb: (ev: unknown) => void,
+        options?: { signal?: AbortSignal; capture?: boolean }
+      ) => {
+        const set = docListeners.get(type) ?? new Set();
+        set.add(cb);
+        docListeners.set(type, set);
+        docListenerOptions.set(type, options ?? {});
+        // Honor the install AbortSignal the way a real document does, so the
+        // test proves the listener is signal-owned, not removeEventListener-owned.
+        options?.signal?.addEventListener('abort', () => set.delete(cb), { once: true });
+      },
+      removeEventListener: (type: string, cb: (ev: unknown) => void) => {
+        docListeners.get(type)?.delete(cb);
+      },
+    };
+
+    const uninstall = installShortsMetadata();
+    t.after(() => {
+      uninstall();
+      abortPendingShortsMetadataRequests();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+    });
+
+    // focusin is registered once, capture-phase, owned by an install AbortSignal.
+    assert.equal(docListeners.get('focusin')?.size, 1);
+    const options = docListenerOptions.get('focusin');
+    assert.equal(options?.capture, true);
+    assert.ok(options?.signal instanceof AbortSignal);
+    assert.equal(options?.signal?.aborted, false);
+
+    uninstall();
+    // Uninstall aborts the install signal, which removes the listener — no
+    // bare removeEventListener pair owns it anymore.
+    assert.equal(options?.signal?.aborted, true);
+    assert.equal(docListeners.get('focusin')?.size ?? 0, 0);
+    assert.equal(fakeHist.pushState, origPush);
   });
 
   test('suppresses overlay enrichment during response.json() with interceptor active, enforces 6-item cap, deduplicates in-flight, and handles rAF/errors', async (t) => {
@@ -1532,5 +1595,256 @@ describe('shorts-metadata', () => {
     abortPendingShortsMetadataRequests();
     capturedFlushes[0]?.();
     assert.equal(line.textContent, ' ');
+  });
+
+  test('installShortsMetadata uninstall runs teardowns in reverse order and aborts pending requests', async (t) => {
+    abortPendingShortsMetadataRequests();
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevFetch = globals.fetch;
+    const prevElement = globals.Element;
+    const prevMutationObserver = globals.MutationObserver;
+
+    class MockElement {}
+    globals.Element = MockElement;
+
+    const order: string[] = [];
+    const observers: Array<{ disconnected: boolean }> = [];
+    globals.MutationObserver = class {
+      private readonly rec: { disconnected: boolean };
+      constructor() {
+        this.rec = { disconnected: false };
+        observers.push(this.rec);
+      }
+      observe(): void {}
+      disconnect(): void {
+        this.rec.disconnected = true;
+        order.push('observer');
+      }
+    };
+
+    const bodyClasses = new Set<string>();
+    const bodyEl = {
+      classList: {
+        add: (cls: string) => bodyClasses.add(cls),
+        remove: (cls: string) => bodyClasses.delete(cls),
+        contains: (cls: string) => bodyClasses.has(cls),
+      },
+    };
+    const winListeners = new Map<string, Set<() => void>>();
+    const fakeLocation = { hash: '#/', search: '' };
+    globals.window = {
+      location: fakeLocation,
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        order.push(`nav:${type}`);
+        winListeners.get(type)?.delete(fn);
+      },
+      ytcfg: {
+        data_: {
+          INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
+          INNERTUBE_CONTEXT_CLIENT_NAME: 7,
+          INNERTUBE_CONTEXT_CLIENT_VERSION: '7.2026',
+          VISITOR_DATA: 'vis-123',
+        },
+      },
+    };
+
+    const docListeners = new Map<string, Set<(ev: unknown) => void>>();
+    const docListenerOptions = new Map<string, { signal?: AbortSignal; capture?: boolean }>();
+    let focusInHandler: ((ev: { target: unknown }) => void) | undefined;
+    globals.document = {
+      body: bodyEl,
+      documentElement: bodyEl,
+      addEventListener: (
+        type: string,
+        cb: (ev: unknown) => void,
+        options?: { signal?: AbortSignal; capture?: boolean }
+      ) => {
+        const set = docListeners.get(type) ?? new Set();
+        set.add(cb);
+        docListeners.set(type, set);
+        docListenerOptions.set(type, options ?? {});
+        if (type === 'focusin') focusInHandler = cb as (ev: { target: unknown }) => void;
+        options?.signal?.addEventListener('abort', () => set.delete(cb), { once: true });
+      },
+      removeEventListener: (type: string, cb: (ev: unknown) => void) => {
+        docListeners.get(type)?.delete(cb);
+      },
+      querySelectorAll: () => [],
+    };
+
+    const lineTextEl = { textContent: ' ' };
+    const thumbDetailsEl = {
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/focusShort1/oar2.jpg")' },
+      closest: (sel: string) => (sel.includes('ytlr-tile-renderer') ? tileEl : null),
+    };
+    const tileEl = Object.assign(new MockElement(), {
+      classList: { contains: (cls: string) => cls === 'ytLrTileRendererShorts' },
+      closest: (sel: string) => (sel.includes('ytlr-tile-renderer') ? tileEl : null),
+      querySelector: (sel: string) => {
+        if (sel === 'ytlr-thumbnail-details') return thumbDetailsEl;
+        if (sel.includes('yt-formatted-string')) return lineTextEl;
+        return null;
+      },
+    });
+
+    let fetchSignal: AbortSignal | undefined;
+    let notifyStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      notifyStarted = resolve;
+    });
+    globals.fetch = ((_url: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        fetchSignal = init?.signal ?? undefined;
+        fetchSignal?.addEventListener('abort', () => order.push('fetchAbort'), { once: true });
+        notifyStarted();
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      })) as typeof fetch;
+
+    let cleanup: (() => void) | undefined;
+    t.after(() => {
+      cleanup?.();
+      abortPendingShortsMetadataRequests();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      if (prevElement === undefined) delete globals.Element;
+      else globals.Element = prevElement;
+      globals.fetch = prevFetch;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+    });
+
+    cleanup = installShortsMetadata();
+    assert.equal(docListeners.get('focusin')?.size, 1);
+    assert.equal(observers.length, 1);
+    const installSignal = docListenerOptions.get('focusin')?.signal;
+    assert.ok(installSignal instanceof AbortSignal);
+    installSignal?.addEventListener('abort', () => order.push('abort'), { once: true });
+
+    focusInHandler?.({ target: tileEl });
+    await started;
+    assert.equal(fetchSignal?.aborted, false);
+
+    cleanup();
+    // Uninstall unsubscribes from navigation, aborts the install signal, and
+    // stops the Shorts observer before aborting pending requests — the
+    // DisposableStack's LIFO order.
+    assert.deepEqual(order, ['nav:hashchange', 'nav:popstate', 'abort', 'observer', 'fetchAbort']);
+    assert.equal(fetchSignal?.aborted, true);
+    assert.equal(docListeners.get('focusin')?.size ?? 0, 0);
+    assert.equal(observers[0]?.disconnected, true);
+
+    // A second uninstall is a no-op: dispose() is idempotent.
+    assert.doesNotThrow(() => cleanup?.());
+    assert.deepEqual(order, ['nav:hashchange', 'nav:popstate', 'abort', 'observer', 'fetchAbort']);
+    cleanup = undefined;
+
+    // The install flag was reset, so a fresh install works.
+    const fresh = installShortsMetadata();
+    assert.notEqual(fresh, NOOP);
+    cleanup = fresh;
+  });
+
+  test('installShortsMetadata uninstall still removes focusin when navigation unsubscribe throws', (t) => {
+    abortPendingShortsMetadataRequests();
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevMutationObserver = globals.MutationObserver;
+
+    const observers: Array<{ disconnected: boolean }> = [];
+    globals.MutationObserver = class {
+      private readonly rec: { disconnected: boolean };
+      constructor() {
+        this.rec = { disconnected: false };
+        observers.push(this.rec);
+      }
+      observe(): void {}
+      disconnect(): void {
+        this.rec.disconnected = true;
+      }
+    };
+    const bodyEl = {
+      classList: { add: () => {}, remove: () => {}, contains: () => false },
+    };
+    const winListeners = new Map<string, Set<() => void>>();
+    let throwOnce = true;
+    globals.window = {
+      location: { hash: '#/', search: '' },
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        if (throwOnce) {
+          throwOnce = false;
+          throw new Error('window removeEventListener boom');
+        }
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    const docListeners = new Map<string, Set<(ev: unknown) => void>>();
+    const docListenerOptions = new Map<string, { signal?: AbortSignal; capture?: boolean }>();
+    globals.document = {
+      body: bodyEl,
+      documentElement: bodyEl,
+      addEventListener: (
+        type: string,
+        cb: (ev: unknown) => void,
+        options?: { signal?: AbortSignal; capture?: boolean }
+      ) => {
+        const set = docListeners.get(type) ?? new Set();
+        set.add(cb);
+        docListeners.set(type, set);
+        docListenerOptions.set(type, options ?? {});
+        options?.signal?.addEventListener('abort', () => set.delete(cb), { once: true });
+      },
+      removeEventListener: (type: string, cb: (ev: unknown) => void) => {
+        docListeners.get(type)?.delete(cb);
+      },
+    };
+
+    let cleanup: (() => void) | undefined;
+    t.after(() => {
+      cleanup?.();
+      abortPendingShortsMetadataRequests();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+    });
+
+    cleanup = installShortsMetadata();
+    assert.equal(docListeners.get('focusin')?.size, 1);
+    assert.equal(observers.length, 1);
+    const installSignal = docListenerOptions.get('focusin')?.signal;
+    assert.ok(installSignal instanceof AbortSignal);
+
+    // The navigation unsubscribe throws mid-restore; the old sequential
+    // cleanup aborted the chain there, leaving the focusin listener attached
+    // and the install flag set. The stack runs every teardown.
+    assert.throws(() => cleanup?.(), /removeEventListener boom/);
+    assert.equal(installSignal?.aborted, true);
+    assert.equal(docListeners.get('focusin')?.size ?? 0, 0);
+    assert.equal(observers[0]?.disconnected, true);
+    cleanup = undefined;
+
+    // The install flag was still reset, so a fresh install works.
+    const fresh = installShortsMetadata();
+    assert.notEqual(fresh, NOOP);
+    cleanup = fresh;
   });
 });

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { NOOP } from '../../mods/core/lifecycle.ts';
 import type { DeArrowBrandingResponse } from '../../mods/features/dearrow.ts';
 import {
   abortPendingDeArrowRequests,
@@ -1123,5 +1124,157 @@ describe('installDeArrow lifecycle and edge cases', () => {
     idleCallback?.();
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(lastTile.tileRenderer?.metadata?.tileMetadataRenderer?.title?.simpleText, `Clean ${ids[12]}`);
+  });
+
+  test('installDeArrow uninstall runs teardowns in reverse order and is idempotent', (t) => {
+    abortPendingDeArrowRequests();
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevMutationObserver = globals.MutationObserver;
+
+    const order: string[] = [];
+    const observers: Array<{ disconnected: boolean }> = [];
+    globals.MutationObserver = class {
+      private readonly rec: { disconnected: boolean };
+      constructor() {
+        this.rec = { disconnected: false };
+        observers.push(this.rec);
+      }
+      observe(): void {}
+      disconnect(): void {
+        this.rec.disconnected = true;
+        order.push('observer');
+      }
+    };
+    const bodyEl = {
+      classList: { add: () => {}, remove: () => {}, contains: () => false },
+    };
+    const winListeners = new Map<string, Set<() => void>>();
+    globals.window = {
+      location: { hash: '#/', search: '' },
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        order.push(`nav:${type}`);
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    globals.document = {
+      body: bodyEl,
+      documentElement: bodyEl,
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+    };
+
+    let cleanup: (() => void) | undefined;
+    t.after(() => {
+      cleanup?.();
+      abortPendingDeArrowRequests();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+    });
+
+    cleanup = installDeArrow();
+    assert.equal(observers.length, 1);
+
+    cleanup();
+    // Uninstall unsubscribes from navigation (hashchange, then popstate)
+    // before stopping the Shorts observer — the DisposableStack's LIFO order.
+    assert.deepEqual(order, ['nav:hashchange', 'nav:popstate', 'observer']);
+    assert.equal(observers[0]?.disconnected, true);
+    assert.equal(winListeners.get('hashchange')?.size, 0);
+
+    // A second uninstall is a no-op: dispose() is idempotent, so no teardown
+    // runs twice and nothing throws.
+    assert.doesNotThrow(() => cleanup?.());
+    assert.deepEqual(order, ['nav:hashchange', 'nav:popstate', 'observer']);
+    cleanup = undefined;
+
+    // The install flag was reset, so a fresh install works.
+    const fresh = installDeArrow();
+    assert.notEqual(fresh, NOOP);
+    cleanup = fresh;
+  });
+
+  test('installDeArrow uninstall still stops the Shorts observer when navigation unsubscribe throws', (t) => {
+    abortPendingDeArrowRequests();
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevMutationObserver = globals.MutationObserver;
+
+    const observers: Array<{ disconnected: boolean }> = [];
+    globals.MutationObserver = class {
+      private readonly rec: { disconnected: boolean };
+      constructor() {
+        this.rec = { disconnected: false };
+        observers.push(this.rec);
+      }
+      observe(): void {}
+      disconnect(): void {
+        this.rec.disconnected = true;
+      }
+    };
+    const bodyEl = {
+      classList: { add: () => {}, remove: () => {}, contains: () => false },
+    };
+    const winListeners = new Map<string, Set<() => void>>();
+    let throwOnce = true;
+    globals.window = {
+      location: { hash: '#/', search: '' },
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        if (throwOnce) {
+          throwOnce = false;
+          throw new Error('window removeEventListener boom');
+        }
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    globals.document = {
+      body: bodyEl,
+      documentElement: bodyEl,
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+    };
+
+    let cleanup: (() => void) | undefined;
+    t.after(() => {
+      cleanup?.();
+      abortPendingDeArrowRequests();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+    });
+
+    cleanup = installDeArrow();
+    assert.equal(observers.length, 1);
+
+    // The navigation unsubscribe throws mid-restore; the old sequential
+    // cleanup aborted the chain there, leaving the Shorts observer attached
+    // and the install flag set. The stack runs every teardown.
+    assert.throws(() => cleanup?.(), /removeEventListener boom/);
+    assert.equal(observers[0]?.disconnected, true);
+    cleanup = undefined;
+
+    // The install flag was still reset, so a fresh install works.
+    const fresh = installDeArrow();
+    assert.notEqual(fresh, NOOP);
+    cleanup = fresh;
   });
 });

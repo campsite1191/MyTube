@@ -1,7 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
+  disposable,
   extractWatchVideoId,
+  getActiveWatchVideoId,
   isPlaybackPageActive,
   isPlayerBarVisible,
   NOOP,
@@ -12,6 +14,9 @@ import {
   onWatchSession,
   scheduleAbortableTimeout,
 } from '../../mods/core/lifecycle.ts';
+// fast-check lives in mods/node_modules (no node_modules at the repo root),
+// so tests reach it by relative path instead of a bare specifier.
+import fc from '../../mods/node_modules/fast-check/lib/fast-check.js';
 
 describe('AbortSignal lifecycle helpers', () => {
   test('onAbort runs cleanup on abort or immediately when already aborted', () => {
@@ -106,6 +111,45 @@ describe('AbortSignal lifecycle helpers', () => {
     assert.equal(unsignaledCompleted, true);
     assert.equal(extractWatchVideoId(null), null);
     NOOP();
+  });
+});
+
+describe('disposable helper', () => {
+  test('disposable runs teardown exactly once across direct dispose, stack use, and using declarations', () => {
+    let directCount = 0;
+    const direct = disposable(() => {
+      directCount++;
+    });
+    direct[Symbol.dispose]();
+    direct[Symbol.dispose]();
+    assert.equal(directCount, 1);
+
+    // A DisposableStack disposes its members LIFO and is itself idempotent.
+    let stackCount = 0;
+    const stack = new DisposableStack();
+    stack.use(
+      disposable(() => {
+        stackCount++;
+      })
+    );
+    stack.defer(() => {
+      stackCount += 10;
+    });
+    stack.dispose();
+    stack.dispose();
+    assert.equal(stackCount, 11);
+
+    // A lexical `using` declaration disposes at scope exit, not before.
+    let scopedCount = 0;
+    const runScoped = (): void => {
+      using scoped = disposable(() => {
+        scopedCount++;
+      });
+      assert.equal(scopedCount, 0);
+      assert.ok(scoped !== null);
+    };
+    runScoped();
+    assert.equal(scopedCount, 1);
   });
 });
 
@@ -663,4 +707,163 @@ test('[M1] observeShortsPage handles pre-aborted signals and defers to DOMConten
     if (origWindow === undefined) delete (globalThis as { window?: unknown }).window;
     else (globalThis as { window?: unknown }).window = origWindow;
   }
+});
+
+describe('property: random navigation sequences', () => {
+  type NavRoute = { hash: string; search: string };
+  type NavOp = { kind: 'hash' | 'push' | 'replace' | 'pop'; route: NavRoute } | { kind: 'resolve'; pick: number };
+
+  const navRouteArb: fc.Arbitrary<NavRoute> = fc.oneof(
+    fc.constant({ hash: '#/watch?v=vidA', search: '' }),
+    fc.constant({ hash: '#/watch?v=vidB', search: '' }),
+    fc.constant({ hash: '#/watch?v=vidC', search: '' }),
+    fc.constant({ hash: '#/watch?v=vidA&t=42', search: '' }),
+    fc.constant({ hash: '#/watch?v=vidB&list=PL1', search: '' }),
+    fc.constant({ hash: '#/browse?c=FEtopics', search: '' }),
+    fc.constant({ hash: '#/', search: '' }),
+    fc.constant({ hash: '', search: '?v=vidA' }),
+    fc.constant({ hash: '#', search: '?v=vidC' })
+  );
+  const navOpArb: fc.Arbitrary<NavOp> = fc.oneof(
+    fc.record({ kind: fc.constant('hash'), route: navRouteArb }),
+    fc.record({ kind: fc.constant('push'), route: navRouteArb }),
+    fc.record({ kind: fc.constant('replace'), route: navRouteArb }),
+    fc.record({ kind: fc.constant('pop'), route: navRouteArb }),
+    fc.record({ kind: fc.constant('resolve'), pick: fc.nat(4) })
+  );
+
+  function runNavigationSequence(ops: NavOp[]): void {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const winListeners = new Map<string, Set<() => void>>();
+    const fakeLocation = { hash: '#/', search: '' };
+    const histCalls: string[] = [];
+    const origPush = (_s: unknown, _t: string, url?: string | URL | null) => {
+      histCalls.push(`push:${String(url ?? '')}`);
+    };
+    const origReplace = (_s: unknown, _t: string, url?: string | URL | null) => {
+      histCalls.push(`replace:${String(url ?? '')}`);
+    };
+    const fakeHist = { pushState: origPush, replaceState: origReplace };
+
+    globals.window = {
+      location: fakeLocation,
+      history: fakeHist,
+      addEventListener: (type: string, fn: () => void) => {
+        let set = winListeners.get(type);
+        if (!set) {
+          set = new Set();
+          winListeners.set(type, set);
+        }
+        set.add(fn);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+
+    const started: string[] = [];
+    const aborted: string[] = [];
+    const startSignals: AbortSignal[] = [];
+    const fetches: Array<{ video: string; signal: AbortSignal; resolved: boolean }> = [];
+    let navCount = 0;
+    let pushReplaceOps = 0;
+    let unsubSession: (() => void) | null = null;
+    let unsubNav: (() => void) | null = null;
+
+    const fire = (type: string): void => {
+      for (const fn of [...(winListeners.get(type) ?? [])]) fn();
+    };
+
+    const checkInvariants = (navOpsSoFar: number): void => {
+      assert.equal(navCount, navOpsSoFar, 'navigation handler must fire exactly once per navigation');
+      const expected = getActiveWatchVideoId();
+      const liveCount = started.length - aborted.length;
+      if (expected === null) {
+        assert.equal(liveCount, 0, 'no session may stay live off a Watch route');
+      } else {
+        assert.equal(liveCount, 1, 'exactly one session may be live on a Watch route');
+        assert.equal(started.at(-1), expected, 'live session must be the current video');
+        assert.equal(startSignals.at(-1)?.aborted, false, 'live session signal must not be aborted');
+      }
+      // Every aborted session matches a start, in order, exactly once.
+      assert.deepEqual(aborted, started.slice(0, started.length - liveCount));
+      for (let i = 0; i < started.length - liveCount; i++) {
+        assert.equal(startSignals[i]?.aborted, true, 'aborted session signal must be aborted');
+      }
+    };
+
+    try {
+      unsubSession = onWatchSession((videoId, signal) => {
+        started.push(videoId);
+        startSignals.push(signal);
+        fetches.push({ video: videoId, signal, resolved: false });
+        onAbort(signal, () => {
+          aborted.push(videoId);
+        });
+      });
+      unsubNav = onNavigation(() => {
+        navCount++;
+      });
+
+      let navOps = 0;
+      for (const op of ops) {
+        if (op.kind === 'resolve') {
+          const pending = fetches.filter((f) => !f.resolved);
+          if (pending.length > 0) {
+            const fetch = pending[op.pick % pending.length];
+            assert.ok(fetch);
+            fetch.resolved = true;
+            if (!fetch.signal.aborted) {
+              // A live fetch may only resolve for the currently active video.
+              assert.equal(fetch.video, getActiveWatchVideoId());
+            }
+          }
+          // Resolve ops never navigate: session state must be unchanged.
+          checkInvariants(navOps);
+          continue;
+        }
+        navOps++;
+        fakeLocation.hash = op.route.hash;
+        fakeLocation.search = op.route.search;
+        if (op.kind === 'hash') fire('hashchange');
+        else if (op.kind === 'pop') fire('popstate');
+        else if (op.kind === 'push') {
+          pushReplaceOps++;
+          fakeHist.pushState(null, '', op.route.hash);
+        } else {
+          pushReplaceOps++;
+          fakeHist.replaceState(null, '', op.route.hash);
+        }
+        checkInvariants(navOps);
+      }
+
+      unsubSession();
+      unsubNav();
+      unsubSession = null;
+      unsubNav = null;
+      // Uninstall must leave no listeners and restore the history methods.
+      assert.equal(winListeners.get('hashchange')?.size ?? 0, 0);
+      assert.equal(winListeners.get('popstate')?.size ?? 0, 0);
+      assert.equal(fakeHist.pushState, origPush);
+      assert.equal(fakeHist.replaceState, origReplace);
+      // The original history methods still ran exactly once per push/replace op.
+      assert.equal(histCalls.length, pushReplaceOps);
+      // The last session subscriber leaving aborts any live session.
+      assert.equal(aborted.length, started.length);
+    } finally {
+      // Unsubscribe on failure too, so a shrinking run cannot contaminate the next run.
+      unsubSession?.();
+      unsubNav?.();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+    }
+  }
+
+  test('session aborts, nav notifications, and stale-fetch guards hold for arbitrary navigation interleavings', () => {
+    fc.assert(fc.property(fc.array(navOpArb, { minLength: 1, maxLength: 14 }), runNavigationSequence), {
+      seed: 20261203,
+      numRuns: 100,
+    });
+  });
 });

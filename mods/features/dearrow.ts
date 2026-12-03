@@ -343,9 +343,15 @@ export function installDeArrow(): () => void {
   });
   const stopNavigation = onNavigation(abortPendingDeArrowRequests);
 
-  return () => {
-    stopNavigation();
-    stopShortsObserver();
+  // Teardowns are deferred in reverse execution order: dispose() runs LIFO,
+  // so uninstall still unsubscribes from navigation before stopping the
+  // Shorts observer, and keeps running every teardown even if one throws.
+  const stack = new DisposableStack();
+  stack.defer(() => {
     deArrowInstalled = false;
-  };
+  });
+  stack.defer(stopShortsObserver);
+  stack.defer(stopNavigation);
+
+  return () => stack.dispose();
 }

@@ -19,31 +19,59 @@ import { installThumbnailErrorFallback } from './transforms/thumbnails.ts';
 import { initClock } from './ui/clock.ts';
 import { installUiHooks } from './ui/ui.ts';
 
-export function bootstrapMods(): void {
+interface BootstrapInstall {
+  name: string;
+  run: () => void;
+}
+
+function runInstall(install: BootstrapInstall): void {
+  try {
+    install.run();
+  } catch (error) {
+    console.error(`[Bootstrap] ${install.name} failed:`, error);
+  }
+}
+
+const SYNC_INSTALLS: BootstrapInstall[] = [
+  { name: 'InnertubeInterceptor', run: () => installInnertubeInterceptor(transformInnertubeResponseSync) },
+  { name: 'ThumbnailErrorFallback', run: installThumbnailErrorFallback },
+  { name: 'TransportControlsStyles', run: installTransportControlsStyles },
+  { name: 'UiHooks', run: installUiHooks },
+  { name: 'DeArrow', run: installDeArrow },
+  { name: 'DisableWhosWatching', run: installDisableWhosWatching },
+  { name: 'HdStoryboard', run: installHdStoryboard },
+  { name: 'PreferredQualityStorage', run: seedPreferredQualityStorage },
+  { name: 'PreferredAudioStorage', run: seedPreferredAudioStorage },
+];
+
+const DEFERRED_INSTALLS: BootstrapInstall[] = [
+  { name: 'Clock', run: initClock },
+  { name: 'PreferredVideoQuality', run: installPreferredVideoQuality },
+  { name: 'SponsorBlock', run: installSponsorBlock },
+  { name: 'PlayerBarInfo', run: installPlayerBarInfo },
+  { name: 'ReturnYouTubeDislike', run: installReturnYouTubeDislike },
+  { name: 'RewindOnPause', run: installRewindOnPause },
+  { name: 'ShortsMetadata', run: installShortsMetadata },
+];
+
+export function bootstrapMods(
+  syncInstalls: BootstrapInstall[] = SYNC_INSTALLS,
+  deferredInstalls: BootstrapInstall[] = DEFERRED_INSTALLS
+): void {
   const win = globalThis.window;
   if (!win || win !== win.top) return;
 
-  installInnertubeInterceptor(transformInnertubeResponseSync);
-  installThumbnailErrorFallback();
-  installTransportControlsStyles();
-  installUiHooks();
-  installDeArrow();
-  installDisableWhosWatching();
-  installHdStoryboard();
-  seedPreferredQualityStorage();
-  seedPreferredAudioStorage();
+  for (const install of syncInstalls) {
+    runInstall(install);
+  }
 
   void waitForDomReady().then(() => {
     preconnectOrigins(['https://sponsor.ajay.app']);
     preconnectOrigins(['https://dearrow-thumb.ajay.app'], false);
     schedulePostFirstPaint(() => {
-      initClock();
-      installPreferredVideoQuality();
-      installSponsorBlock();
-      installPlayerBarInfo();
-      installReturnYouTubeDislike();
-      installRewindOnPause();
-      installShortsMetadata();
+      for (const install of deferredInstalls) {
+        runInstall(install);
+      }
     });
   });
 }

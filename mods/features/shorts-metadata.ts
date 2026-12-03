@@ -381,17 +381,25 @@ export function installShortsMetadata(): () => void {
     });
   };
 
+  const installAbort = new AbortController();
   const stopNavigation = onNavigation(abortPendingShortsMetadataRequests);
-  targetDoc.addEventListener('focusin', onFocusIn, true);
+  targetDoc.addEventListener('focusin', onFocusIn, { capture: true, signal: installAbort.signal });
   const unobserveShorts = observeShortsPage((active) => {
     if (active) abortPendingShortsMetadataRequests();
   });
 
-  return () => {
-    stopNavigation();
-    targetDoc.removeEventListener?.('focusin', onFocusIn, true);
-    unobserveShorts();
-    abortPendingShortsMetadataRequests();
+  // Teardowns are deferred in reverse execution order: dispose() runs LIFO,
+  // so uninstall still unsubscribes from navigation, aborts the install
+  // signal, and stops the Shorts observer before aborting pending requests,
+  // and keeps running every teardown even if one throws.
+  const stack = new DisposableStack();
+  stack.defer(() => {
     shortsMetadataInstalled = false;
-  };
+  });
+  stack.defer(abortPendingShortsMetadataRequests);
+  stack.defer(unobserveShorts);
+  stack.defer(() => installAbort.abort());
+  stack.defer(stopNavigation);
+
+  return () => stack.dispose();
 }

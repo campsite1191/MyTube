@@ -2,11 +2,12 @@
   "workspaces": {
     "mods": {
       "project": ["**/*.ts"],
-      "ignoreDependencies": ["@biomejs/biome"]
+      "ignoreDependencies": ["@biomejs/biome", "fast-check"]
     },
     ".": {
       "entry": ["tests/**/*.test.ts"],
-      "project": ["tests/**/*.ts"]
+      "project": ["tests/**/*.ts"],
+      "ignoreDependencies": ["fast-check"]
     }
   }
 }

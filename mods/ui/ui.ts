@@ -1,4 +1,4 @@
-import { NOOP } from '../core/lifecycle.ts';
+import { NOOP, onNavigation } from '../core/lifecycle.ts';
 import { registerCommandDispatcher, whenYttvReady } from '../core/yttv-bridge.ts';
 import resolveCommand, { patchResolveCommand } from './resolve-command.ts';
 
@@ -22,17 +22,27 @@ export function installUiHooks(): () => void {
   registerCommandDispatcher(resolveCommand);
 
   const targetDocument = document;
-  const targetWindow = typeof window !== 'undefined' ? window : undefined;
+  const installAbort = new AbortController();
 
   whenYttvReady(patchResolveCommand);
-  targetWindow?.addEventListener?.('hashchange', patchResolveCommand);
-  targetDocument.addEventListener('keydown', ensureResolveHooksOnActionKey, true);
-  targetDocument.addEventListener('click', patchResolveCommand, true);
+  // Shared navigation signal (hashchange, popstate, pushState, replaceState):
+  // SPA navigations via history.pushState fire no hashchange, so a direct
+  // hashchange listener silently missed re-patching resolveCommand.
+  targetDocument.addEventListener('keydown', ensureResolveHooksOnActionKey, {
+    capture: true,
+    signal: installAbort.signal,
+  });
+  targetDocument.addEventListener('click', patchResolveCommand, { capture: true, signal: installAbort.signal });
 
-  return () => {
-    targetWindow?.removeEventListener?.('hashchange', patchResolveCommand);
-    targetDocument.removeEventListener?.('keydown', ensureResolveHooksOnActionKey, true);
-    targetDocument.removeEventListener?.('click', patchResolveCommand, true);
+  // Teardowns are deferred in reverse execution order: dispose() runs LIFO,
+  // so uninstall still unsubscribes from navigation before aborting the
+  // install signal, and keeps running every teardown even if one throws.
+  const stack = new DisposableStack();
+  stack.defer(() => {
     uiHooksInstalled = false;
-  };
+  });
+  stack.defer(() => installAbort.abort());
+  stack.defer(onNavigation(patchResolveCommand));
+
+  return () => stack.dispose();
 }

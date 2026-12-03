@@ -173,7 +173,13 @@ function patchTransportFocusSkip(): void {
       }
     }
   }
-  if (!predicateKey) return;
+  if (!predicateKey) {
+    console.warn(
+      '[ReturnYouTubeDislike] No transport focus predicate found on the transport controls instance; ' +
+        'YouTube may have changed the transport controls code shape.'
+    );
+    return;
+  }
 
   const origPredicate = inst[predicateKey] as (...args: unknown[]) => boolean;
   inst[predicateKey] = function (this: { buttons?: ArrayLike<HTMLElement> }, ...args: unknown[]): boolean {
@@ -471,13 +477,22 @@ export function installReturnYouTubeDislike(): () => void {
     }, signal);
   });
 
-  return () => {
-    stopNavigation();
-    unobserveShorts();
-    unsub();
-    clearShortsOverlayState();
+  // Teardowns are deferred in reverse execution order: dispose() runs LIFO,
+  // so uninstall still unsubscribes from navigation, stops the Shorts
+  // observer, and leaves the Watch session before clearing overlay state and
+  // counts, and keeps running every teardown even if one throws.
+  const stack = new DisposableStack();
+  stack.defer(() => {
+    rydInstalled = false;
+  });
+  stack.defer(() => {
     currentLike = null;
     currentDislike = null;
-    rydInstalled = false;
-  };
+  });
+  stack.defer(clearShortsOverlayState);
+  stack.defer(unsub);
+  stack.defer(unobserveShorts);
+  stack.defer(stopNavigation);
+
+  return () => stack.dispose();
 }

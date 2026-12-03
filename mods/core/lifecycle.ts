@@ -15,6 +15,23 @@ export function onAbort(signal: AbortSignal | undefined, cleanup: () => void): v
   signal.addEventListener('abort', cleanup, { once: true });
 }
 
+/**
+ * Wraps a teardown callback as a `Disposable` so plain cleanup functions can
+ * join a `DisposableStack` (via `stack.use(...)`) or a lexical `using`
+ * declaration. Disposing is idempotent: the callback runs at most once, even
+ * if the disposable is disposed directly and again via a stack.
+ */
+export function disposable(teardown: () => void): Disposable {
+  let disposed = false;
+  return {
+    [Symbol.dispose](): void {
+      if (disposed) return;
+      disposed = true;
+      teardown();
+    },
+  };
+}
+
 export function observeDom(
   target: Node | null | undefined,
   callback: MutationCallback,

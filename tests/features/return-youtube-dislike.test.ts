@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { NOOP } from '../../mods/core/lifecycle.ts';
 import {
   fetchDislikeCount,
   installReturnYouTubeDislike,
@@ -1113,5 +1114,284 @@ describe('return-youtube-dislike', () => {
     // Re-running applyShortsOverlayLabels skips already-patched barInst without double-wrapping.
     setShortsOverlayStats('shortSkip1', '15K');
     assert.equal(barInst.onSelect, wrappedHandler);
+  });
+
+  test('installReturnYouTubeDislike uninstall runs teardowns in order and clears Shorts overlay state', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevFetch = globals.fetch;
+    const prevMutationObserver = globals.MutationObserver;
+    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevRaf = globals.requestAnimationFrame;
+
+    const order: string[] = [];
+    const observers: Array<{ target: unknown; disconnected: boolean }> = [];
+    globals.MutationObserver = class {
+      private readonly rec: { target: unknown; disconnected: boolean };
+      constructor(_cb: (mutations: unknown[]) => void) {
+        this.rec = { target: null, disconnected: false };
+      }
+      observe(target: unknown): void {
+        this.rec.target = target;
+        observers.push(this.rec);
+      }
+      disconnect(): void {
+        this.rec.disconnected = true;
+        order.push('observer');
+      }
+    };
+    globals.CSSStyleSheet = class {
+      replaceSync(): void {}
+    };
+    globals.requestAnimationFrame = (cb: () => void) => {
+      cb();
+      return 1;
+    };
+
+    const bodyClasses = new Set<string>(['WEB_PAGE_TYPE_SHORTS']);
+    const overlayEl = { nodeName: 'YTLR-REEL-PLAYER-OVERLAY-RENDERER' };
+    const bodyEl = {
+      nodeName: 'BODY',
+      classList: {
+        contains: (cls: string) => bodyClasses.has(cls),
+        add: (cls: string) => bodyClasses.add(cls),
+        remove: (cls: string) => bodyClasses.delete(cls),
+      },
+    };
+    const fakeLocation = { hash: '#/', search: '' };
+    const winListeners = new Map<string, Set<() => void>>();
+    globals.window = {
+      location: fakeLocation,
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        order.push(`nav:${type}`);
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    globals.document = {
+      body: bodyEl,
+      documentElement: bodyEl,
+      adoptedStyleSheets: [],
+      querySelector: (sel: string) => (sel === 'ytlr-reel-player-overlay-renderer' ? overlayEl : null),
+      querySelectorAll: () => [],
+    };
+
+    let shortsSignal: AbortSignal | undefined;
+    globals.fetch = ((_url: unknown, init?: RequestInit) => {
+      shortsSignal = init?.signal ?? undefined;
+      shortsSignal?.addEventListener('abort', () => order.push('fetchAbort'), { once: true });
+      return new Promise<Response>(() => {});
+    }) as typeof fetch;
+
+    let cleanup: (() => void) | undefined;
+    t.after(() => {
+      cleanup?.();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      globals.fetch = prevFetch;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
+      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevRaf === undefined) delete globals.requestAnimationFrame;
+      else globals.requestAnimationFrame = prevRaf;
+    });
+
+    cleanup = installReturnYouTubeDislike();
+    setShortsOverlayStats('shortExit01', '15K');
+    const overlayObservers = observers.filter((o) => o.target === overlayEl);
+    assert.ok(overlayObservers.length >= 1);
+    assert.equal(shortsSignal?.aborted, false);
+
+    cleanup();
+    // Uninstall stops the Shorts observer, leaves the Watch session (which
+    // restores the navigation router), then clears the Shorts overlay state
+    // — disconnecting the overlay observer and aborting its fetch — in the
+    // DisposableStack's LIFO order. The navigation unsubscribe itself runs
+    // first but only restores the router once the Watch session also leaves,
+    // so its window removals surface with the session teardown.
+    assert.deepEqual(order, ['observer', 'nav:hashchange', 'nav:popstate', 'observer', 'fetchAbort']);
+    assert.equal(shortsSignal?.aborted, true);
+    assert.equal(
+      overlayObservers.every((o) => o.disconnected),
+      true
+    );
+    assert.equal(winListeners.get('hashchange')?.size, 0);
+    assert.equal(winListeners.get('popstate')?.size, 0);
+
+    // A second uninstall is a no-op: dispose() is idempotent.
+    assert.doesNotThrow(() => cleanup?.());
+    assert.deepEqual(order, ['observer', 'nav:hashchange', 'nav:popstate', 'observer', 'fetchAbort']);
+    cleanup = undefined;
+
+    // The install flag was reset, so a fresh install works.
+    const fresh = installReturnYouTubeDislike();
+    assert.notEqual(fresh, NOOP);
+    cleanup = fresh;
+  });
+
+  test('installReturnYouTubeDislike uninstall still clears Shorts overlay state when leaving the Watch session throws', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevFetch = globals.fetch;
+    const prevMutationObserver = globals.MutationObserver;
+    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevRaf = globals.requestAnimationFrame;
+
+    const observers: Array<{ target: unknown; disconnected: boolean }> = [];
+    globals.MutationObserver = class {
+      private readonly rec: { target: unknown; disconnected: boolean };
+      constructor(_cb: (mutations: unknown[]) => void) {
+        this.rec = { target: null, disconnected: false };
+      }
+      observe(target: unknown): void {
+        this.rec.target = target;
+        observers.push(this.rec);
+      }
+      disconnect(): void {
+        this.rec.disconnected = true;
+      }
+    };
+    globals.CSSStyleSheet = class {
+      replaceSync(): void {}
+    };
+    globals.requestAnimationFrame = (cb: () => void) => {
+      cb();
+      return 1;
+    };
+
+    const bodyClasses = new Set<string>(['WEB_PAGE_TYPE_SHORTS']);
+    const overlayEl = { nodeName: 'YTLR-REEL-PLAYER-OVERLAY-RENDERER' };
+    const bodyEl = {
+      nodeName: 'BODY',
+      classList: {
+        contains: (cls: string) => bodyClasses.has(cls),
+        add: (cls: string) => bodyClasses.add(cls),
+        remove: (cls: string) => bodyClasses.delete(cls),
+      },
+    };
+    const fakeLocation = { hash: '#/', search: '' };
+    const winListeners = new Map<string, Set<() => void>>();
+    let throwOnce = true;
+    globals.window = {
+      location: fakeLocation,
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        if (throwOnce) {
+          throwOnce = false;
+          throw new Error('window removeEventListener boom');
+        }
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    globals.document = {
+      body: bodyEl,
+      documentElement: bodyEl,
+      adoptedStyleSheets: [],
+      querySelector: (sel: string) => (sel === 'ytlr-reel-player-overlay-renderer' ? overlayEl : null),
+      querySelectorAll: () => [],
+    };
+
+    let shortsSignal: AbortSignal | undefined;
+    globals.fetch = ((_url: unknown, init?: RequestInit) => {
+      shortsSignal = init?.signal ?? undefined;
+      return new Promise<Response>(() => {});
+    }) as typeof fetch;
+
+    let cleanup: (() => void) | undefined;
+    t.after(() => {
+      cleanup?.();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      globals.fetch = prevFetch;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
+      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevRaf === undefined) delete globals.requestAnimationFrame;
+      else globals.requestAnimationFrame = prevRaf;
+    });
+
+    cleanup = installReturnYouTubeDislike();
+    setShortsOverlayStats('shortExit01', '15K');
+    const overlayObservers = observers.filter((o) => o.target === overlayEl);
+    assert.ok(overlayObservers.length >= 1);
+    assert.equal(shortsSignal?.aborted, false);
+
+    // Leaving the Watch session throws mid-restore; the old sequential
+    // cleanup aborted the chain there, leaving the Shorts overlay fetch live
+    // and the install flag set. The stack runs every teardown.
+    assert.throws(() => cleanup?.(), /removeEventListener boom/);
+    assert.equal(shortsSignal?.aborted, true);
+    assert.equal(
+      overlayObservers.every((o) => o.disconnected),
+      true
+    );
+    cleanup = undefined;
+
+    // The install flag was still reset, so a fresh install works.
+    const fresh = installReturnYouTubeDislike();
+    assert.notEqual(fresh, NOOP);
+    cleanup = fresh;
+  });
+
+  test('patchTransportFocusSkip warns when no focus predicate matches the transport instance', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevWarn = console.warn;
+    t.after(() => {
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      console.warn = prevWarn;
+    });
+
+    // Instance whose methods mention neither a `.length + 3` focus check nor a
+    // `this.xxx(index)` predicate call, so neither the primary regex nor the
+    // `this.buttons` fallback heuristic finds a predicate to wrap.
+    class UnrecognizedControls {
+      buttons: Array<{ inert?: boolean; getAttribute?: (k: string) => string | null }>;
+      constructor(buttons: Array<{ inert?: boolean; getAttribute?: (k: string) => string | null }>) {
+        this.buttons = buttons;
+      }
+      moveSelection(i: number): boolean {
+        return i >= 0;
+      }
+    }
+
+    const warnings: unknown[][] = [];
+    console.warn = (...args: unknown[]) => {
+      warnings.push(args);
+    };
+
+    const inst = new UnrecognizedControls([{ inert: false, getAttribute: () => 'true' }]);
+    const tcEl = { __instance: inst };
+
+    globals.window = { location: { hash: '#/watch?v=noPredVid', search: '' } };
+    globals.document = {
+      querySelector: (sel: string) => (sel.includes('transport-controls') ? tcEl : null),
+      querySelectorAll: () => [],
+    };
+
+    setWatchLikeCount('noPredVid', '9.1K');
+
+    assert.equal(warnings.length, 1);
+    assert.match(String(warnings[0]?.[0]), /No transport focus predicate found/);
   });
 });

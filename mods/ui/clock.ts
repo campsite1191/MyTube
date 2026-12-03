@@ -157,7 +157,8 @@ export function initClock(): () => void {
     }
   };
 
-  targetDoc.addEventListener('visibilitychange', renderAndSchedule);
+  const installAbort = new AbortController();
+  targetDoc.addEventListener('visibilitychange', renderAndSchedule, { signal: installAbort.signal });
   const unsub = onWatchSession((_videoId, signal) => {
     inWatchSession = true;
     onVideo((video) => {
@@ -176,11 +177,21 @@ export function initClock(): () => void {
 
   renderAndSchedule();
 
-  return () => {
-    clearScheduledTick();
-    targetDoc.removeEventListener?.('visibilitychange', renderAndSchedule);
-    unsub();
-    clock.remove?.();
+  // Teardowns are deferred in reverse execution order: dispose() runs LIFO,
+  // so uninstall still clears the pending tick and drops the visibilitychange
+  // listener (via the install signal) before leaving the Watch session and
+  // removing the clock element, and keeps running every teardown even if one
+  // throws. The visibilitychange listener is owned by the install
+  // AbortController, not by a bare add/removeEventListener pair — a bare
+  // remove is skipped if uninstall throws midway, leaking the listener.
+  const stack = new DisposableStack();
+  stack.defer(() => {
     clockInitialized = false;
-  };
+  });
+  stack.defer(() => clock.remove?.());
+  stack.defer(unsub);
+  stack.defer(() => installAbort.abort());
+  stack.defer(() => clearScheduledTick());
+
+  return () => stack.dispose();
 }

@@ -190,4 +190,66 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     );
     assert.ok(bodyChildren.some((el) => el.id === 'custom-clock'));
   });
+
+  test('a failing install logs its name and does not stop the remaining installs', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevError = console.error;
+    t.after(() => {
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      console.error = prevError;
+    });
+
+    const { bootstrapMods } = await import('../mods/index.ts');
+
+    const errors: unknown[][] = [];
+    console.error = (...args: unknown[]) => {
+      errors.push(args);
+    };
+
+    const fakeWin: Record<string, unknown> = {
+      location: { hash: '#/', search: '' },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    fakeWin.top = fakeWin;
+    globals.window = fakeWin;
+    // Minimal document for the post-ready preconnect + idle scheduling that
+    // follows the synchronous installs; the deferred list below is empty.
+    globals.document = {
+      readyState: 'complete',
+      head: { appendChild: () => {} },
+      createElement: () => ({}),
+      querySelector: () => null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+
+    const ran: string[] = [];
+    bootstrapMods(
+      [
+        { name: 'First', run: () => ran.push('First') },
+        {
+          name: 'Boom',
+          run: () => {
+            throw new Error('boom');
+          },
+        },
+        { name: 'Third', run: () => ran.push('Third') },
+      ],
+      []
+    );
+
+    assert.deepEqual(ran, ['First', 'Third']);
+    assert.equal(errors.length, 1);
+    assert.match(String(errors[0]?.[0]), /Boom/);
+    assert.ok(errors[0]?.[1] instanceof Error);
+
+    // Let the post-ready preconnect/idle microtasks settle against the mock document.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
 });
