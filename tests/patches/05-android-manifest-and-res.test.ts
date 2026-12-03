@@ -40,6 +40,7 @@ describe(PATCH_NAME, () => {
     for (const perm of [
       'android.permission.ACCESS_COARSE_LOCATION',
       'android.permission.CAMERA',
+      'android.permission.VIBRATE',
       'android.permission.WRITE_EXTERNAL_STORAGE',
       'android.permission.GET_ACCOUNTS',
     ]) {
