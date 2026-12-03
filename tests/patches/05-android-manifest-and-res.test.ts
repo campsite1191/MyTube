@@ -48,9 +48,8 @@ describe(PATCH_NAME, () => {
     }
   });
 
-  test('[CP-05-04] hardens MainActivity configChanges, disables splash/Perfetto metadata, drops http scheme, and unexports test service', () => {
+  test('[CP-05-04] disables splash/Perfetto metadata, drops http scheme, and unexports test service', () => {
     const manifest = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/shell/android/shell_apk/AndroidManifest.xml.jinja2');
-    assert.equal(hasAddedLineContaining(manifest, 'smallestScreenSize|screenLayout'), true);
     assert.equal(
       hasAddedLineContaining(manifest, '<meta-data android:name="cobalt.ENABLE_SPLASH_SCREEN" android:value="false"/>'),
       true

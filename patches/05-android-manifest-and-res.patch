@@ -59,8 +59,7 @@ index 3ecd390..f61a6e5 100644
          <activity android:name="dev.cobalt.app.MainActivity"
                    android:launchMode="singleTask"
                    android:theme="@style/CobaltTheme"
--                  android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|uiMode"
-+                  android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|smallestScreenSize|screenLayout|uiMode"
+                   android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|uiMode"
                    android:windowSoftInputMode="adjustResize"
                    android:exported="true">
              <meta-data android:name="cobalt.APP_URL" android:value="https://www.youtube.com/tv"/>
