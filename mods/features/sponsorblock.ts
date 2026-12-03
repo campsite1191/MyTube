@@ -316,10 +316,13 @@ class SponsorBlockHandler {
 
 let activeVideoId: string | null = null;
 let activeSegments: readonly SponsorBlockSegment[] = [];
-let pendingSegmentListeners: Array<{
-  videoId: string;
-  callback: (segments: readonly SponsorBlockSegment[], isLateAsync: boolean) => void;
-}> = [];
+type PendingSegmentListener = (segments: readonly SponsorBlockSegment[], isLateAsync: boolean) => void;
+/**
+ * Listeners queued by `/next` before `sponsor.ajay.app` responded, bucketed by
+ * videoId. A completion only consumes its own video's bucket, so a slow fetch for
+ * video A can never swallow video B's listener when navigating A→B quickly.
+ */
+const pendingSegmentListeners = new Map<string, PendingSegmentListener[]>();
 let sponsorBlockInstalled = false;
 let sponsorBlockStylesInstalled = false;
 
@@ -352,10 +355,12 @@ export function onSponsorBlockSegmentsReady(
     return;
   }
   if (!videoId) return;
-  if (pendingSegmentListeners.length > 0 && pendingSegmentListeners[0]?.videoId !== videoId) {
-    pendingSegmentListeners = [];
+  let bucket = pendingSegmentListeners.get(videoId);
+  if (!bucket) {
+    bucket = [];
+    pendingSegmentListeners.set(videoId, bucket);
   }
-  pendingSegmentListeners.push({ videoId, callback });
+  bucket.push(callback);
 }
 
 /**
@@ -368,24 +373,27 @@ export function installSponsorBlock(): () => void {
   const unsub = onWatchSession((videoId, signal) => {
     activeVideoId = videoId;
     activeSegments = [];
-    pendingSegmentListeners = pendingSegmentListeners.filter((entry) => entry.videoId === videoId);
+    // Drop buckets for videos navigated away from; only the current video's listeners can still fire.
+    for (const queuedVideoId of pendingSegmentListeners.keys()) {
+      if (queuedVideoId !== videoId) pendingSegmentListeners.delete(queuedVideoId);
+    }
     onAbort(signal, () => {
       if (activeVideoId === videoId) {
         activeVideoId = null;
         activeSegments = [];
       }
-      pendingSegmentListeners = pendingSegmentListeners.filter((entry) => entry.videoId !== videoId);
+      pendingSegmentListeners.delete(videoId);
     });
     void new SponsorBlockHandler(videoId, signal).init().then((segments) => {
       if (signal.aborted) return;
       activeVideoId = videoId;
       activeSegments = segments;
-      const listeners = pendingSegmentListeners.splice(0);
+      // Only this video's bucket is consumed; listeners queued for another video survive.
+      const listeners = pendingSegmentListeners.get(videoId) ?? [];
+      pendingSegmentListeners.delete(videoId);
       if (segments.length > 0) {
-        for (const entry of listeners) {
-          if (entry.videoId === videoId) {
-            entry.callback(segments, true);
-          }
+        for (const callback of listeners) {
+          callback(segments, true);
         }
       }
     });
@@ -395,7 +403,7 @@ export function installSponsorBlock(): () => void {
     unsub();
     activeVideoId = null;
     activeSegments = [];
-    pendingSegmentListeners = [];
+    pendingSegmentListeners.clear();
     sponsorBlockInstalled = false;
   };
 }

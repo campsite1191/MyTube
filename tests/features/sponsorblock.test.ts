@@ -455,8 +455,9 @@ describe('fetchSponsorBlockSegments', () => {
     for (const fn of winListeners.get('hashchange') ?? []) fn();
 
     // 2. /next for raceVidB arrives BEFORE hashchange to raceVidB.
+    // The stale listener sits in its own bucket and is dropped when raceVidB's session starts, so it must never fire.
     onSponsorBlockSegmentsReady('staleOldVid', () => {
-      assert.fail('stale queued listener should be cleared when newer video queues');
+      assert.fail('stale queued listener must never fire');
     });
     let bNotified = 0;
     onSponsorBlockSegmentsReady('raceVidB', () => {
@@ -599,6 +600,140 @@ describe('fetchSponsorBlockSegments', () => {
       fakeLocation.hash = '#/';
       for (const fn of winListeners.get('hashchange') ?? []) fn();
     }
+  });
+
+  test("A resolving first must not swallow B's queued listener (per-videoId buckets)", async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevFetch = globals.fetch;
+    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevMutationObserver = globals.MutationObserver;
+
+    const winListeners = new Map<string, Set<() => void>>();
+    const fakeLocation = { hash: '#/', search: '' };
+    const videoEl = {
+      duration: 200,
+      addEventListener: () => {},
+    };
+
+    t.after(() => {
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      globals.fetch = prevFetch;
+      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
+      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+    });
+
+    globals.CSSStyleSheet = class {
+      cssText = '';
+      replaceSync(text: string): void {
+        this.cssText = text;
+      }
+    };
+    globals.MutationObserver = class {
+      observe(): void {}
+      disconnect(): void {}
+    };
+    globals.window = {
+      location: fakeLocation,
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    globals.document = {
+      body: {},
+      documentElement: {},
+      adoptedStyleSheets: [],
+      createElement: () => ({
+        classList: { add: () => {} },
+        style: { display: '', setProperty: () => {} },
+        children: [],
+        append: () => {},
+        replaceChildren: () => {},
+        remove: () => {},
+      }),
+      querySelector: (sel: string) => (sel === 'video' ? videoEl : null),
+    };
+
+    const resolvers = new Map<string, (resp: Response) => void>();
+    globals.fetch = ((url: unknown) => {
+      const key = String(url);
+      return new Promise<Response>((resolve) => {
+        resolvers.set(key, resolve);
+      });
+    }) as typeof fetch;
+
+    const uninstallSponsorBlock = installSponsorBlock();
+    t.after(uninstallSponsorBlock);
+
+    // 1. Start Watch on raceVidA; A's fetch stays pending.
+    fakeLocation.hash = '#/watch?v=raceVidA';
+    for (const fn of winListeners.get('hashchange') ?? []) fn();
+
+    // 2. /next for A queues A's listener; /next for B arrives BEFORE hashchange to B.
+    let aNotified = 0;
+    let aSegments: readonly SponsorBlockSegment[] = [];
+    onSponsorBlockSegmentsReady('raceVidA', (segs) => {
+      aNotified++;
+      aSegments = segs;
+    });
+    let bNotified = 0;
+    let bSegments: readonly SponsorBlockSegment[] = [];
+    onSponsorBlockSegmentsReady('raceVidB', (segs) => {
+      bNotified++;
+      bSegments = segs;
+    });
+
+    // 3. A's fetch resolves FIRST, while B's listener is already queued.
+    const hashA = await computeSha256HexPrefix('raceVidA', 4);
+    await waitFor(() => [...resolvers.keys()].some((u) => u.includes(hashA)));
+    const entryA = [...resolvers.entries()].find(([u]) => u.includes(hashA));
+    entryA?.[1](
+      new Response(
+        JSON.stringify([{ videoID: 'raceVidA', segments: [{ UUID: 'a1', category: 'sponsor', segment: [10, 30] }] }]),
+        { status: 200 }
+      )
+    );
+    await waitFor(() => aNotified === 1);
+    assert.equal(aNotified, 1);
+    assert.deepEqual(
+      aSegments.map((s) => s.UUID),
+      ['a1']
+    );
+    // B's listener must survive A's completion untouched.
+    assert.equal(bNotified, 0);
+
+    // 4. Now navigate to B; B's fetch resolves and B's listener fires with B's segments.
+    fakeLocation.hash = '#/watch?v=raceVidB';
+    for (const fn of winListeners.get('hashchange') ?? []) fn();
+    const hashB = await computeSha256HexPrefix('raceVidB', 4);
+    await waitFor(() => [...resolvers.keys()].some((u) => u.includes(hashB)));
+    const entryB = [...resolvers.entries()].find(([u]) => u.includes(hashB));
+    entryB?.[1](
+      new Response(
+        JSON.stringify([{ videoID: 'raceVidB', segments: [{ UUID: 'b1', category: 'sponsor', segment: [5, 15] }] }]),
+        { status: 200 }
+      )
+    );
+    await waitFor(() => bNotified === 1);
+    assert.equal(bNotified, 1);
+    assert.deepEqual(
+      bSegments.map((s) => s.UUID),
+      ['b1']
+    );
+
+    fakeLocation.hash = '#/';
+    for (const fn of winListeners.get('hashchange') ?? []) fn();
   });
 
   test('[M2] getActiveSponsorBlockSegments(null) returns [], late SponsorBlock resolution dispatches live update after /next consumption, and progress-bar childList rebuild resyncs layout', async (t) => {
