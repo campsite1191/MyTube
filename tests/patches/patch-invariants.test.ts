@@ -25,7 +25,7 @@ const EXPECTED_PATCH_NAMES = [
   '08-starboard-and-media.patch',
 ];
 
-describe('Cobalt patch overlay global invariants (CP-INV-01..07 & §5 exclusions)', () => {
+describe('Cobalt patch overlay global invariants (CP-INV-01..07 & exclusions; rationale in the private MySpecs repo)', () => {
   test('[CP-INV-01] lint_patches.yml and package.json wire scripts/verify-patches.py with strict zero-offset check', () => {
     const verifierPath = path.join(ROOT_DIR, 'scripts', 'verify-patches.py');
     assert.equal(fs.existsSync(verifierPath), true, 'Missing scripts/verify-patches.py');
@@ -121,7 +121,7 @@ describe('Cobalt patch overlay global invariants (CP-INV-01..07 & §5 exclusions
     }
   });
 
-  test('[CP-INV-07 & §5] preserves protected baselines and excludes all §5 rejected overrides across every patch', () => {
+  test('[CP-INV-07] preserves protected baselines and excludes all rejected overrides across every patch', () => {
     const patches = loadAllPatches();
     const allTargets = new Set<string>();
 
@@ -155,7 +155,7 @@ describe('Cobalt patch overlay global invariants (CP-INV-01..07 & §5 exclusions
           assert.equal(
             hasAddedLineContaining(fileDiff, token),
             false,
-            `${patch.fileName} (${targetPath}) must not add §5 excluded override: ${token}`
+            `${patch.fileName} (${targetPath}) must not add excluded override: ${token}`
           );
         }
         assert.equal(

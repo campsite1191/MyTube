@@ -4,7 +4,7 @@
 Enforces:
 - CP-INV-01: Clean sequential git apply with strict zero hunk offset (--unidiff-zero)
 - CP-INV-02: Strict single-owner file disjointness across 01–08 (27 unique files)
-- Post-patch semantic invariants across all 8 domains (CP-01..CP-08) and §5 exclusions
+- Post-patch semantic invariants across all 8 domains (CP-01..CP-08) and exclusions (rationale in the private MySpecs repo)
 """
 
 from __future__ import annotations
@@ -242,7 +242,7 @@ def verify_patches(cobalt_ref: str) -> None:
         assert "UserOnExitStrategy::kClose" in exit_src
         assert "starboard_bridge->RequestStop(env, 0);" in exit_src
 
-        # Domain 07: Runtime flags & cache (+ §5 exclusions)
+        # Domain 07: Runtime flags & cache (+ exclusions)
         flag_map_src = read_text(tmpdir, "cobalt/android/androidtv_flag_map.cc")
         assert "::switches::kDisableQuic" not in flag_map_src
         assert 'constexpr char kDefaultForceGpuMemAvailableMb[] = "64";' in flag_map_src
@@ -265,7 +265,7 @@ def verify_patches(cobalt_ref: str) -> None:
         assert '{switches::kMaxHttpCacheSize, "67108864"}' in switch_defaults_src
         assert "features::kSmallerInterestArea.name" in switch_defaults_src
 
-        # Domain 08: Starboard & media (+ §5 exclusions)
+        # Domain 08: Starboard & media (+ exclusions)
         feature_cfg_src = read_text(tmpdir, "starboard/extension/feature_config.h")
         assert 'STARBOARD_FEATURE(kAreaBasedVideoBufferBudget,\n                  "AreaBasedVideoBufferBudget",\n                  true)' in feature_cfg_src
         assert 'STARBOARD_FEATURE(kEnableAv1StartupOptimization,\n                  "EnableAv1StartupOptimization",\n                  true)' in feature_cfg_src
