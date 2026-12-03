@@ -4,6 +4,8 @@ import type { QualityControllablePlayer } from '../../mods/features/preferred-vi
 import {
   applyPreferredQualityToPlayer,
   attachPreferredQualityController,
+  extractShortsVideoId,
+  getActiveShortsVideoId,
   installPreferredVideoQuality,
   parseResolutionHeight,
   seedPreferredAudioStorage,
@@ -112,6 +114,45 @@ function createMockMedia(options: MockPlayerOptions = {}): {
     playerListenerCount: () => playerListeners.get('onStateChange')?.size ?? 0,
   };
 }
+
+describe('extractShortsVideoId', () => {
+  test('extracts Shorts ids from hash and pathname routes and rejects non-Shorts routes', () => {
+    assert.equal(extractShortsVideoId('#/shorts/abc123'), 'abc123');
+    assert.equal(extractShortsVideoId('#/shorts/abc123?x=1'), 'abc123');
+    assert.equal(extractShortsVideoId('/shorts/abc123'), 'abc123');
+    assert.equal(extractShortsVideoId('/shorts/abc123/'), 'abc123');
+    assert.equal(extractShortsVideoId('#/watch?v=abc123'), null);
+    assert.equal(extractShortsVideoId('#/shorts/'), null);
+    assert.equal(extractShortsVideoId('#/'), null);
+    assert.equal(extractShortsVideoId(''), null);
+    assert.equal(extractShortsVideoId(null), null);
+    assert.equal(extractShortsVideoId(undefined), null);
+    assert.equal(extractShortsVideoId(42 as unknown as string), null);
+  });
+});
+
+describe('getActiveShortsVideoId', () => {
+  test('reads Shorts ids from the hash, falls back to the pathname, and tolerates a missing location', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+
+    t.after(() => {
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+    });
+
+    globals.window = { location: { hash: '#/shorts/abc123', pathname: '' } };
+    assert.equal(getActiveShortsVideoId(), 'abc123');
+    globals.window = { location: { hash: '', pathname: '/shorts/def456' } };
+    assert.equal(getActiveShortsVideoId(), 'def456');
+    globals.window = { location: { hash: '#/watch?v=x', pathname: '' } };
+    assert.equal(getActiveShortsVideoId(), null);
+    globals.window = {};
+    assert.equal(getActiveShortsVideoId(), null);
+    delete globals.window;
+    assert.equal(getActiveShortsVideoId(), null);
+  });
+});
 
 describe('parseResolutionHeight', () => {
   test('parses numeric resolution labels and rejects non-numeric inputs', () => {
@@ -385,14 +426,14 @@ describe('attachPreferredQualityController', () => {
     assert.equal(sessionMock.playerListenerCount(), 0);
   });
 
-  test('installPreferredVideoQuality seeds storage and scopes locking strictly to Watch sessions', (t) => {
+  test('installPreferredVideoQuality seeds storage and locks quality once per Watch video and per Short', (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     const prevDocument = globals.document;
     const prevStorage = globals.localStorage;
     const winListeners = new Map<string, Set<() => void>>();
     const store = new Map<string, string>();
-    const fakeLocation = { hash: '#/', search: '' };
+    const fakeLocation = { hash: '#/', search: '', pathname: '' };
 
     t.after(() => {
       if (prevWindow === undefined) delete globals.window;
@@ -436,16 +477,60 @@ describe('attachPreferredQualityController', () => {
     t.after(uninstallPreferredQuality);
     assert.ok(store.get('yt-player-quality')?.includes('2160'));
 
-    // Home inline previews and Shorts must remain untouched.
-    assert.equal(mock.playerListenerCount(), 0);
-    emitHashChange('#/shorts/abc123');
+    // Home inline previews must remain untouched.
     assert.equal(mock.playerListenerCount(), 0);
 
-    // Watch session attaches and locks once before playback presents.
-    emitHashChange('#/watch?v=first123');
+    // Shorts lock quality once per short, like Watch videos.
+    emitHashChange('#/shorts/abc123');
     assert.equal(mock.playerListenerCount(), 1);
     mock.setState({ isOrWillBePlaying: true, isPlaying: false });
     assert.deepEqual(mock.appliedRanges, [['hd2160', 'hd2160']]);
+    assert.equal(mock.playerListenerCount(), 0);
+
+    // Re-emitting the same Shorts route does not re-attach.
+    emitHashChange('#/shorts/abc123');
+    assert.equal(mock.playerListenerCount(), 0);
+
+    // Swiping to the next short starts a fresh lock.
+    mock.setCurrentQuality('large');
+    mock.setState({ isOrWillBePlaying: false, isPlaying: false });
+    emitHashChange('#/shorts/def456');
+    assert.equal(mock.playerListenerCount(), 1);
+    mock.setState({ isOrWillBePlaying: true, isPlaying: false });
+    assert.deepEqual(mock.appliedRanges, [
+      ['hd2160', 'hd2160'],
+      ['hd2160', 'hd2160'],
+    ]);
+    assert.equal(mock.playerListenerCount(), 0);
+
+    // A hash-less Shorts route falls back to the pathname.
+    mock.setCurrentQuality('large');
+    mock.setState({ isOrWillBePlaying: false, isPlaying: false });
+    fakeLocation.hash = '';
+    fakeLocation.pathname = '/shorts/path123';
+    for (const fn of winListeners.get('hashchange') ?? []) fn();
+    assert.equal(mock.playerListenerCount(), 1);
+    mock.setState({ isOrWillBePlaying: true, isPlaying: false });
+    assert.deepEqual(mock.appliedRanges, [
+      ['hd2160', 'hd2160'],
+      ['hd2160', 'hd2160'],
+      ['hd2160', 'hd2160'],
+    ]);
+    assert.equal(mock.playerListenerCount(), 0);
+    fakeLocation.pathname = '';
+
+    // Watch session attaches and locks once before playback presents.
+    mock.setCurrentQuality('large');
+    mock.setState({ isOrWillBePlaying: false, isPlaying: false });
+    emitHashChange('#/watch?v=first123');
+    assert.equal(mock.playerListenerCount(), 1);
+    mock.setState({ isOrWillBePlaying: true, isPlaying: false });
+    assert.deepEqual(mock.appliedRanges, [
+      ['hd2160', 'hd2160'],
+      ['hd2160', 'hd2160'],
+      ['hd2160', 'hd2160'],
+      ['hd2160', 'hd2160'],
+    ]);
     assert.equal(mock.playerListenerCount(), 0);
 
     // Switching to another Watch video starts a fresh Watch lock.
@@ -457,6 +542,9 @@ describe('attachPreferredQualityController', () => {
     assert.deepEqual(mock.appliedRanges, [
       ['hd2160', 'hd2160'],
       ['hd2160', 'hd2160'],
+      ['hd2160', 'hd2160'],
+      ['hd2160', 'hd2160'],
+      ['hd2160', 'hd2160'],
     ]);
     assert.equal(mock.playerListenerCount(), 0);
 
@@ -465,6 +553,15 @@ describe('attachPreferredQualityController', () => {
 
     // Cover repeat-install NOOP, missing localStorage, malformed stored quality, lowestAboveTarget selection, and post-dispose applyQuality.
     assert.equal(typeof installPreferredVideoQuality(), 'function');
+
+    // Uninstalling while a Shorts controller is armed aborts it.
+    mock.setCurrentQuality('large');
+    mock.setState({ isOrWillBePlaying: false, isPlaying: false });
+    emitHashChange('#/shorts/last789');
+    assert.equal(mock.playerListenerCount(), 1);
+    uninstallPreferredQuality();
+    assert.equal(mock.playerListenerCount(), 0);
+
     delete globals.localStorage;
     assert.equal(seedPreferredQualityStorage(), false);
 
