@@ -138,6 +138,13 @@ function extractReelVideoId(payload: Record<string, unknown>): string | null {
 let currentReelVideoId: string | null = null;
 let activeReelTitleObserverAbort: AbortController | null = null;
 
+/**
+ * How many DOM mutations the reel-title observer tolerates before giving up.
+ * Without a cap it runs querySelector on every DOM mutation for the whole
+ * session when the title element never matches.
+ */
+const REEL_TITLE_OBSERVER_MAX_ATTEMPTS = 100;
+
 /** VideoIds with a reel-title DeArrow fetch already in flight (dedup). */
 const inFlightReelTitleFetches = new Set<string>();
 
@@ -233,10 +240,16 @@ function requestReelDeArrowTitle(videoId: string, titleObj: Record<string, unkno
     activeReelTitleObserverAbort?.abort();
     const controller = new AbortController();
     activeReelTitleObserverAbort = controller;
+    let attempts = 0;
     observeDom(
       root,
       () => {
-        if (updateMountedReelTitle(videoId, title, originalTitle) || currentReelVideoId !== videoId) {
+        attempts++;
+        if (
+          updateMountedReelTitle(videoId, title, originalTitle) ||
+          currentReelVideoId !== videoId ||
+          attempts >= REEL_TITLE_OBSERVER_MAX_ATTEMPTS
+        ) {
           controller.abort();
           if (activeReelTitleObserverAbort === controller) {
             activeReelTitleObserverAbort = null;

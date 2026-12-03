@@ -769,17 +769,21 @@ describe('shorts-overlay', () => {
 
   function installMockMutationObserver(): {
     fireAll: () => void;
+    disconnectCount: () => number;
     restore: () => void;
   } {
     const globals = globalThis as Record<string, unknown>;
     const prevObserver = globals.MutationObserver;
     const callbacks: MutationCallback[] = [];
+    let disconnectCount = 0;
     class MockMutationObserver {
       constructor(cb: MutationCallback) {
         callbacks.push(cb);
       }
       observe(): void {}
-      disconnect(): void {}
+      disconnect(): void {
+        disconnectCount++;
+      }
       takeRecords(): MutationRecord[] {
         return [];
       }
@@ -789,6 +793,7 @@ describe('shorts-overlay', () => {
       fireAll: () => {
         for (const cb of [...callbacks]) cb([], MockMutationObserver as unknown as MutationObserver);
       },
+      disconnectCount: () => disconnectCount,
       restore: () => {
         if (prevObserver === undefined) delete globals.MutationObserver;
         else globals.MutationObserver = prevObserver;
@@ -866,6 +871,34 @@ describe('shorts-overlay', () => {
       mockDoc.setOverlay(overlayEl);
       mockObserver.fireAll();
       assert.equal(titleEl.textContent, 'Calm Short Title\n12.3M views • 1 day ago');
+    } finally {
+      mockObserver.restore();
+      mockDoc.restore();
+      restore();
+      abortPendingDeArrowRequests();
+    }
+  });
+
+  test('enrichShortsPlayerOverlay disconnects the reel-title observer after the mutation cap when the title never matches', async () => {
+    const restore = mockReelDeArrowFetch('reelVid0001', {
+      titles: [{ title: 'Calm Short Title', votes: 5 }],
+    });
+    const mockDoc = installMockDocument(null);
+    const mockObserver = installMockMutationObserver();
+    try {
+      const payload = makeReelPayload('reelVid0001', '12,318,166 views', '1 day ago', 'CLICKBAIT Short Title!!');
+      assert.equal(enrichShortsPlayerOverlay(payload), true);
+      // The payload title updates when the fetch resolves; the overlay is
+      // not mounted, so the observer is armed and waiting.
+      await waitForReelTitle(payload, 'Calm Short Title');
+      // The overlay never mounts: mutations keep the observer alive until
+      // the cap, then it disconnects.
+      for (let i = 0; i < 99; i++) {
+        mockObserver.fireAll();
+      }
+      assert.equal(mockObserver.disconnectCount(), 0);
+      mockObserver.fireAll();
+      assert.equal(mockObserver.disconnectCount(), 1);
     } finally {
       mockObserver.restore();
       mockDoc.restore();
