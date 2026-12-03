@@ -5,6 +5,7 @@ import {
   abortPendingDeArrowRequests,
   applyDeArrowBranding,
   applyDeArrowBrandingToItem,
+  fetchDeArrowBranding,
   installDeArrow,
   resolveDeArrowBranding,
   selectHighestVotedEntry,
@@ -817,6 +818,88 @@ describe('installDeArrow lifecycle and edge cases', () => {
     globals.window = undefined;
     const winlessCleanup = installDeArrow();
     winlessCleanup();
+  });
+
+  test('installDeArrow aborts in-flight fetches on pushState navigation (no hashchange event)', async (t) => {
+    abortPendingDeArrowRequests();
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevFetch = globals.fetch;
+    const prevMutationObserver = globals.MutationObserver;
+
+    globals.MutationObserver = class {
+      observe(): void {}
+      disconnect(): void {}
+    };
+    const bodyEl = {
+      classList: { add: () => {}, remove: () => {}, contains: () => false },
+    };
+    const winListeners = new Map<string, Set<() => void>>();
+    const fakeLocation = { hash: '#/', search: '' };
+    const histCalls: string[] = [];
+    const origPush = (_s: unknown, _t: string, url?: string | URL | null) => {
+      histCalls.push(`push:${String(url ?? '')}`);
+    };
+    const fakeHist = { pushState: origPush, replaceState: (_s: unknown, _t: string) => {} };
+    globals.window = {
+      location: fakeLocation,
+      history: fakeHist,
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    globals.document = {
+      body: bodyEl,
+      documentElement: bodyEl,
+      addEventListener: () => {},
+      querySelectorAll: () => [],
+    };
+
+    let fetchSignal: AbortSignal | undefined;
+    let notifyStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      notifyStarted = resolve;
+    });
+    globals.fetch = ((_url: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        fetchSignal = init?.signal ?? undefined;
+        notifyStarted();
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      })) as typeof fetch;
+
+    t.after(() => {
+      abortPendingDeArrowRequests();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      globals.fetch = prevFetch;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+    });
+
+    const uninstall = installDeArrow();
+    t.after(uninstall);
+
+    const pending = fetchDeArrowBranding('pushStateVid1');
+    await started;
+    assert.equal(fetchSignal?.aborted, false);
+
+    // pushState navigation fires no hashchange event; the shared navigation
+    // signal must still abort the in-flight fetch.
+    fakeLocation.hash = '#/watch?v=pushStateVid2';
+    fakeHist.pushState(null, '', '#/watch?v=pushStateVid2');
+    assert.equal(fetchSignal?.aborted, true);
+    assert.deepEqual(histCalls, ['push:#/watch?v=pushStateVid2']);
+    assert.equal(await pending, null);
   });
 
   test('covers item/DOM edges, and aborted/null DeArrow responses', async (t) => {

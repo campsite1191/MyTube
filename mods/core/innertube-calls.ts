@@ -1,4 +1,5 @@
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
+import { onNavigation } from './lifecycle.ts';
 import { dispatchYttvCommand, getCurrentIdentityService, getKabukiInnerTubeClient } from './yttv-bridge.ts';
 
 interface NextNavParams {
@@ -45,15 +46,20 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
 
   let cancelled = false;
   let subscription: { unsubscribe?: () => void } | undefined;
+  let unsubscribeNavigation: (() => void) | null = null;
   const cancel = (): void => {
     if (cancelled) return;
     cancelled = true;
-    window.removeEventListener?.('hashchange', cancel);
+    unsubscribeNavigation?.();
+    unsubscribeNavigation = null;
     subscription?.unsubscribe?.();
     if (activeChannelNavCancel === cancel) activeChannelNavCancel = null;
   };
   activeChannelNavCancel = cancel;
-  window.addEventListener?.('hashchange', cancel, { once: true });
+  // Shared navigation signal: a pushState navigation cancels too (a bare
+  // hashchange listener would miss it and the late response could dispatch
+  // a navigation command for a video the user already left).
+  unsubscribeNavigation = onNavigation(cancel);
 
   void identityService
     .get()

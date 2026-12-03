@@ -1,6 +1,6 @@
 import pLimit from 'p-limit';
 import { scheduleIdleWork } from '../core/idle-scheduler.ts';
-import { NOOP, observeShortsPage } from '../core/lifecycle.ts';
+import { NOOP, observeShortsPage, onNavigation } from '../core/lifecycle.ts';
 import {
   applyDeArrowThumbnailToItem,
   applyDeArrowThumbnailToMountedElement,
@@ -328,10 +328,11 @@ export function fetchDeArrowBranding(videoId: string): Promise<ResolvedDeArrowBr
 let deArrowInstalled = false;
 
 /**
- * Installs DeArrow lifecycle hooks: aborting pending requests on hash
- * navigation or Shorts entry. The Shorts-entry abort only cancels in-flight
- * feed fetches; a reel title fetch started after the reel opens uses the
- * fresh navigation controller.
+ * Installs DeArrow lifecycle hooks: aborting pending requests on navigation
+ * (any route change, including `history.pushState`, which fires no
+ * `hashchange`) or Shorts entry. The Shorts-entry abort only cancels
+ * in-flight feed fetches; a reel title fetch started after the reel opens
+ * uses the fresh navigation controller.
  */
 export function installDeArrow(): () => void {
   if (deArrowInstalled || typeof document === 'undefined') return NOOP;
@@ -340,15 +341,10 @@ export function installDeArrow(): () => void {
   const stopShortsObserver = observeShortsPage((active) => {
     if (active) abortPendingDeArrowRequests();
   });
-  const win = typeof window !== 'undefined' && typeof window.addEventListener === 'function' ? window : null;
-  if (win) {
-    win.addEventListener('hashchange', abortPendingDeArrowRequests, false);
-  }
+  const stopNavigation = onNavigation(abortPendingDeArrowRequests);
 
   return () => {
-    if (win && typeof win.removeEventListener === 'function') {
-      win.removeEventListener('hashchange', abortPendingDeArrowRequests, false);
-    }
+    stopNavigation();
     stopShortsObserver();
     deArrowInstalled = false;
   };

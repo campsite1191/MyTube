@@ -119,7 +119,24 @@ let activeWatchVideoId: string | null = null;
 let activeWatchAbort: AbortController | null = null;
 let restoreWatchRouter: (() => void) | null = null;
 
+type NavigationHandler = () => void;
+const navigationHandlers = new Set<NavigationHandler>();
+
+/** Invokes every navigation handler, isolating failures so one cannot break the router or the others. */
+function notifyNavigationHandlers(): void {
+  for (const handler of navigationHandlers) {
+    try {
+      handler();
+    } catch (error) {
+      console.error('[Lifecycle] Navigation handler failed:', error);
+    }
+  }
+}
+
 function syncWatchSession(): void {
+  // A navigation happened (hashchange, popstate, pushState, or replaceState):
+  // cancel stale work first, then sync the Watch session.
+  notifyNavigationHandlers();
   const nextVideoId = getActiveWatchVideoId();
   if (!nextVideoId) {
     activeWatchAbort?.abort();
@@ -273,6 +290,25 @@ export function observePlayerBar(
 }
 
 /**
+ * Registers a callback invoked on every navigation (hashchange, popstate,
+ * pushState, or replaceState). Use this instead of owning a `hashchange`
+ * listener: SPA navigations via `history.pushState` fire no `hashchange`,
+ * so per-module hashchange hooks silently miss them. Returns an unsubscribe
+ * function; the router is restored once the last navigation and Watch-session
+ * subscriber leaves.
+ */
+export function onNavigation(handler: NavigationHandler): () => void {
+  navigationHandlers.add(handler);
+  installWatchRouter();
+  return () => {
+    navigationHandlers.delete(handler);
+    if (navigationHandlers.size === 0 && watchSessionHandlers.size === 0) {
+      restoreWatchRouter?.();
+    }
+  };
+}
+
+/**
  * Registers a callback invoked whenever a Watch video session becomes active.
  * Its `AbortSignal` aborts automatically on navigating away or switching videos.
  */
@@ -294,7 +330,9 @@ export function onWatchSession(handler: WatchSessionHandler): () => void {
       activeWatchAbort?.abort();
       activeWatchAbort = null;
       activeWatchVideoId = null;
-      restoreWatchRouter?.();
+      if (navigationHandlers.size === 0) {
+        restoreWatchRouter?.();
+      }
     }
   };
 }

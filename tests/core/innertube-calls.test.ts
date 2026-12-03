@@ -214,6 +214,27 @@ describe('innertube-calls error and fallback paths', () => {
       },
     });
     assert.equal(resolved.length, 0);
+
+    // 3) pushState navigation (no hashchange event) cancels a pending channel navigation.
+    holdIdentity = true;
+    const histCalls: string[] = [];
+    const origPush = (_s: unknown, _t: string, url?: string | URL | null) => {
+      histCalls.push(`push:${String(url ?? '')}`);
+    };
+    const fakeHist = {
+      pushState: origPush,
+      replaceState: (_s: unknown, _t: string) => {},
+    };
+    (globals.window as Record<string, unknown>).history = fakeHist;
+    const cbBeforePush = lateNextCb;
+    requestNextAndNavigateChannel({ tileRenderer: { contentId: 'pushStateVid' } });
+    fakeHist.pushState(null, '', '#/watch?v=pushStateOther');
+    resolvePendingIdentity?.({ id: 'live' });
+    await Promise.resolve();
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(lateNextCb, cbBeforePush);
+    assert.deepEqual(histCalls, ['push:#/watch?v=pushStateOther']);
+    assert.equal(resolved.length, 0);
   });
 
   test('[L5] getFeedbackPanelTokens and sendFeedbackToken settle when Observable completes empty without emitting next', async (t) => {

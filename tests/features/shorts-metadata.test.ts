@@ -269,6 +269,100 @@ describe('shorts-metadata', () => {
     hashChangeHandler?.();
   });
 
+  test('aborts in-flight focusin metadata fetch on pushState navigation (no hashchange event)', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevFetch = globals.fetch;
+    const prevElement = globals.Element;
+
+    abortPendingShortsMetadataRequests();
+
+    class MockElement {}
+    globals.Element = MockElement;
+
+    let focusInHandler: ((ev: { target: unknown }) => void) | undefined;
+    const lineTextEl = { textContent: ' ' };
+    const thumbDetailsEl = {
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/focusShort1/oar2.jpg")' },
+      closest: (sel: string) => (sel.includes('ytlr-tile-renderer') ? tileEl : null),
+    };
+    const tileEl = Object.assign(new MockElement(), {
+      classList: { contains: (cls: string) => cls === 'ytLrTileRendererShorts' },
+      closest: (sel: string) => (sel.includes('ytlr-tile-renderer') ? tileEl : null),
+      querySelector: (sel: string) => {
+        if (sel === 'ytlr-thumbnail-details') return thumbDetailsEl;
+        if (sel.includes('yt-formatted-string')) return lineTextEl;
+        return null;
+      },
+    });
+
+    const fakeLocation = { hash: '#/', search: '' };
+    const histCalls: string[] = [];
+    const origPush = (_s: unknown, _t: string, url?: string | URL | null) => {
+      histCalls.push(`push:${String(url ?? '')}`);
+    };
+    const fakeHist = { pushState: origPush, replaceState: (_s: unknown, _t: string) => {} };
+    globals.window = {
+      location: fakeLocation,
+      history: fakeHist,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      ytcfg: {
+        data_: {
+          INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
+          INNERTUBE_CONTEXT_CLIENT_NAME: 7,
+          INNERTUBE_CONTEXT_CLIENT_VERSION: '7.2026',
+          VISITOR_DATA: 'vis-123',
+        },
+      },
+    };
+    globals.document = {
+      addEventListener: (type: string, cb: (ev: { target: unknown }) => void) => {
+        if (type === 'focusin') focusInHandler = cb;
+      },
+      querySelectorAll: (sel: string) => (sel.includes('/focusShort1/') ? [thumbDetailsEl] : []),
+    };
+
+    let fetchSignal: AbortSignal | undefined;
+    let notifyStarted!: () => void;
+    const started = new Promise<void>((resolve) => {
+      notifyStarted = resolve;
+    });
+    globals.fetch = ((_url: unknown, init?: RequestInit) =>
+      new Promise<Response>((_resolve, reject) => {
+        fetchSignal = init?.signal ?? undefined;
+        notifyStarted();
+        init?.signal?.addEventListener('abort', () => {
+          reject(new DOMException('Aborted', 'AbortError'));
+        });
+      })) as typeof fetch;
+
+    const uninstallShortsMeta = installShortsMetadata();
+    t.after(() => {
+      uninstallShortsMeta();
+      abortPendingShortsMetadataRequests();
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      if (prevElement === undefined) delete globals.Element;
+      else globals.Element = prevElement;
+      globals.fetch = prevFetch;
+    });
+
+    focusInHandler?.({ target: tileEl });
+    await started;
+    assert.equal(fetchSignal?.aborted, false);
+
+    // pushState navigation fires no hashchange event; the shared navigation
+    // signal must still abort the in-flight metadata fetch.
+    fakeLocation.hash = '#/watch?v=pushStateVid2';
+    fakeHist.pushState(null, '', '#/watch?v=pushStateVid2');
+    assert.equal(fetchSignal?.aborted, true);
+    assert.deepEqual(histCalls, ['push:#/watch?v=pushStateVid2']);
+  });
+
   test('suppresses overlay enrichment during response.json() with interceptor active, enforces 6-item cap, deduplicates in-flight, and handles rAF/errors', async (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;

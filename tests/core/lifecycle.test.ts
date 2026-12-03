@@ -8,6 +8,7 @@ import {
   observeDom,
   observePlayerBar,
   onAbort,
+  onNavigation,
   onWatchSession,
   scheduleAbortableTimeout,
 } from '../../mods/core/lifecycle.ts';
@@ -401,6 +402,125 @@ describe('onWatchSession helper', () => {
 
     assert.equal(loggedErrors, 1);
     assert.deepEqual(healthy, ['deepLinkVid']);
+  });
+});
+
+describe('onNavigation helper', () => {
+  test('fires on hashchange, popstate, pushState and replaceState; isolates throwing handlers; restores router only when all subscribers leave', () => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const winListeners = new Map<string, Set<() => void>>();
+    const fakeLocation = { hash: '#/', search: '' };
+    const histCalls: string[] = [];
+    const origPush = (_s: unknown, _t: string, url?: string | URL | null) => {
+      histCalls.push(`push:${String(url ?? '')}`);
+    };
+    const origReplace = (_s: unknown, _t: string, url?: string | URL | null) => {
+      histCalls.push(`replace:${String(url ?? '')}`);
+    };
+    const fakeHist = { pushState: origPush, replaceState: origReplace };
+
+    globals.window = {
+      location: fakeLocation,
+      history: fakeHist,
+      addEventListener: (type: string, fn: () => void) => {
+        let set = winListeners.get(type);
+        if (!set) {
+          set = new Set();
+          winListeners.set(type, set);
+        }
+        set.add(fn);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+
+    const calls: string[] = [];
+    const origError = console.error;
+    let loggedErrors = 0;
+    console.error = () => {
+      loggedErrors++;
+    };
+
+    try {
+      const stopA = onNavigation(() => {
+        calls.push('a');
+      });
+      const stopThrowing = onNavigation(() => {
+        throw new Error('nav handler error');
+      });
+      const stopB = onNavigation(() => {
+        calls.push('b');
+      });
+
+      // hashchange fires every handler; a throwing handler is isolated.
+      for (const fn of winListeners.get('hashchange') ?? []) fn();
+      assert.deepEqual(calls, ['a', 'b']);
+      assert.equal(loggedErrors, 1);
+
+      // popstate fires them too.
+      for (const fn of winListeners.get('popstate') ?? []) fn();
+      assert.deepEqual(calls, ['a', 'b', 'a', 'b']);
+      assert.equal(loggedErrors, 2);
+
+      // pushState runs the original, then fires the handlers (no hashchange event).
+      fakeLocation.hash = '#/browse?c=FEtopics';
+      fakeHist.pushState(null, '', '#/browse?c=FEtopics');
+      assert.deepEqual(calls, ['a', 'b', 'a', 'b', 'a', 'b']);
+      assert.equal(loggedErrors, 3);
+      assert.deepEqual(histCalls, ['push:#/browse?c=FEtopics']);
+
+      // replaceState likewise.
+      fakeLocation.hash = '#/watch?v=navVid';
+      fakeHist.replaceState(null, '', '#/watch?v=navVid');
+      assert.deepEqual(calls, ['a', 'b', 'a', 'b', 'a', 'b', 'a', 'b']);
+      assert.equal(loggedErrors, 4);
+      assert.deepEqual(histCalls, ['push:#/browse?c=FEtopics', 'replace:#/watch?v=navVid']);
+
+      // Unsubscribing one handler leaves the others firing.
+      stopThrowing();
+      stopA();
+      for (const fn of winListeners.get('hashchange') ?? []) fn();
+      assert.deepEqual(calls, ['a', 'b', 'a', 'b', 'a', 'b', 'a', 'b', 'b']);
+
+      // Last navigation subscriber leaving restores the original history methods.
+      stopB();
+      assert.equal(fakeHist.pushState, origPush);
+      assert.equal(fakeHist.replaceState, origReplace);
+      assert.equal(winListeners.get('hashchange')?.size ?? 0, 0);
+      assert.equal(winListeners.get('popstate')?.size ?? 0, 0);
+
+      // Router stays installed while a Watch-session subscriber remains.
+      const stopC = onNavigation(() => {
+        calls.push('c');
+      });
+      const unsubSession = onWatchSession(() => {});
+      stopC();
+      assert.notEqual(fakeHist.pushState, origPush);
+      assert.notEqual(fakeHist.replaceState, origReplace);
+
+      // Last session subscriber leaving (with no navigation subscribers) restores it.
+      unsubSession();
+      assert.equal(fakeHist.pushState, origPush);
+      assert.equal(fakeHist.replaceState, origReplace);
+
+      // Last session subscriber leaving while a navigation subscriber remains keeps it installed.
+      const unsubSession2 = onWatchSession(() => {});
+      const stopD = onNavigation(() => {
+        calls.push('d');
+      });
+      unsubSession2();
+      assert.notEqual(fakeHist.pushState, origPush);
+      stopD();
+      assert.equal(fakeHist.pushState, origPush);
+      assert.equal(fakeHist.replaceState, origReplace);
+      assert.equal(winListeners.get('hashchange')?.size ?? 0, 0);
+    } finally {
+      console.error = origError;
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+    }
   });
 });
 

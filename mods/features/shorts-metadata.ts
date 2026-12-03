@@ -1,5 +1,5 @@
 import { scheduleIdleWork } from '../core/idle-scheduler.ts';
-import { NOOP, observeShortsPage } from '../core/lifecycle.ts';
+import { NOOP, observeShortsPage, onNavigation } from '../core/lifecycle.ts';
 import type { FeedItem } from '../types/innertube.ts';
 import { unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { readFormattedText, VIDEO_ID_RE } from '../utils/innertube-ast.ts';
@@ -357,7 +357,6 @@ export function installShortsMetadata(): () => void {
   if (shortsMetadataInstalled || typeof document === 'undefined' || typeof window === 'undefined') return NOOP;
   shortsMetadataInstalled = true;
 
-  const targetWindow = window;
   const targetDoc = document;
   const onFocusIn = (event: FocusEvent): void => {
     const target = event.target instanceof Element ? event.target.closest(SHORT_CARD_SELECTOR) : null;
@@ -382,14 +381,14 @@ export function installShortsMetadata(): () => void {
     });
   };
 
-  targetWindow.addEventListener('hashchange', abortPendingShortsMetadataRequests);
+  const stopNavigation = onNavigation(abortPendingShortsMetadataRequests);
   targetDoc.addEventListener('focusin', onFocusIn, true);
   const unobserveShorts = observeShortsPage((active) => {
     if (active) abortPendingShortsMetadataRequests();
   });
 
   return () => {
-    targetWindow.removeEventListener?.('hashchange', abortPendingShortsMetadataRequests);
+    stopNavigation();
     targetDoc.removeEventListener?.('focusin', onFocusIn, true);
     unobserveShorts();
     abortPendingShortsMetadataRequests();

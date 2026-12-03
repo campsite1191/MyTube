@@ -4,6 +4,7 @@ import {
   observeDom,
   observeShortsPage,
   onAbort,
+  onNavigation,
   onWatchSession,
 } from '../core/lifecycle.ts';
 import { onVideo } from '../core/player-observer.ts';
@@ -395,12 +396,12 @@ export function installReturnYouTubeDislike(): () => void {
   installVoteLabelStyles();
 
   const targetWindow = window;
-  const onHashChange = (): void => {
+  const onNavigate = (): void => {
     if (!targetWindow.location.hash.includes('shorts')) {
       clearShortsOverlayState();
     }
   };
-  targetWindow.addEventListener('hashchange', onHashChange);
+  const stopNavigation = onNavigation(onNavigate);
   const unobserveShorts = observeShortsPage((active) => {
     if (!active) clearShortsOverlayState();
   });
@@ -471,7 +472,7 @@ export function installReturnYouTubeDislike(): () => void {
   });
 
   return () => {
-    targetWindow.removeEventListener?.('hashchange', onHashChange);
+    stopNavigation();
     unobserveShorts();
     unsub();
     clearShortsOverlayState();

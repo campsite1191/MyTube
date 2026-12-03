@@ -590,6 +590,94 @@ describe('return-youtube-dislike', () => {
     for (const fn of winListeners.get('hashchange') ?? []) fn();
   });
 
+  test('clears Shorts overlay state on pushState exit from Shorts (no hashchange event)', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevFetch = globals.fetch;
+    const prevMutationObserver = globals.MutationObserver;
+    const prevCssStyleSheet = globals.CSSStyleSheet;
+
+    t.after(() => {
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      globals.fetch = prevFetch;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
+      else globals.CSSStyleSheet = prevCssStyleSheet;
+    });
+
+    const observers: Array<{ target: unknown; cb: () => void; disconnected: boolean }> = [];
+    globals.MutationObserver = class {
+      private readonly rec: { target: unknown; cb: () => void; disconnected: boolean };
+      constructor(cb: () => void) {
+        this.rec = { target: null, cb, disconnected: false };
+      }
+      observe(target: unknown): void {
+        this.rec.target = target;
+        observers.push(this.rec);
+      }
+      disconnect(): void {
+        this.rec.disconnected = true;
+      }
+    };
+    globals.CSSStyleSheet = class {
+      replaceSync(): void {}
+    };
+
+    const bodyEl = { nodeName: 'BODY' };
+    const winListeners = new Map<string, Set<() => void>>();
+    const fakeLocation = { hash: '#/shorts', search: '' };
+    const histCalls: string[] = [];
+    const origPush = (_s: unknown, _t: string, url?: string | URL | null) => {
+      histCalls.push(`push:${String(url ?? '')}`);
+    };
+    const fakeHist = { pushState: origPush, replaceState: (_s: unknown, _t: string) => {} };
+
+    globals.window = {
+      location: fakeLocation,
+      history: fakeHist,
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    globals.document = {
+      body: bodyEl,
+      documentElement: bodyEl,
+      adoptedStyleSheets: [],
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    globals.fetch = (async (url: unknown) => {
+      const vid = new URL(String(url)).searchParams.get('videoId') ?? '';
+      return new Response(JSON.stringify({ dislikes: vid === 'pushShort1' ? 11 : 22 }), { status: 200 });
+    }) as typeof fetch;
+
+    const uninstallRyd = installReturnYouTubeDislike();
+    t.after(uninstallRyd);
+
+    // Opening a Short mounts a body wait observer for the overlay.
+    setShortsOverlayStats('pushShort1', '500');
+    const waitObs = observers.at(-1);
+    assert.equal(waitObs?.target, bodyEl);
+    assert.equal(waitObs?.disconnected, false);
+
+    // Leaving Shorts via pushState fires no hashchange event; the shared
+    // navigation signal must still clear the Shorts overlay state.
+    fakeLocation.hash = '#/';
+    fakeHist.pushState(null, '', '#/');
+    assert.equal(waitObs?.disconnected, true);
+    assert.deepEqual(histCalls, ['push:#/']);
+  });
+
   test('[M1] aborts in-flight Shorts RYD fetch and disconnects overlay observer when WEB_PAGE_TYPE_SHORTS is removed without hashchange', async (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
