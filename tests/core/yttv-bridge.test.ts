@@ -12,7 +12,7 @@ import {
 import resolveCommand, { patchResolveCommand } from '../../mods/ui/resolve-command.ts';
 
 describe('yttv-bridge service lookup and dispatching', () => {
-  test('returns null when _yttv or required services are missing and caches discovered mappings per _yttv object', (t) => {
+  test('returns null when _yttv or required services are missing', (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     t.after(() => {
@@ -34,7 +34,6 @@ describe('yttv-bridge service lookup and dispatching', () => {
       },
     };
     assert.equal(getKabukiInnerTubeClient(), null);
-    // Second lookup hits WeakMap cache on the same _yttv object.
     assert.equal(getCurrentIdentityService(), null);
     assert.equal(findResolveCommandHost(), null);
 
@@ -45,6 +44,47 @@ describe('yttv-bridge service lookup and dispatching', () => {
       },
     };
     assert.equal(getKabukiInnerTubeClient(), null);
+  });
+
+  test('follows a replaced mappings Map on the same _yttv object', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    t.after(() => {
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+    });
+
+    const oldClient = { fetch: () => {} };
+    const oldService = { get: () => {} };
+    const yttv = {
+      services: {
+        mappings: new Map<string, unknown>([
+          ['KabukiInnerTubeClient', oldClient],
+          ['CurrentIdentityService', oldService],
+        ]),
+      },
+    };
+    globals.window = { _yttv: yttv };
+    assert.equal(getKabukiInnerTubeClient(), oldClient);
+    assert.equal(getCurrentIdentityService(), oldService);
+
+    // YouTube replaces the mappings Map in place: lookups must follow the
+    // new Map, not the one found on the first lookup.
+    const newClient = { fetch: () => {} };
+    const newService = { get: () => {} };
+    yttv.services = {
+      mappings: new Map<string, unknown>([
+        ['KabukiInnerTubeClient', newClient],
+        ['CurrentIdentityService', newService],
+      ]),
+    };
+    assert.equal(getKabukiInnerTubeClient(), newClient);
+    assert.equal(getCurrentIdentityService(), newService);
+
+    // A replacement Map that drops the service returns null, not the stale one.
+    yttv.services = { mappings: new Map<string, unknown>() };
+    assert.equal(getKabukiInnerTubeClient(), null);
+    assert.equal(getCurrentIdentityService(), null);
   });
 
   test('dispatchYttvCommand and showToast fall back cleanly to host resolveCommand when dispatcher is unset', (t) => {

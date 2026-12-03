@@ -2,18 +2,14 @@ import type { CurrentIdentityService, KabukiInnerTubeClient, YttvResolveCommandH
 import { isObjectLike } from '../utils/type-guards.ts';
 import { onAbort, scheduleAbortableTimeout } from './lifecycle.ts';
 
-const cachedServicesMaps = new WeakMap<object, Map<string, unknown>>();
-
 function getYttvServicesMap(): Map<string, unknown> | null {
   const yttv = typeof window !== 'undefined' ? window._yttv : undefined;
   if (!yttv) return null;
-  const cached = cachedServicesMaps.get(yttv);
-  if (cached) return cached;
+  // No cache: the scan is over a handful of entries, and a cached Map goes
+  // silently stale if YouTube replaces entry.mappings on the same _yttv.
   for (const entry of Object.values(yttv)) {
     if (isObjectLike(entry) && entry.mappings instanceof Map) {
-      const map = entry.mappings as Map<string, unknown>;
-      cachedServicesMaps.set(yttv, map);
-      return map;
+      return entry.mappings as Map<string, unknown>;
     }
   }
   return null;
