@@ -305,7 +305,7 @@ function clearShortsOverlayState(): void {
 
 function applyShortsOverlayLabels(shorts: NonNullable<typeof currentShorts>): void {
   if (typeof document === 'undefined') return;
-  applyButtonLabels(SHORTS_LIKE_SELECTOR, shorts.likeCount, false);
+  applyButtonLabels(SHORTS_LIKE_SELECTOR, shorts.likeCount, true);
   applyButtonLabels(SHORTS_DISLIKE_SELECTOR, shorts.dislikeCount, true);
   patchShortsActionBarFocusSkip();
 }

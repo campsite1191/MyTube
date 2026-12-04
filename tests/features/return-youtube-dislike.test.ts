@@ -368,9 +368,10 @@ describe('return-youtube-dislike', () => {
     await new Promise((resolve) => setTimeout(resolve, 15));
 
     assert.equal(shortLikeBtn.dataset.ttCount, '385K');
-    // Like button remains focusable while synthetic Dislike button has focus disabled.
-    assert.equal(shortLikeBtn.inert, false);
-    assert.equal(shortLikeBtn.attrs.tabindex, '0');
+    // Shorts matches Watch: both buttons are display-only, focus disabled.
+    assert.equal(shortLikeBtn.inert, true);
+    assert.equal(shortLikeBtn.attrs.hybridnavfocusable, 'false');
+    assert.equal(shortLikeBtn.attrs.tabindex, '-1');
     assert.equal(shortDislikeBtn.dataset.ttCount, '3.2K');
     assert.equal(shortDislikeBtn.inert, true);
     assert.equal(shortDislikeBtn.attrs.hybridnavfocusable, 'false');
