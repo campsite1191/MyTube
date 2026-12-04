@@ -149,9 +149,7 @@ export function parseVideoStatsCodecs(stats: unknown): { video: string | null; a
 }
 
 /** Resolves the active video/audio codec labels from the player's stats (`getVideoStats`), or null when unavailable. */
-export function readActiveCodecsLabel(
-  player?: Pick<YtPlayerElement, 'getVideoStats'> | null
-): string | null {
+export function readActiveCodecsLabel(player?: Pick<YtPlayerElement, 'getVideoStats'> | null): string | null {
   const stats = typeof player?.getVideoStats === 'function' ? player.getVideoStats() : null;
   const { video, audio } = parseVideoStatsCodecs(stats);
   const parts = [video, audio].filter((part): part is string => part !== null);
@@ -188,4 +186,3 @@ export function formatDurationLabel(
   parts.push(match[1]);
   return parts.join(META_SEPARATOR);
 }
-

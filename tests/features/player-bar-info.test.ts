@@ -22,7 +22,6 @@ describe('installPlayerBarInfo guards', () => {
     delete globals.document;
     assert.doesNotThrow(() => installPlayerBarInfo()());
   });
-
 });
 
 describe('installPlayerBarInfo Watch session lifecycle', () => {

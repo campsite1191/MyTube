@@ -126,16 +126,10 @@ describe('player-bar-format helpers', () => {
       'AV1 • Opus'
     );
     assert.equal(readActiveCodecsLabel({ getVideoStats: () => ({}) }), null);
-    assert.equal(
-      readActiveCodecsLabel({ getVideoStats: () => null as unknown as Record<string, unknown> }),
-      null
-    );
+    assert.equal(readActiveCodecsLabel({ getVideoStats: () => null as unknown as Record<string, unknown> }), null);
 
     assert.equal(formatDurationLabel('25:41', 1, '720p', 'AV1 • Opus'), '720p • AV1 • Opus • 25:41');
-    assert.equal(
-      formatDurationLabel('25:41', 1.25, '1080p60', 'VP9 • AAC'),
-      '1.25x • 1080p60 • VP9 • AAC • 25:41'
-    );
+    assert.equal(formatDurationLabel('25:41', 1.25, '1080p60', 'VP9 • AAC'), '1.25x • 1080p60 • VP9 • AAC • 25:41');
     assert.equal(formatDurationLabel('25:41', 1, '720p', null), '720p • 25:41');
     assert.equal(formatDurationLabel('25:41', 1, null, 'AV1'), 'AV1 • 25:41');
     assert.equal(formatDurationLabel('25:41', 1, '720p', '  '), '720p • 25:41');

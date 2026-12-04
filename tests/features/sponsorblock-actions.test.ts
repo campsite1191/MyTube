@@ -1,10 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import type { SponsorBlockSegment } from '../../mods/features/sponsorblock.ts';
 import {
   appendSponsorBlockTimelyActions,
   handleSponsorBlockSkipAction,
 } from '../../mods/features/sponsorblock-actions.ts';
-import type { SponsorBlockSegment } from '../../mods/features/sponsorblock.ts';
 
 describe('appendSponsorBlockTimelyActions', () => {
   test('prompts only non-auto-skip segments; every enabled skip category auto-skips', () => {

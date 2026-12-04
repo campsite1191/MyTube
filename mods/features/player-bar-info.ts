@@ -23,13 +23,13 @@ import { PLAYER_SELECTOR } from '../utils/innertube-ast.ts';
 import type { ClockTarget } from './player-bar-format.ts';
 import {
   CLOCK_RE,
-  TRAILING_CLOCK_RE,
   computeRemainingText,
   formatDurationLabel,
   formatRemainingLabel,
   parseClockSeconds,
   readActiveCodecsLabel,
   readActiveQualityLabel,
+  TRAILING_CLOCK_RE,
 } from './player-bar-format.ts';
 
 const TIME_LABEL_SELECTOR = '[idomkey="time-label"]';
@@ -46,7 +46,6 @@ const VIDEO_EVENTS = [
   'resize',
   'loadedmetadata',
 ] as const;
-
 
 function findClockTextNode(node: Node): Text | null {
   if (node.nodeType === TEXT_NODE_TYPE) {
@@ -290,12 +289,7 @@ export function installPlayerBarInfo(): () => void {
         const player = resolvePlayer();
         const qualityLabel = readActiveQualityLabel(player, video);
         const codecsLabel = readActiveCodecsLabel(player);
-        const nextDuration = formatDurationLabel(
-          readTarget(durTarget),
-          video.playbackRate,
-          qualityLabel,
-          codecsLabel
-        );
+        const nextDuration = formatDurationLabel(readTarget(durTarget), video.playbackRate, qualityLabel, codecsLabel);
         if (nextDuration !== null) {
           desiredDuration = nextDuration;
           lastRenderedDurKey = `${video.playbackRate}|${qualityLabel ?? ''}|${codecsLabel ?? ''}`;
