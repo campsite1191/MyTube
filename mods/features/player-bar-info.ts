@@ -224,11 +224,16 @@ export function installPlayerBarInfo(): () => void {
       player: YtPlayerElement | null,
       video: HTMLVideoElement,
       qualityLabel: string | null
-    ): string | null =>
-      readActiveCodecsLabel(
-        player,
-        resolveCodecsFromFormats(readStoredStreamingFormats(videoId), qualityLabel, video.videoHeight)
-      );
+    ): string | null => {
+      try {
+        return readActiveCodecsLabel(
+          player,
+          resolveCodecsFromFormats(readStoredStreamingFormats(videoId), qualityLabel, video.videoHeight)
+        );
+      } catch {
+        return null;
+      }
+    };
 
     const render = (
       bar: Element,

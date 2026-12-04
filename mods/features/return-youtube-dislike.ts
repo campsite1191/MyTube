@@ -187,7 +187,7 @@ function patchTransportFocusSkip(): void {
     const fn = inst[key];
     if (typeof fn !== 'function') continue;
     const src = Function.prototype.toString.call(fn);
-    if (/\.length[\s\S]*\+\s*3\b/.test(src)) {
+    if (src.includes('this.buttons') && /\.length[\s\S]*\+\s*3\b/.test(src)) {
       predicateKey = key;
       break;
     }
@@ -209,11 +209,15 @@ function patchTransportFocusSkip(): void {
   const origPredicate = inst[predicateKey] as (...args: unknown[]) => boolean;
   inst[predicateKey] = function (this: { buttons?: ArrayLike<HTMLElement> }, ...args: unknown[]): boolean {
     const idx = typeof args[0] === 'number' ? args[0] : Number.NaN;
-    const btn = Number.isInteger(idx) ? this.buttons?.[idx] : undefined;
-    if (btn && (btn.inert || btn.getAttribute?.('hybridnavfocusable') === 'false')) {
-      return false;
+    const result = origPredicate.apply(this, args);
+    if (result !== true) return result;
+    try {
+      const btn = Number.isInteger(idx) ? this.buttons?.[idx] : undefined;
+      if (btn && (btn.inert || btn.getAttribute?.('hybridnavfocusable') === 'false')) return false;
+    } catch {
+      // never let the patch break the transport controls
     }
-    return origPredicate.apply(this, args);
+    return result;
   };
 }
 
