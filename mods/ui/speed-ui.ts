@@ -1,5 +1,5 @@
 /**
- * Playback-speed picker: a modal of 0.25x steps up to 2x, opened from the
+ * Playback-speed picker: a modal of 0.25x steps up to 3x, opened from the
  * rewired speed row in the playback-settings popup. Speed is read from the
  * live `<video>` element each time rather than kept in module state, so the
  * picker never disagrees with the player after a navigation or a YouTube-side
@@ -10,11 +10,11 @@ import { buttonItem, overlayPanelItemListRenderer, showModal } from './yt-ui.ts'
 
 const DEFAULT_PLAYBACK_SPEED = 1;
 const SPEED_INCREMENT = 0.25;
-const MAX_PLAYBACK_SPEED = 2;
+const MAX_PLAYBACK_SPEED = 3;
 
 let activeSpeedSubtitleEl: WeakRef<Element> | null = null;
 
-// Clamps to (0, 2x] and rounds to 2 decimals so a rate read back from the
+// Clamps to (0, 3x] and rounds to 2 decimals so a rate read back from the
 // player (e.g. 1.2500000001) still matches a picker option exactly.
 function normalizeSpeed(speed: number): number | undefined {
   if (!Number.isFinite(speed) || speed <= 0 || speed > MAX_PLAYBACK_SPEED) return undefined;
@@ -76,7 +76,7 @@ function createSpeedOption(title: string, speed: number) {
 }
 
 /**
- * Opens the speed picker modal: 0.25x–2x options with the current rate
+ * Opens the speed picker modal: 0.25x–3x options with the current rate
  * pre-selected, each closing the modal and applying its speed on activation.
  */
 export function speedSettings(): void {

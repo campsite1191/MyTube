@@ -20,7 +20,7 @@ interface ModalItem {
 }
 
 describe('speed-ui', () => {
-  test('setPlaybackSpeed validates 0.25x-2x range, avoids redundant writes, and speedSettings builds 8 options', (t) => {
+  test('setPlaybackSpeed validates 0.25x-3x range, avoids redundant writes, and speedSettings builds 12 options', (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
     const prevDocument = globals.document;
@@ -67,18 +67,18 @@ describe('speed-ui', () => {
       else globals.document = prevDocument;
     });
 
-    // Rejects invalid or >2x speeds
+    // Rejects invalid or >3x speeds
     setPlaybackSpeed(0);
     setPlaybackSpeed(-1);
     setPlaybackSpeed(Number.NaN);
-    setPlaybackSpeed(2.25);
+    setPlaybackSpeed(3.25);
     assert.equal(rateWrites, 0);
 
     // Selecting 1x when already 1 avoids redundant playbackRate write
     setPlaybackSpeed(1);
     assert.equal(rateWrites, 0);
 
-    // Highlights 2x at the end of the 8-item modal list
+    // Highlights 2x in the 12-item modal list
     setPlaybackSpeed(2);
     assert.equal(playbackRateValue, 2);
     assert.equal(rateWrites, 1);
@@ -119,7 +119,7 @@ describe('speed-ui', () => {
         ?.overlayPanelRenderer;
     assert.equal(panel?.header?.overlayPanelHeaderRenderer?.title?.simpleText, 'Playback speed');
     const list = panel?.content?.overlayPanelItemListRenderer;
-    assert.equal(list?.items?.length, 8);
+    assert.equal(list?.items?.length, 12);
     assert.equal(list?.selectedIndex, 7);
     assert.equal(list?.items?.[3]?.compactLinkRenderer?.title?.simpleText, 'Normal');
     assert.equal(list?.items?.[7]?.compactLinkRenderer?.title?.simpleText, '2x');
@@ -128,6 +128,17 @@ describe('speed-ui', () => {
         ?.parameters,
       '2'
     );
+    assert.equal(list?.items?.[11]?.compactLinkRenderer?.title?.simpleText, '3x');
+    assert.equal(
+      list?.items?.[11]?.compactLinkRenderer?.serviceEndpoint?.commandExecutorCommand?.commands?.[1]?.customAction
+        ?.parameters,
+      '3'
+    );
+
+    // 3x applies like any other picker speed
+    setPlaybackSpeed(3);
+    assert.equal(playbackRateValue, 3);
+    assert.equal(rateWrites, 2);
   });
 
   test('getActivePlaybackSpeed and formatPlaybackSpeedLabel reflect the active video without carryover', (t) => {

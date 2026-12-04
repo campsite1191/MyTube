@@ -80,6 +80,8 @@ describe('player-bar-info helpers', () => {
     assert.equal(formatDurationLabel('1.25x • 1080p60 • 25:41', 1, '1080p60'), '1080p60 • 25:41');
     assert.equal(formatDurationLabel('25:41', 1, null), '25:41');
     assert.equal(formatDurationLabel('25:41', 1.5, null), '1.5x • 25:41');
+    assert.equal(formatDurationLabel('25:41', 3, null), '3x • 25:41');
+    assert.equal(formatDurationLabel('25:41', 3.25, null), '25:41');
     assert.equal(formatDurationLabel('LIVE', 1.25, '1080p'), null);
     assert.equal(formatDurationLabel('', 1.25, '1080p'), null);
   });
