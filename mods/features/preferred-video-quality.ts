@@ -39,7 +39,7 @@ export interface QualityControllablePlayer {
 }
 
 /** Handle returned by `attachPreferredQualityController`: drive it from state changes, or dispose it early. */
-export interface PreferredQualityController {
+interface PreferredQualityController {
   handleStateChange: () => void;
   applyQuality: () => boolean;
   dispose: () => void;

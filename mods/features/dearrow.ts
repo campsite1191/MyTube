@@ -53,7 +53,7 @@ export interface DeArrowBrandingResponse {
 }
 
 /** The winning DeArrow title/thumbnail for a video; either field may be null when unvoted. */
-export interface ResolvedDeArrowBranding {
+interface ResolvedDeArrowBranding {
   title: string | null;
   timestamp: number | null;
 }

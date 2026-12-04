@@ -7,7 +7,7 @@
  */
 import { readRecordPath } from '../utils/type-guards.ts';
 
-export interface SubtitleLanguageDescriptor {
+interface SubtitleLanguageDescriptor {
   code: string;
   name: string;
 }

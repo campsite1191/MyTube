@@ -42,9 +42,9 @@ export const EN_TRANSLATIONS = {
   'videoMenu.videoOptions': 'Video options',
 } as const;
 
-export type TranslationKey = keyof typeof EN_TRANSLATIONS;
+type TranslationKey = keyof typeof EN_TRANSLATIONS;
 /** Values accepted for `{{placeholders}}` in a translation template. */
-export type TranslationVariables = Readonly<Record<string, string | number>>;
+type TranslationVariables = Readonly<Record<string, string | number>>;
 
 export function t(key: TranslationKey, variables?: TranslationVariables): string;
 export function t(key: string, variables?: TranslationVariables): string;
