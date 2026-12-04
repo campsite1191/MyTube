@@ -1,7 +1,8 @@
 /**
  * Player-response shaping: orders audio tracks/formats so the TV picks the
  * best one (original audio first, clean stereo over Voice Boost/DRC,
- * multichannel first), turns auto-captions off, strips ads, and dedupes the
+ * multichannel first), orders video formats by preferred codec
+ * (AV1 > VP9 > H.264), turns auto-captions off, strips ads, and dedupes the
  * subscription tabs. Unknown shapes pass through untouched.
  */
 import type { AdaptiveFormat } from '../types/innertube.ts';
@@ -160,15 +161,57 @@ function compareTrackSummaries(a: TrackSummary, b: TrackSummary): number {
 }
 
 /**
+ * Preferred video codec order: AV1 first, then VP9, then H.264. Formats are
+ * reordered by this preference, never removed, so a video always stays
+ * playable when its preferred codec is missing at a given quality.
+ */
+export const VIDEO_CODEC_PREFERENCE = ['av1', 'vp9', 'avc1'] as const;
+
+/** A video codec in the preference order, or 'other' for anything else (VP8, unknown, missing). */
+export type VideoCodec = (typeof VIDEO_CODEC_PREFERENCE)[number] | 'other';
+
+/**
+ * Reads the video codec out of a format's mimeType (`codecs="..."`): AV1
+ * (`av01`), VP9 (`vp9` / `vp09`, including the HDR profile `vp09.02`), H.264
+ * (`avc1`). Anything else is 'other' and sorts last. Only the first codec
+ * token is read (a format carries one video codec; anything after a comma is
+ * not the video codec).
+ */
+export function getVideoCodec(mimeType: string | undefined): VideoCodec {
+  const match = mimeType?.match(/codecs="([^"]+)"/i);
+  const raw = match?.[1];
+  if (!raw) return 'other';
+  const comma = raw.indexOf(',');
+  const first = (comma === -1 ? raw : raw.slice(0, comma)).trim().toLowerCase();
+  if (!first) return 'other';
+  if (first.startsWith('av01')) return 'av1';
+  if (first.startsWith('vp9') || first.startsWith('vp09')) return 'vp9';
+  if (first.startsWith('avc1')) return 'avc1';
+  return 'other';
+}
+
+/**
+ * Preference tier for one video format (0 = most preferred): its codec's
+ * index in `VIDEO_CODEC_PREFERENCE`, or one past the end for 'other'.
+ */
+export function getVideoCodecTier(fmt: AudioFormatEntry): number {
+  const codec = getVideoCodec(fmt.mimeType);
+  if (codec === 'other') return VIDEO_CODEC_PREFERENCE.length;
+  return VIDEO_CODEC_PREFERENCE.indexOf(codec);
+}
+
+/**
  * Preserves video formats and all audio tracks, ordering tracks as
  * `Original -> Standard -> Auto-Dubbed -> Descriptive` (keeping `sourceDefault` ahead of codec tier
  * for non-original tracks) and sorting formats by `7.1 -> 5.1 -> Clean Stereo -> Voice Boost -> DRC`
  * and bitrate descending, while marking the best track as `audioIsDefault: true`.
+ * Video formats are ordered by preferred codec (`AV1 -> VP9 -> H.264`, anything else last),
+ * keeping YouTube's own order within each codec.
  * Audio formats are returned as fresh copies (copy-on-write), so the input
  * objects are never mutated in place.
  */
 export function filterStreamingFormats(formats: AudioFormatEntry[]): AudioFormatEntry[] {
-  const nonAudio: AudioFormatEntry[] = [];
+  const videoFormats: AudioFormatEntry[] = [];
   const tracks = new Map<string, TrackSummary>();
   const audioEntries: Array<{
     fmt: AudioFormatEntry;
@@ -182,7 +225,7 @@ export function filterStreamingFormats(formats: AudioFormatEntry[]): AudioFormat
     const fmt = formats[i];
     if (!fmt) continue;
     if (!fmt.mimeType?.startsWith('audio/')) {
-      nonAudio.push(fmt);
+      videoFormats.push(fmt);
       continue;
     }
 
@@ -238,7 +281,11 @@ export function filterStreamingFormats(formats: AudioFormatEntry[]): AudioFormat
     });
   }
 
-  if (audioEntries.length === 0) return formats;
+  // Video formats are ordered by preferred codec; the sort is stable, so
+  // formats keep YouTube's own order within each codec.
+  const sortedVideo = videoFormats.toSorted((a, b) => getVideoCodecTier(a) - getVideoCodecTier(b));
+
+  if (audioEntries.length === 0) return sortedVideo;
 
   for (const track of tracks.values()) {
     track.rank = getTrackRank(track);
@@ -258,7 +305,7 @@ export function filterStreamingFormats(formats: AudioFormatEntry[]): AudioFormat
     // Copy-on-write: return fresh format/audioTrack objects so the input
     // objects (shared with the player response) are never mutated in place.
     return [
-      ...nonAudio,
+      ...sortedVideo,
       ...sortedAudio.map((fmt) =>
         fmt.audioTrack
           ? {
@@ -270,7 +317,7 @@ export function filterStreamingFormats(formats: AudioFormatEntry[]): AudioFormat
     ];
   }
 
-  return [...nonAudio, ...sortedAudio];
+  return [...sortedVideo, ...sortedAudio];
 }
 
 /**

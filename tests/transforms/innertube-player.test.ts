@@ -7,8 +7,11 @@ import {
   disableAutoCaptionsInPayload,
   filterStreamingFormats,
   getAudioTier,
+  getVideoCodec,
+  getVideoCodecTier,
   parseXtags,
   stripAdsFromPayload,
+  VIDEO_CODEC_PREFERENCE,
 } from '../../mods/transforms/innertube-player.ts';
 
 const encodeXtagEntry = (key: string, val: string): string => {
@@ -155,7 +158,7 @@ describe('getAudioTier and filterStreamingFormats', () => {
     const filtered = filterStreamingFormats(formats);
     assert.deepEqual(
       filtered.map((f) => f.itag),
-      [137, 248, 258, 140, 144, 141, 142, 143]
+      [248, 137, 258, 140, 144, 141, 142, 143]
     );
     assert.equal(filtered[2]?.audioTrack?.audioIsDefault, true);
     assert.equal(filtered[3]?.audioTrack?.audioIsDefault, true);
@@ -476,6 +479,65 @@ describe('getAudioTier and filterStreamingFormats', () => {
     assert.notStrictEqual(filtered[2], formats[1]);
     assert.notStrictEqual(filtered[2]?.audioTrack, formats[1]?.audioTrack);
     assert.strictEqual(filtered[0], formats[0]);
+  });
+});
+
+describe('getVideoCodec and video codec preference', () => {
+  test('classifies AV1, VP9 (incl. HDR profile), H.264, and everything else', () => {
+    assert.equal(getVideoCodec('video/mp4; codecs="av01.0.12M.08"'), 'av1');
+    assert.equal(getVideoCodec('video/mp4; codecs="av01.0.12M.10"'), 'av1');
+    assert.equal(getVideoCodec('video/webm; codecs="vp9"'), 'vp9');
+    assert.equal(getVideoCodec('video/mp4; codecs="vp09.00.51.08"'), 'vp9');
+    assert.equal(getVideoCodec('video/mp4; codecs="vp09.02.51.10"'), 'vp9');
+    assert.equal(getVideoCodec('video/mp4; codecs="avc1.640033"'), 'avc1');
+    assert.equal(getVideoCodec('video/webm; codecs="vp8"'), 'other');
+    assert.equal(getVideoCodec(undefined), 'other');
+    assert.equal(getVideoCodec('video/mp4'), 'other');
+    assert.equal(getVideoCodec('video/mp4; codecs=","'), 'other');
+    assert.equal(getVideoCodec('video/mp4; codecs="av01.0.05M.08, mp4a.40.2"'), 'av1');
+    assert.equal(getVideoCodec('video/mp4; CODECS="AV01.0.12M.08"'), 'av1');
+  });
+
+  test('tiers AV1 0, VP9 1, H.264 2, other 3', () => {
+    assert.deepEqual(VIDEO_CODEC_PREFERENCE, ['av1', 'vp9', 'avc1']);
+    assert.equal(getVideoCodecTier({ mimeType: 'video/mp4; codecs="av01.0.12M.08"' }), 0);
+    assert.equal(getVideoCodecTier({ mimeType: 'video/webm; codecs="vp9"' }), 1);
+    assert.equal(getVideoCodecTier({ mimeType: 'video/mp4; codecs="avc1.640033"' }), 2);
+    assert.equal(getVideoCodecTier({ mimeType: 'video/webm; codecs="vp8"' }), 3);
+    assert.equal(getVideoCodecTier({} as AudioFormatEntry), 3);
+  });
+
+  test('orders video by AV1 > VP9 > H.264 > other, stable within a codec, audio last', () => {
+    const formats: AudioFormatEntry[] = [
+      { itag: 137, mimeType: 'video/mp4; codecs="avc1.640033"' },
+      { itag: 303, mimeType: 'video/webm; codecs="vp9"' },
+      { itag: 399, mimeType: 'video/mp4; codecs="av01.0.05M.08"' },
+      { itag: 170, mimeType: 'video/webm; codecs="vp8"' },
+      { itag: 248, mimeType: 'video/webm; codecs="vp9"' },
+      { itag: 140, mimeType: 'audio/mp4', audioChannels: 2 },
+    ];
+    assert.deepEqual(
+      filterStreamingFormats(formats).map((f) => f.itag),
+      [399, 303, 248, 137, 170, 140]
+    );
+  });
+
+  test('keeps HDR variants in their codec tier and reorders video-only lists', () => {
+    assert.deepEqual(
+      filterStreamingFormats([
+        { itag: 337, mimeType: 'video/mp4; codecs="vp09.02.51.10"' },
+        { itag: 701, mimeType: 'video/mp4; codecs="av01.0.12M.10"' },
+        { itag: 266, mimeType: 'video/mp4; codecs="avc1.640033"' },
+      ]).map((f) => f.itag),
+      [701, 337, 266]
+    );
+    assert.deepEqual(
+      filterStreamingFormats([
+        { itag: 137, mimeType: 'video/mp4; codecs="avc1.640033"' },
+        { itag: 248, mimeType: 'video/webm; codecs="vp9"' },
+      ]).map((f) => f.itag),
+      [248, 137]
+    );
   });
 });
 
