@@ -112,28 +112,35 @@ function setFormattedTitle(
 }
 
 /**
- * Patches already-mounted tiles in the live DOM. Tiles are matched by the videoId embedded
- * in the thumbnail's inline style URL — the mounted DOM carries no videoId attribute, so
- * the style URL is the only reliable join key.
+ * Applies one pending update to a single mounted thumbnail element: swaps
+ * the tile's title text and its thumbnail background. The card lookup is
+ * scoped to the tile, so this is cheap — the expensive part is finding the
+ * tile, which the flush does once per batch (see below).
  */
-function applyMountedDeArrowDom(videoId: string, title: string | null, thumbnailUrl: string | null): void {
-  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
-  if (!VIDEO_ID_RE.test(videoId)) return;
-
-  for (const thumb of document.querySelectorAll<HTMLElement>(
-    `ytlr-tile-renderer ytlr-thumbnail-details[style*="/${videoId}/"], yt-lockup-view-model image[style*="/${videoId}/"]`
-  )) {
-    const card = thumb.closest?.('ytlr-tile-renderer, yt-lockup-view-model') ?? null;
-    if (title && card) {
-      const titleEl = card.querySelector<HTMLElement>(
-        'ytlr-tile-metadata-renderer [idomkey="title"], ytlr-tile-metadata-renderer .ytLrTileMetadataRendererTitle, yt-lockup-metadata-view-model yt-core-attributed-string[idomkey="prqC5c"], yt-lockup-metadata-view-model [id^="yt-lockup-metadata-view-model"]'
-      );
-      if (titleEl && titleEl.textContent !== title) {
-        titleEl.textContent = title;
-      }
+function applyMountedDeArrowDomToElement(
+  thumb: HTMLElement,
+  title: string | null,
+  thumbnailUrl: string | null
+): void {
+  const card = thumb.closest?.('ytlr-tile-renderer, yt-lockup-view-model') ?? null;
+  if (title && card) {
+    const titleEl = card.querySelector<HTMLElement>(
+      'ytlr-tile-metadata-renderer [idomkey="title"], ytlr-tile-metadata-renderer .ytLrTileMetadataRendererTitle, yt-lockup-metadata-view-model yt-core-attributed-string[idomkey="prqC5c"], yt-lockup-metadata-view-model [id^="yt-lockup-metadata-view-model"]'
+    );
+    if (titleEl && titleEl.textContent !== title) {
+      titleEl.textContent = title;
     }
-    applyDeArrowThumbnailToMountedElement(thumb, thumbnailUrl);
   }
+  applyDeArrowThumbnailToMountedElement(thumb, thumbnailUrl);
+}
+
+/** The style text a mounted thumbnail element carries its videoId in: the parsed background-image first, the raw style attribute otherwise. */
+function getThumbnailStyleText(thumb: HTMLElement): string {
+  return (
+    thumb.style?.backgroundImage ||
+    (typeof thumb.getAttribute === 'function' ? (thumb.getAttribute('style') ?? '') : '') ||
+    ''
+  );
 }
 
 interface PendingDomUpdate {
@@ -149,8 +156,31 @@ function flushPendingDomUpdates(): void {
   if (pendingDomUpdates.size === 0) return;
   const updates = [...pendingDomUpdates.entries()];
   pendingDomUpdates.clear();
-  for (const [videoId, update] of updates) {
-    applyMountedDeArrowDom(videoId, update.title, update.thumbnailUrl);
+  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+
+  // One document scan for the whole batch: a single selector matching any
+  // pending videoId, instead of one full-document querySelectorAll per video
+  // (up to 12 scans in one frame when a feed batch lands). Each matched tile
+  // is then dispatched to its update by the videoId in its style URL — the
+  // same join key the per-video selector used.
+  const validUpdates = updates.filter(([videoId]) => VIDEO_ID_RE.test(videoId));
+  if (validUpdates.length === 0) return;
+  const selector = validUpdates
+    .map(
+      ([videoId]) =>
+        `ytlr-tile-renderer ytlr-thumbnail-details[style*="/${videoId}/"], yt-lockup-view-model image[style*="/${videoId}/"]`
+    )
+    .join(', ');
+  const updatesById = new Map(validUpdates);
+  for (const thumb of document.querySelectorAll<HTMLElement>(selector)) {
+    const styleText = getThumbnailStyleText(thumb);
+    if (!styleText) continue;
+    for (const [videoId, update] of updatesById) {
+      if (styleText.includes(`/${videoId}/`)) {
+        applyMountedDeArrowDomToElement(thumb, update.title, update.thumbnailUrl);
+        break;
+      }
+    }
   }
 }
 

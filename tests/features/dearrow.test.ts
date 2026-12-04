@@ -994,7 +994,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
     await applyDeArrowBranding([createTileFeedItem({ contentId: 'nullDe00001' }).entry]);
   });
 
-  test('batches mounted DOM writes into one requestAnimationFrame and clears them on abort', async (t) => {
+  test('batches mounted DOM writes into one requestAnimationFrame and one document scan, and clears them on abort', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevDocument = globals.document;
@@ -1021,12 +1021,34 @@ describe('installDeArrow lifecycle and edge cases', () => {
       style: { backgroundImage: 'url("https://i.ytimg.com/vi/batchVidB01/hq720.jpg?v=1")' },
       closest: () => cardB,
     };
+    // Carries its videoId only in the raw style attribute (empty parsed background-image).
+    const thumbAttr = {
+      tagName: 'YTLR-THUMBNAIL-DETAILS',
+      style: { backgroundImage: '' },
+      getAttribute: (name: string) =>
+        name === 'style' ? 'background-image: url("https://i.ytimg.com/vi/batchVidA01/hq720.jpg?v=1")' : null,
+      closest: () => cardA,
+    };
+    // Carries no usable style text at all: must be skipped, not crash the flush.
+    const thumbGhost = {
+      tagName: 'YTLR-THUMBNAIL-DETAILS',
+      style: { backgroundImage: '' },
+      closest: () => cardA,
+    };
+    // Empty background-image and a null style attribute: also skipped.
+    const thumbGhostAttr = {
+      tagName: 'YTLR-THUMBNAIL-DETAILS',
+      style: { backgroundImage: '' },
+      getAttribute: () => null,
+      closest: () => cardA,
+    };
     globals.document = {
       querySelectorAll: (sel: string) => {
         queriedSelectors.push(sel);
-        if (sel.includes('/batchVidA01/')) return [thumbA];
-        if (sel.includes('/batchVidB01/')) return [thumbB];
-        return [];
+        const found: unknown[] = [];
+        if (sel.includes('/batchVidA01/')) found.push(thumbA, thumbAttr, thumbGhost, thumbGhostAttr);
+        if (sel.includes('/batchVidB01/')) found.push(thumbB, thumbGhost, thumbGhostAttr);
+        return found;
       },
     };
 
@@ -1053,9 +1075,10 @@ describe('installDeArrow lifecycle and edge cases', () => {
     assert.equal(rafCallbacks.length, 1);
     assert.equal(titleA.textContent, 'Old A');
 
-    // The single frame applies both.
+    // The single frame applies both with a single document scan covering both ids.
     rafCallbacks[0]?.();
-    assert.equal(queriedSelectors.length, 2);
+    assert.equal(queriedSelectors.length, 1);
+    assert.ok(queriedSelectors[0]?.includes('/batchVidA01/') && queriedSelectors[0]?.includes('/batchVidB01/'));
     assert.equal(titleA.textContent, 'Title A');
     assert.equal(titleB.textContent, 'Title B');
 
