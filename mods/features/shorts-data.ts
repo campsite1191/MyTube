@@ -121,8 +121,8 @@ export function extractShortsMetadataFromReel(payload: unknown): string | null {
   return combined || null;
 }
 
-/** Max concurrent `reel_item_watch` metadata fetches, so shelf prefetch never floods the TV's network. */
-const MAX_SHORTS_META_CONCURRENCY = 2;
+/** Max concurrent `reel_item_watch` metadata fetches — 1 keeps shelf prefetch strictly serial so it never floods the TV's network. */
+const MAX_SHORTS_META_CONCURRENCY = 1;
 const shortsMetaLimit = pLimit(MAX_SHORTS_META_CONCURRENCY);
 /** In-flight metadata fetches by videoId, so concurrent callers share one request per Short. */
 export const inFlightShortsMeta = new Map<string, Promise<string | null>>();
