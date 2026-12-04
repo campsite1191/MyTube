@@ -1,11 +1,12 @@
 /**
- * Player-bar info: remaining time, playback speed, and picture quality on the Watch bar.
+ * Player-bar info: remaining time, playback speed, picture quality, and codecs on the Watch bar.
  * YouTube TV shows elapsed time and duration only; this appends the remaining time
  * (`• -m:ss`, usually via a `data-tt-remaining` attribute rendered by injected CSS so the
  * native label text is left alone — except when elapsed and duration share one combined
  * label, where the remaining time is written into the text instead) and annotates the
- * duration label with speed (when != 1x) and the active quality label. It updates only
- * while the bar is visible, throttled to one render per animation frame per second of playback.
+ * duration label with speed (when != 1x), the active quality label, and the video/audio
+ * codecs from the player's stats. It updates only while the bar is visible, throttled to
+ * one render per animation frame per second of playback.
  */
 import {
   isPlayerBarVisible,
@@ -18,20 +19,24 @@ import {
 import { onVideo } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
 import type { YtPlayerElement } from '../types/yttv.ts';
-import { formatPlaybackSpeedLabel } from '../ui/speed-ui.ts';
-import { META_SEPARATOR, PLAYER_SELECTOR } from '../utils/innertube-ast.ts';
+import { PLAYER_SELECTOR } from '../utils/innertube-ast.ts';
+import type { ClockTarget } from './player-bar-format.ts';
+import {
+  CLOCK_RE,
+  TRAILING_CLOCK_RE,
+  computeRemainingText,
+  formatDurationLabel,
+  formatRemainingLabel,
+  parseClockSeconds,
+  readActiveCodecsLabel,
+  readActiveQualityLabel,
+} from './player-bar-format.ts';
 
 const TIME_LABEL_SELECTOR = '[idomkey="time-label"]';
 const ELAPSED_SELECTOR = '[idomkey="elapsedTime"]';
 const DURATION_SELECTOR = '[idomkey="duration"]';
 const TEXT_NODE_TYPE = 3; // Node.TEXT_NODE (numeric fallback avoids ReferenceError when Node is unmocked in tests)
-/** Matches our own previously-appended remaining-time suffix, so it is stripped before re-parsing the label. */
-const OURS = /\s*(?:\(-\d+:\d{2}(?::\d{2})?\)|•\s*-\d+:\d{2}(?::\d{2})?)/g;
-const CLOCK_RE = /\d+:\d{2}(?::\d{2})?/;
-const CLOCK_SPLIT_RE = /^(.*?\d+:\d{2}(?::\d{2})?)([\s\S]*)$/;
-const TRAILING_CLOCK_RE = /(\d+:\d{2}(?::\d{2})?)\s*$/;
-/** Speeds above 3x are not annotated — the label would crowd the duration text. */
-const MAX_DISPLAY_SPEED = 3;
+
 const VIDEO_EVENTS = [
   'timeupdate',
   'durationchange',
@@ -42,119 +47,6 @@ const VIDEO_EVENTS = [
   'loadedmetadata',
 ] as const;
 
-interface ClockTarget {
-  node: Node;
-  isText: boolean;
-  el: HTMLElement;
-  fallbackDur: boolean;
-}
-
-/** Parses a clock string (`m:ss` or `h:mm:ss`) into total seconds. */
-export function parseClockSeconds(str: string | null | undefined): number | null {
-  const m = String(str || '').match(/(\d+):(\d{2})(?::(\d{2}))?/);
-  if (!m) return null;
-  const a = Number(m[1]);
-  const b = Number(m[2]);
-  if (m[3] !== undefined) return a * 3600 + b * 60 + Number(m[3]);
-  return a * 60 + b;
-}
-
-function matchClockSplit(rawText: string): [string, string] | null {
-  const clean = rawText.replace(OURS, '');
-  const m = clean.match(CLOCK_SPLIT_RE) as [string, string, string] | null;
-  return m ? [m[1], m[2]] : null;
-}
-
-/** Formats a duration in seconds as `m:ss` or `h:mm:ss`. */
-export function formatClockTime(totalSeconds: number): string {
-  const seconds = Math.max(0, Math.floor(totalSeconds));
-  const hours = Math.floor(seconds / 3600);
-  const minutes = Math.floor((seconds % 3600) / 60);
-  const rest = seconds % 60;
-  const mm = hours > 0 ? String(minutes).padStart(2, '0') : String(minutes);
-  const ss = String(rest).padStart(2, '0');
-  return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
-}
-
-/** Computes the formatted remaining-time label (`-m:ss` or `-h:mm:ss`) for the player bar. */
-export function computeRemainingText(
-  rawText: string,
-  durationSec: number,
-  currentTimeSec: number,
-  durationOverrideSec: number | null,
-  fallbackDur: boolean,
-  splitMatch: [string, string] | null = matchClockSplit(rawText)
-): string | null {
-  if (!durationSec || !Number.isFinite(durationSec) || !splitMatch) return null;
-  const elapsedSec = fallbackDur ? null : parseClockSeconds(splitMatch[0]);
-  const effectiveDuration = durationOverrideSec ?? Math.floor(durationSec);
-  const secondsLeft =
-    elapsedSec !== null
-      ? Math.max(0, effectiveDuration - elapsedSec)
-      : Math.max(0, effectiveDuration - Math.floor(currentTimeSec));
-  return `-${formatClockTime(secondsLeft)}`;
-}
-
-/** Formats a combined elapsed/duration fallback label by inserting `• -remaining`. */
-export function formatRemainingLabel(
-  rawText: string,
-  durationSec: number,
-  currentTimeSec: number,
-  durationOverrideSec: number | null,
-  fallbackDur: boolean
-): string | null {
-  const split = matchClockSplit(rawText);
-  if (!split) return null;
-  const rem = computeRemainingText(rawText, durationSec, currentTimeSec, durationOverrideSec, fallbackDur, split);
-  if (rem === null) return null;
-  const [prefix, suffix] = split;
-  if (suffix && /\S/.test(suffix)) {
-    return `${prefix}${META_SEPARATOR}${rem}${/^\s/.test(suffix) ? '' : ' '}${suffix}`;
-  }
-  return `${prefix.trim()}${META_SEPARATOR}${rem}`;
-}
-
-/** Resolves the active picture quality label from the YouTube player API with a video-dimension fallback. */
-export function readActiveQualityLabel(
-  player?: Pick<YtPlayerElement, 'getPlaybackQualityLabel'> | null,
-  video?: Pick<HTMLVideoElement, 'videoWidth' | 'videoHeight'> | null
-): string | null {
-  const rawLabel = typeof player?.getPlaybackQualityLabel === 'function' ? player.getPlaybackQualityLabel() : '';
-  const apiLabel = typeof rawLabel === 'string' ? rawLabel.trim().replace(/^Auto\s*\(([^)]+)\)$/i, '$1') : '';
-  if (apiLabel && !/^auto$/i.test(apiLabel)) {
-    return apiLabel;
-  }
-  const width = video?.videoWidth ?? 0;
-  const height = video?.videoHeight ?? 0;
-  const shortEdge = width > 0 && height > 0 ? Math.min(width, height) : Math.max(height, 0);
-  return shortEdge > 0 ? `${shortEdge}p` : null;
-}
-
-/** Formats the right-side player bar duration label with non-default playback speed and picture quality. */
-export function formatDurationLabel(
-  rawText: string,
-  playbackRate: number,
-  qualityLabel: string | null | undefined
-): string | null {
-  const match = String(rawText || '').match(TRAILING_CLOCK_RE);
-  if (!match?.[1]) return null;
-
-  const parts: string[] = [];
-  if (
-    Number.isFinite(playbackRate) &&
-    playbackRate > 0 &&
-    playbackRate <= MAX_DISPLAY_SPEED &&
-    Math.abs(playbackRate - 1) > 1e-6
-  ) {
-    parts.push(formatPlaybackSpeedLabel(playbackRate));
-  }
-  const cleanQuality = typeof qualityLabel === 'string' ? qualityLabel.trim() : '';
-  if (cleanQuality) {
-    parts.push(cleanQuality);
-  }
-  parts.push(match[1]);
-  return parts.join(META_SEPARATOR);
-}
 
 function findClockTextNode(node: Node): Text | null {
   if (node.nodeType === TEXT_NODE_TYPE) {
@@ -397,10 +289,16 @@ export function installPlayerBarInfo(): () => void {
       if (durTarget) {
         const player = resolvePlayer();
         const qualityLabel = readActiveQualityLabel(player, video);
-        const nextDuration = formatDurationLabel(readTarget(durTarget), video.playbackRate, qualityLabel);
+        const codecsLabel = readActiveCodecsLabel(player);
+        const nextDuration = formatDurationLabel(
+          readTarget(durTarget),
+          video.playbackRate,
+          qualityLabel,
+          codecsLabel
+        );
         if (nextDuration !== null) {
           desiredDuration = nextDuration;
-          lastRenderedDurKey = `${video.playbackRate}|${qualityLabel ?? ''}`;
+          lastRenderedDurKey = `${video.playbackRate}|${qualityLabel ?? ''}|${codecsLabel ?? ''}`;
           writeTarget(durTarget, nextDuration);
           updated = true;
         }
@@ -450,7 +348,9 @@ export function installPlayerBarInfo(): () => void {
         const durTarget = elapsedTarget?.fallbackDur ? null : getDurationTarget(bar);
         const rawElapsed = elapsedTarget ? readTarget(elapsedTarget) : null;
         const player = durTarget ? resolvePlayer() : null;
-        const durKey = durTarget ? `${video.playbackRate}|${readActiveQualityLabel(player, video) ?? ''}` : null;
+        const durKey = durTarget
+          ? `${video.playbackRate}|${readActiveQualityLabel(player, video) ?? ''}|${readActiveCodecsLabel(player) ?? ''}`
+          : null;
         const elapsedReady =
           !elapsedTarget ||
           (rawElapsed === lastRenderedElapsedRaw &&

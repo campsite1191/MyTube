@@ -1,17 +1,9 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import {
-  computeRemainingText,
-  formatClockTime,
-  formatDurationLabel,
-  formatRemainingLabel,
-  installPlayerBarInfo,
-  parseClockSeconds,
-  readActiveQualityLabel,
-} from '../../mods/features/player-bar-info.ts';
+import { installPlayerBarInfo } from '../../mods/features/player-bar-info.ts';
 
-describe('player-bar-info helpers', () => {
+describe('installPlayerBarInfo guards', () => {
   test('installPlayerBarInfo no-ops safely when window or document is missing', (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;
@@ -31,60 +23,6 @@ describe('player-bar-info helpers', () => {
     assert.doesNotThrow(() => installPlayerBarInfo()());
   });
 
-  test('parseClockSeconds parses mm:ss and h:mm:ss', () => {
-    assert.equal(parseClockSeconds('1:05'), 65);
-    assert.equal(parseClockSeconds('1:02:03'), 3723);
-    assert.equal(parseClockSeconds('invalid'), null);
-    assert.equal(parseClockSeconds(null), null);
-  });
-
-  test('formatClockTime formats short and hour-long durations', () => {
-    assert.equal(formatClockTime(65), '1:05');
-    assert.equal(formatClockTime(3723), '1:02:03');
-    assert.equal(formatClockTime(-5), '0:00');
-  });
-
-  test('computeRemainingText and formatRemainingLabel format • -remaining cleanly', () => {
-    assert.equal(computeRemainingText('1:00', 180, 60, null, false), '-2:00');
-    assert.equal(computeRemainingText('3:00', 180, 60, null, true), '-2:00');
-    assert.equal(computeRemainingText('invalid', 180, 60, null, false), null);
-    assert.equal(computeRemainingText('1:00', Number.POSITIVE_INFINITY, 60, null, false), null);
-    assert.equal(formatRemainingLabel('invalid', 180, 60, null, false), null);
-    assert.equal(formatRemainingLabel('1:00', Number.POSITIVE_INFINITY, 60, null, false), null);
-    assert.equal(formatRemainingLabel('1:00', 180, 60, null, false), '1:00 • -2:00');
-    assert.equal(formatRemainingLabel('1:00/3:00', 180, 60, 180, false), '1:00 • -2:00 /3:00');
-    assert.equal(formatRemainingLabel('1:00 (-9:99) / 3:00', 180, 60, 180, false), '1:00 • -2:00 / 3:00');
-    assert.equal(formatRemainingLabel('3:00', 180, 60, null, true), '3:00 • -2:00');
-  });
-
-  test('readActiveQualityLabel and formatDurationLabel format right-side speed, quality, and total time', () => {
-    assert.equal(readActiveQualityLabel({ getPlaybackQualityLabel: () => '1080p60' }, null), '1080p60');
-    assert.equal(
-      readActiveQualityLabel(
-        { getPlaybackQualityLabel: () => undefined as unknown as string },
-        { videoWidth: 0, videoHeight: 480 }
-      ),
-      '480p'
-    );
-    assert.equal(readActiveQualityLabel({ getPlaybackQualityLabel: () => 'Auto (720p)' }, null), '720p');
-    assert.equal(
-      readActiveQualityLabel({ getPlaybackQualityLabel: () => 'auto' }, { videoWidth: 1920, videoHeight: 1080 }),
-      '1080p'
-    );
-    assert.equal(readActiveQualityLabel(null, { videoWidth: 720, videoHeight: 1280 }), '720p');
-    assert.equal(readActiveQualityLabel(null, { videoWidth: 1280, videoHeight: 0 }), null);
-    assert.equal(readActiveQualityLabel(null, null), null);
-
-    assert.equal(formatDurationLabel('25:41', 1, '720p'), '720p • 25:41');
-    assert.equal(formatDurationLabel('25:41', 1.25, '1080p60'), '1.25x • 1080p60 • 25:41');
-    assert.equal(formatDurationLabel('1.25x • 1080p60 • 25:41', 1, '1080p60'), '1080p60 • 25:41');
-    assert.equal(formatDurationLabel('25:41', 1, null), '25:41');
-    assert.equal(formatDurationLabel('25:41', 1.5, null), '1.5x • 25:41');
-    assert.equal(formatDurationLabel('25:41', 3, null), '3x • 25:41');
-    assert.equal(formatDurationLabel('25:41', 3.25, null), '25:41');
-    assert.equal(formatDurationLabel('LIVE', 1.25, '1080p'), null);
-    assert.equal(formatDurationLabel('', 1.25, '1080p'), null);
-  });
 });
 
 describe('installPlayerBarInfo Watch session lifecycle', () => {
