@@ -1,10 +1,11 @@
 /**
  * Player-bar info: remaining time, playback speed, and picture quality on the Watch bar.
  * YouTube TV shows elapsed time and duration only; this appends the remaining time
- * (`• -m:ss`, via a `data-tt-remaining` attribute rendered by injected CSS so the native
- * label text is never rewritten) and annotates the duration label with speed (when != 1x)
- * and the active quality label. It updates only while the bar is visible, throttled to
- * one render per animation frame per second of playback.
+ * (`• -m:ss`, usually via a `data-tt-remaining` attribute rendered by injected CSS so the
+ * native label text is left alone — except when elapsed and duration share one combined
+ * label, where the remaining time is written into the text instead) and annotates the
+ * duration label with speed (when != 1x) and the active quality label. It updates only
+ * while the bar is visible, throttled to one render per animation frame per second of playback.
  */
 import {
   isPlayerBarVisible,
