@@ -31,7 +31,12 @@ export interface ChapterMarkerEntity {
 // "• 12:34 Bar"): strip leading bullets/brackets, match the timestamp, then
 // trim whatever separator follows it before the chapter name.
 const LEADING_PREFIX_RE = /^(?:[-–—•*]+\s*)?[([]?/;
-const TIMESTAMP_RE = /^(?:(\d+):)?(\d{1,2}):(\d{2})[)\]]?(?:(?:\s+|[-–—:|•]+\s*)(.*))?$/;
+// Two-part timestamps are minutes:seconds with any number of minute digits
+// ("123:45" is 2h03m45s, not 12h03m45s); three-part timestamps are
+// hours:minutes:seconds. One alternation keeps the two shapes apart — the
+// old optional-hours group greedily split "123:45" into 12h + 3m.
+const TIMESTAMP_RE =
+  /^(?:(\d+):(\d{1,2}):(\d{2})|(\d+):(\d{2}))[)\]]?(?:(?:\s+|[-–—:|•]+\s*)(.*))?$/;
 const LEADING_SEPARATOR_RE = /^[-–—:|•]+\s*/;
 
 /**
@@ -44,17 +49,27 @@ export function parseTimestamps(input: string): ChapterTimestamp[] {
   for (const rawLine of lines) {
     const cleaned = rawLine.trim().replace(LEADING_PREFIX_RE, '');
     const match = cleaned.match(TIMESTAMP_RE) as
-      | [string, string | undefined, string, string, string | undefined]
+      | [
+          string,
+          string | undefined,
+          string,
+          string,
+          string,
+          string,
+          string | undefined,
+        ]
       | null;
     if (!match) continue;
     const hasHours = match[1] !== undefined;
     const hours = match[1] !== undefined ? Number.parseInt(match[1], 10) : 0;
-    const minutes = Number.parseInt(match[2], 10);
-    const seconds = Number.parseInt(match[3], 10);
+    // Groups 2–3 are set exactly when the hours branch matched, groups 4–5
+    // exactly when the bare-minutes branch did, so the same check picks them.
+    const minutes = Number.parseInt(match[1] !== undefined ? match[2] : match[4], 10);
+    const seconds = Number.parseInt(match[1] !== undefined ? match[3] : match[5], 10);
     if (seconds >= 60 || (hasHours && minutes >= 60)) continue;
 
     const milliseconds = (hours * 3600 + minutes * 60 + seconds) * 1000;
-    const name = (match[4] ?? '').replace(LEADING_SEPARATOR_RE, '').trim();
+    const name = (match[6] ?? '').replace(LEADING_SEPARATOR_RE, '').trim();
     result.push({ time: milliseconds, name });
   }
 

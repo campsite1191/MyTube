@@ -29,6 +29,12 @@ describe('chapters', () => {
         { time: 0, name: 'Intro' },
       ]
     );
+
+    // Three-digit minutes are minutes, not hours: "123:45" is 2h03m45s.
+    assert.deepEqual(parseTimestamps('123:45 Outro\n2:03:45 Long video'), [
+      { time: (123 * 60 + 45) * 1000, name: 'Outro' },
+      { time: (2 * 3600 + 3 * 60 + 45) * 1000, name: 'Long video' },
+    ]);
   });
 
   test('buildChaptersMarkerEntity returns null for missing chapters, single timestamps, or native chapters', () => {
