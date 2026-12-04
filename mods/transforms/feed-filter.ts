@@ -3,6 +3,10 @@
  * offers and unwanted shelves from InnerTube feed payloads before the TV app
  * renders them. Fail-safe by design: anything unrecognised is kept, never
  * hidden, so a YouTube rename can only un-hide, never blank the feed.
+ *
+ * One walk per item: collectFeedItemSignals answers every hide question
+ * (survey, hidden shelf, paid offer, blocked badge) in a single traversal,
+ * so the feed is filtered without re-walking each item four times.
  */
 import type { FeedItem } from '../types/innertube.ts';
 import { compactInPlace, unwrapFeedItem } from '../utils/feed-helpers.ts';
@@ -36,6 +40,7 @@ const SHELF_HEADER_KEYS = [
   'headerRenderer',
   'header',
 ] as const;
+const SHELF_HEADER_KEY_SET = new Set<string>(SHELF_HEADER_KEYS);
 const STANDALONE_HEADER_KEYS = [
   'shelfHeaderRenderer',
   'richShelfHeaderRenderer',
@@ -90,89 +95,10 @@ function isDirectMediaCard(node: Record<string, unknown>): boolean {
   );
 }
 
-function getShelfTitleSources(item: Record<string, unknown>): unknown[] {
-  const sources: unknown[] = [];
-  const visit = (node: Record<string, unknown>, depth: number, insideHeader: boolean): void => {
-    if (depth > 5) return;
-    for (const key of TITLE_FIELD_KEYS) {
-      if (node[key] !== undefined) sources.push(node[key]);
-    }
-    const richContent = readRecordPath(node, 'richSectionRenderer', 'content');
-    if (richContent) {
-      visit(richContent, depth + 1, insideHeader);
-    }
-    const itemSection = readRecordPath(node, 'itemSectionRenderer');
-    if (Array.isArray(itemSection?.contents)) {
-      for (const child of itemSection.contents) {
-        if (isRecord(child) && !isDirectMediaCard(child)) {
-          visit(child, depth + 1, false);
-        }
-      }
-    }
-    if (insideHeader) {
-      for (const key of Object.keys(node)) {
-        if (HEADER_SKIP_KEYS.has(key)) continue;
-        const child = node[key];
-        if (isRecord(child)) visit(child, depth + 1, true);
-      }
-      return;
-    }
-    for (const key of SHELF_HEADER_KEYS) {
-      const child = node[key];
-      if (isRecord(child)) visit(child, depth + 1, HEADER_CONTAINER_KEYS.has(key));
-    }
-  };
-  visit(item, 0, false);
-  return sources;
-}
-
 function isSurveyTitle(titleText: unknown): boolean {
   if (!titleText) return false;
   const normalized = String(titleText).toLowerCase();
   return normalized.includes('help us improve') || normalized.includes('help us make youtube');
-}
-
-/**
- * True when the item is a feedback survey — detected by renderer key names
- * (`*survey*`, `*questionnaire*`) or by a "help us improve YouTube" title.
- */
-export function isSurveyItem(item: FeedItem | null | undefined): boolean {
-  if (!isRecord(item)) return false;
-
-  if (Object.keys(item).some((key) => SURVEY_KEY_RE.test(key))) return true;
-
-  for (const candidate of getShelfTitleSources(item)) {
-    if (isSurveyTitle(readFormattedText(candidate))) {
-      return true;
-    }
-  }
-
-  return false;
-}
-
-/**
- * True when the entry is a bare shelf header with no items of its own (used
- * to spot a hidden shelf's header sitting ahead of its untitled shelf).
- */
-export function isStandaloneHeaderNode(entry: Record<string, unknown>): boolean {
-  return STANDALONE_HEADER_KEYS.some((key) => Boolean(entry[key]));
-}
-
-/**
- * True when the item is a shelf whose title matches the hidden-shelf list.
- * Direct media cards are never shelves, so they are excluded up front.
- */
-export function isHiddenShelf(item: FeedItem | null | undefined): boolean {
-  if (!isRecord(item) || isDirectMediaCard(item)) return false;
-
-  for (const candidate of getShelfTitleSources(item)) {
-    const title = readFormattedText(candidate).replace(/\s+/g, ' ').trim();
-    if (title && HIDDEN_SHELF_TITLE_RE.test(title)) {
-      return true;
-    }
-  }
-
-  return false;
 }
 
 function readBadgeNodeText(node: Record<string, unknown>): string {
@@ -237,56 +163,192 @@ function matchBadgeNode(node: unknown, depth = 0): boolean {
   return false;
 }
 
+/** The four hide-worthy signals for one feed item, collected in one walk. */
+interface FeedItemSignals {
+  survey: boolean;
+  hiddenShelf: boolean;
+  paidOffer: boolean;
+  blockedBadge: boolean;
+}
+
+/**
+ * Walks `target` once and collects every signal shouldHideFeedItem needs.
+ * The walk merges the two traversals the old predicates each did on their
+ * own: the header-scoped title hunt (titles at depth <= 5, via header keys
+ * or inside a header container, plus the richSection/itemSection descents)
+ * and the broad badge hunt (every key except BADGE_SKIP_KEYS, depth <= 10,
+ * badge-keyed children checked by matchBadgeNode). Per-node flags keep each
+ * check on exactly the nodes its old traversal visited: titles are read
+ * only at titleRelevant nodes, survey keys only at the root, badges only at
+ * badgeRelevant nodes. Paid offers are direct path checks, not a walk.
+ * The leaf rules (isBlockedBadge, isSurveyTitle, the shelf-title regex) are
+ * reused, not re-implemented, so the exported predicates below stay thin
+ * wrappers over this one walk. A subtree reached by two paths is visited
+ * twice at most; all signals are booleans, so the extra visit is idempotent.
+ */
+function collectFeedItemSignals(target: FeedItem): FeedItemSignals {
+  const signals: FeedItemSignals = { survey: false, hiddenShelf: false, paidOffer: false, blockedBadge: false };
+  // Direct media cards are never hidden shelves, so the shelf-title signal
+  // is gated on the target shape, as isHiddenShelf did.
+  const isMediaCard = isDirectMediaCard(target);
+
+  // Paid offer: direct path checks, exactly as hasPaidOfferEndpoint did.
+  if (target.tileRenderer?.onSelectCommand?.ypcGetOffersEndpoint) {
+    signals.paidOffer = true;
+  }
+  const onTap: unknown = target.lockupViewModel?.rendererContext?.commandContext?.onTap;
+  if (
+    isRecord(onTap) &&
+    (onTap.ypcGetOffersEndpoint || walkCommands(onTap, (cmd) => Boolean(cmd.ypcGetOffersEndpoint)))
+  ) {
+    signals.paidOffer = true;
+  }
+
+  const visit = (
+    node: unknown,
+    depth: number,
+    insideHeader: boolean,
+    titleRelevant: boolean,
+    badgeRelevant: boolean
+  ): void => {
+    if (!node || typeof node !== 'object' || depth > 10) return;
+
+    if (Array.isArray(node)) {
+      // The title hunt never descends bare arrays (only itemSection contents,
+      // handled explicitly below), so elements lose title relevance here.
+      for (const element of node) {
+        visit(element, depth + 1, insideHeader, false, badgeRelevant);
+      }
+      return;
+    }
+
+    const record = node as Record<string, unknown>;
+
+    // Survey renderer keys live at the top level only.
+    if (depth === 0) {
+      for (const key of Object.keys(record)) {
+        if (SURVEY_KEY_RE.test(key)) signals.survey = true;
+      }
+    }
+
+    // Shelf titles: the same sources the old title hunt collected.
+    if (titleRelevant && depth <= 5) {
+      for (const key of TITLE_FIELD_KEYS) {
+        const candidate = record[key];
+        if (candidate === undefined) continue;
+        if (isSurveyTitle(readFormattedText(candidate))) signals.survey = true;
+        if (!isMediaCard) {
+          const title = readFormattedText(candidate).replace(/\s+/g, ' ').trim();
+          if (title && HIDDEN_SHELF_TITLE_RE.test(title)) signals.hiddenShelf = true;
+        }
+      }
+    }
+
+    // Title-only descents into richSection content and itemSection contents,
+    // exactly as the old title hunt did them.
+    if (titleRelevant) {
+      const richContent = readRecordPath(record, 'richSectionRenderer', 'content');
+      if (richContent) {
+        visit(richContent, depth + 1, insideHeader, true, badgeRelevant);
+      }
+      const itemSection = readRecordPath(record, 'itemSectionRenderer');
+      if (Array.isArray(itemSection?.contents)) {
+        for (const child of itemSection.contents) {
+          if (isRecord(child) && !isDirectMediaCard(child)) {
+            visit(child, depth + 1, false, true, badgeRelevant);
+          }
+        }
+      }
+    }
+
+    // One pass over the node's entries serves both descents: the title
+    // hunt's (inside a header, every key except HEADER_SKIP_KEYS; outside,
+    // only header keys) and the badge hunt's (every key except
+    // BADGE_SKIP_KEYS, with badge-keyed children checked by matchBadgeNode
+    // instead of descended into). A single entries loop also keeps each
+    // property read to one — a getter-backed field (see the [M5] test) must
+    // not be read twice for the same node.
+    for (const [key, child] of Object.entries(record)) {
+      if (!child || typeof child !== 'object') continue;
+      let childInsideHeader = insideHeader;
+      let childTitleRelevant = false;
+      if (titleRelevant) {
+        if (insideHeader) {
+          if (!HEADER_SKIP_KEYS.has(key)) {
+            childTitleRelevant = true;
+            childInsideHeader = true;
+          }
+        } else if (SHELF_HEADER_KEY_SET.has(key)) {
+          childTitleRelevant = true;
+          childInsideHeader = HEADER_CONTAINER_KEYS.has(key);
+        }
+      }
+      let childBadgeRelevant = false;
+      if (badgeRelevant && !BADGE_SKIP_KEYS.has(key)) {
+        if (BADGE_KEY_RE.test(key)) {
+          if (matchBadgeNode(child, 0)) signals.blockedBadge = true;
+        } else {
+          childBadgeRelevant = true;
+        }
+      }
+      if (childTitleRelevant || childBadgeRelevant) {
+        visit(child, depth + 1, childInsideHeader, childTitleRelevant, childBadgeRelevant);
+      }
+    }
+  };
+
+  visit(target, 0, false, true, true);
+  return signals;
+}
+
+/**
+ * True when the item is a feedback survey — detected by renderer key names
+ * (`*survey*`, `*questionnaire*`) or by a "help us improve YouTube" title.
+ * Thin wrapper over the single-pass evaluator.
+ */
+export function isSurveyItem(item: FeedItem | null | undefined): boolean {
+  if (!isRecord(item)) return false;
+  return collectFeedItemSignals(item).survey;
+}
+
+/**
+ * True when the entry is a bare shelf header with no items of its own (used
+ * to spot a hidden shelf's header sitting ahead of its untitled shelf).
+ */
+export function isStandaloneHeaderNode(entry: Record<string, unknown>): boolean {
+  return STANDALONE_HEADER_KEYS.some((key) => Boolean(entry[key]));
+}
+
+/**
+ * True when the item is a shelf whose title matches the hidden-shelf list.
+ * Direct media cards are never shelves, so they are excluded up front.
+ * Thin wrapper over the single-pass evaluator.
+ */
+export function isHiddenShelf(item: FeedItem | null | undefined): boolean {
+  if (!isRecord(item) || isDirectMediaCard(item)) return false;
+  return collectFeedItemSignals(item).hiddenShelf;
+}
+
 /**
  * True when any badge in the item (outside the skipped subtrees) is a
  * blocked paid/members-only badge. Walks at most 10 levels deep.
+ * Thin wrapper over the single-pass evaluator.
  */
 export function hasBlockedBadge(item: FeedItem | null | undefined): boolean {
   const target = unwrapFeedItem(item);
   if (!target) return false;
-
-  const checkBlocked = (node: unknown, depth = 0): boolean => {
-    if (!node || typeof node !== 'object' || depth > 10) return false;
-
-    if (Array.isArray(node)) {
-      for (const element of node) {
-        if (checkBlocked(element, depth + 1)) return true;
-      }
-      return false;
-    }
-
-    const record = node as Record<string, unknown>;
-    for (const [key, child] of Object.entries(record)) {
-      if (BADGE_SKIP_KEYS.has(key) || !child || typeof child !== 'object') continue;
-
-      if (BADGE_KEY_RE.test(key)) {
-        if (matchBadgeNode(child, 0)) return true;
-      } else if (checkBlocked(child, depth + 1)) {
-        return true;
-      }
-    }
-    return false;
-  };
-
-  return checkBlocked(target);
+  return collectFeedItemSignals(target).blockedBadge;
 }
 
 /**
  * True when selecting the item would open a YouTube paid-offer flow
  * (`ypcGetOffersEndpoint`) instead of playing the video.
+ * Thin wrapper over the single-pass evaluator.
  */
 export function hasPaidOfferEndpoint(item: FeedItem | null | undefined): boolean {
   const target = unwrapFeedItem(item);
   if (!target) return false;
-
-  if (target.tileRenderer?.onSelectCommand?.ypcGetOffersEndpoint) {
-    return true;
-  }
-
-  const onTap: unknown = target.lockupViewModel?.rendererContext?.commandContext?.onTap;
-  return isRecord(onTap)
-    ? Boolean(onTap.ypcGetOffersEndpoint) || walkCommands(onTap, (cmd) => Boolean(cmd.ypcGetOffersEndpoint))
-    : false;
+  return collectFeedItemSignals(target).paidOffer;
 }
 
 function isShelfContainer(item: FeedItem): boolean {
@@ -301,7 +363,9 @@ function isShelfContainer(item: FeedItem): boolean {
 
 /**
  * Determines whether a feed item or shelf entry should be filtered out (ads, sign-in nudges,
- * surveys, paid offers, or paid/members-only badges).
+ * surveys, paid offers, or paid/members-only badges). One walk of the item
+ * answers every question; the checks on the item itself (ad slot, nudge,
+ * survey key) are plain property reads.
  */
 export function shouldHideFeedItem(item: FeedItem | null | undefined): boolean {
   if (!isRecord(item)) return false;
@@ -309,16 +373,19 @@ export function shouldHideFeedItem(item: FeedItem | null | undefined): boolean {
 
   if (item.adSlotRenderer || target.adSlotRenderer) return true;
   if (item.feedNudgeRenderer || target.feedNudgeRenderer) return true;
-  if (isSurveyItem(item) || (target !== item && isSurveyItem(target))) return true;
-  if (isHiddenShelf(item) || (target !== item && isHiddenShelf(target))) return true;
+  // A survey key on the wrapper itself: the walk below only sees the
+  // unwrapped target, so the wrapper's own keys need this direct check.
+  if (Object.keys(item).some((key) => SURVEY_KEY_RE.test(key))) return true;
+
+  const signals = collectFeedItemSignals(target);
 
   // A shelf container is never hidden wholesale for one bad badge — its
   // entries are filtered individually by the shelf processing instead.
   if (isShelfContainer(target)) {
-    return false;
+    return signals.survey || signals.hiddenShelf;
   }
 
-  return hasPaidOfferEndpoint(target) || hasBlockedBadge(target);
+  return signals.survey || signals.hiddenShelf || signals.paidOffer || signals.blockedBadge;
 }
 
 /**

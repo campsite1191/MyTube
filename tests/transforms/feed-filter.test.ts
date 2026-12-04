@@ -7,6 +7,7 @@ import {
   hasBlockedBadge,
   hasPaidOfferEndpoint,
   isBlockedBadge,
+  isHiddenShelf,
   isStandaloneHeaderNode,
   isSurveyItem,
   shouldHideFeedItem,
@@ -43,6 +44,18 @@ describe('ads, sign-in nudges, and surveys', () => {
     assert.equal(isSurveyItem({ tileRenderer: { contentId: 'vid-1' } }), false);
     assert.equal(shouldHideFeedItem(null), false);
     assert.equal(shouldHideFeedItem({ badge: { label: 'New' } }), false);
+  });
+
+  test('hides a wrapper carrying a survey key of its own', () => {
+    // The survey key sits on the wrapper, not on the unwrapped content, so
+    // only the direct key check on the item itself can catch it.
+    assert.equal(
+      shouldHideFeedItem({
+        surveyRenderer: {},
+        richItemRenderer: { content: { tileRenderer: { contentId: 'ok' } } },
+      } as FeedItem),
+      true
+    );
   });
 });
 
@@ -116,6 +129,41 @@ describe('paid offers and deep badge scanning', () => {
     };
 
     assert.equal(shouldHideFeedItem(shelf), false);
+  });
+
+  test('ignores badges hidden inside a menu nested in a shelf header', () => {
+    // The badge sits under a menu key inside a header: the single-pass walk
+    // visits the menu for titles but never badge-checks it (BADGE_SKIP_KEYS),
+    // so the members-only badge there must not hide the item.
+    const headerMenuBadge: FeedItem = {
+      shelfRenderer: {
+        headerRenderer: {
+          shelfHeaderRenderer: {
+            title: { simpleText: 'Keep Me' },
+            menu: {
+              menuRenderer: {
+                items: [{ badge: { label: 'Members only' } }],
+              },
+            },
+          },
+        },
+      },
+    } as FeedItem;
+
+    assert.equal(hasBlockedBadge(headerMenuBadge), false);
+    assert.equal(shouldHideFeedItem(headerMenuBadge), false);
+  });
+
+  test('does not treat a media card title as a hidden-shelf title', () => {
+    // The video's own title happens to match a hidden-shelf title, but a
+    // direct media card is never a shelf, so it stays in the feed.
+    const card: FeedItem = {
+      tileRenderer: { contentId: 'v1' },
+      title: { simpleText: 'Channels you watch' },
+    };
+
+    assert.equal(isHiddenShelf(card), false);
+    assert.equal(shouldHideFeedItem(card), false);
   });
 
   test('detects ypcGetOffersEndpoint on tiles and lockupViewModel tap commands', () => {
