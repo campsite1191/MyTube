@@ -182,6 +182,34 @@ describe('chapters', () => {
     assert.equal(markersList.markers[0]?.thumbnailDetails.thumbnails[0]?.width, 1280);
   });
 
+  test('buildChaptersMarkerEntity labels untitled timestamps "Chapter N" by filtered-list index', () => {
+    // The 0:00 duplicate is filtered out before naming, so the bare 0:30
+    // line is Chapter 2, not Chapter 3.
+    const entity = buildChaptersMarkerEntity(
+      {
+        videoDetails: {
+          videoId: 'untitledVid',
+          shortDescription: '0:00\n0:00 Dup\n0:30\n1:00 Named',
+        },
+      },
+      120_000
+    );
+    assert.ok(entity);
+    const markers = (
+      entity.payload.macroMarkersListEntity.markersList as {
+        markers: Array<{ title: { simpleText: string }; startMillis: string }>;
+      }
+    ).markers;
+    assert.deepEqual(
+      markers.map((m) => [m.title.simpleText, m.startMillis]),
+      [
+        ['Chapter 1', '0'],
+        ['Chapter 2', '30000'],
+        ['Named', '60000'],
+      ]
+    );
+  });
+
   test('uses recorded /player duration or lengthText on /next instead of stale preview <video>.duration', (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevDocument = globals.document;

@@ -344,7 +344,9 @@ export function buildChaptersMarkerEntity(
   for (const [i, chapter] of chapters.entries()) {
     const nextChapter = chapters[i + 1];
     const duration = nextChapter ? nextChapter.time - chapter.time : videoDurationMs - chapter.time;
-    markers.push(createMarker(chapter.name, String(chapter.time), String(duration), videoId, i));
+    // Untitled timestamps still seek; label them "Chapter N" (index in the
+    // final filtered list) so the panel never shows a blank row.
+    markers.push(createMarker(chapter.name || `Chapter ${i + 1}`, String(chapter.time), String(duration), videoId, i));
   }
 
   return createMarkerEntity(videoId, markers);
