@@ -255,6 +255,19 @@ describe('return-youtube-dislike', () => {
     );
     assert.doesNotMatch(injectedCss, /:last-child\s*\[idomkey="dislike-button"\]/);
     assert.match(injectedCss, /ytlr-reel-action-bar-button-view-model\[data-tt-count\]\s+yt-formatted-string/);
+    // Shorts counts render below the icon (column), not beside it, so the
+    // count adds no width to the right-edge action bar and cannot push ⋮
+    // off-screen; the old grow-leftward margins are gone too.
+    assert.match(
+      injectedCss,
+      /ytlr-reel-action-bar-button-view-model\[data-tt-count\]\s*\{\s*flex-direction:\s*column\s*!important;\s*gap:\s*0\.375rem;\s*\}/
+    );
+    assert.match(
+      injectedCss,
+      /ytlr-reel-action-bar-button-view-model\[data-tt-count\]::after\s*\{\s*padding-right:\s*0;\s*\}/
+    );
+    assert.doesNotMatch(injectedCss, /margin-left:\s*auto/);
+    assert.doesNotMatch(injectedCss, /margin-right:\s*0\.75rem/);
     assert.doesNotMatch(
       injectedCss,
       /ytlr-reel-action-bar-button-view-model\[data-tt-count\]\s+:is\(yt-icon-button,\s*yt-button-container\)/
@@ -301,6 +314,9 @@ describe('return-youtube-dislike', () => {
 
     const shortLikeBtn = makeShortsBtn();
     const shortDislikeBtn = makeShortsBtn();
+    // A non-vote action-bar button (comment): the labels code never queries
+    // it, so it must stay exactly as YouTube left it — focusable.
+    const shortCommentBtn = makeShortsBtn();
     const overlayEl = { nodeName: 'YTLR-REEL-PLAYER-OVERLAY-RENDERER', isConnected: true };
 
     const signals = new Map<string, AbortSignal | undefined>();
@@ -368,117 +384,21 @@ describe('return-youtube-dislike', () => {
     await new Promise((resolve) => setTimeout(resolve, 15));
 
     assert.equal(shortLikeBtn.dataset.ttCount, '385K');
-    // Shorts buttons keep their counts and stay focusable — D-pad
-    // navigation is left to YouTube's own focus container; activation is
-    // blocked by the click blocker instead of by making them inert.
-    assert.equal(shortLikeBtn.inert, false);
-    assert.equal(shortLikeBtn.attrs.hybridnavfocusable, 'true');
-    assert.equal(shortLikeBtn.attrs.tabindex, '0');
+    // Shorts vote buttons are inert display-only labels, like Watch:
+    // YouTube's own focus container skips inert elements, so focus flows
+    // to the other action-bar buttons instead of landing on a dead button.
+    assert.equal(shortLikeBtn.inert, true);
+    assert.equal(shortLikeBtn.attrs.hybridnavfocusable, 'false');
+    assert.equal(shortLikeBtn.attrs.tabindex, '-1');
     assert.equal(shortDislikeBtn.dataset.ttCount, '3.2K');
-    assert.equal(shortDislikeBtn.inert, false);
-    assert.equal(shortDislikeBtn.attrs.hybridnavfocusable, 'true');
-    assert.equal(shortDislikeBtn.attrs.tabindex, '0');
-  });
-
-  test('Shorts Like/Dislike clicks are blocked while other action-bar buttons still receive them', (t) => {
-    const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevRaf = globals.requestAnimationFrame;
-
-    t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
-    });
-
-    globals.CSSStyleSheet = class {
-      replaceSync(): void {}
-    };
-    globals.requestAnimationFrame = (cb: () => void) => {
-      cb();
-      return 1;
-    };
-    globals.MutationObserver = class {
-      observe(): void {}
-      disconnect(): void {}
-    };
-
-    const makeShortsBtn = (matchesLike: boolean, matchesDislike: boolean) => {
-      const attrs: Record<string, string> = { hybridnavfocusable: 'true', tabindex: '0' };
-      const btn = {
-        dataset: {} as Record<string, string>,
-        inert: false,
-        getAttribute: (name: string) => attrs[name] ?? null,
-        hasAttribute: (name: string) => Object.hasOwn(attrs, name),
-        setAttribute: (name: string, value: string) => {
-          attrs[name] = value;
-        },
-        closest: (selector: string) => (selector === 'ytlr-reel-action-bar-button-view-model' ? btn : null),
-        matches: (selector: string) =>
-          (matchesLike && selector.includes('ytlr-toggle-button-view-model')) ||
-          (matchesDislike && selector.includes('aria-label="Dislike"')),
-        querySelectorAll: () => [],
-        attrs,
-      };
-      return btn;
-    };
-
-    const shortLikeBtn = makeShortsBtn(true, false);
-    const shortDislikeBtn = makeShortsBtn(false, true);
-    const shortCommentBtn = makeShortsBtn(false, false);
-    const overlayEl = { nodeName: 'YTLR-REEL-PLAYER-OVERLAY-RENDERER', isConnected: true };
-
-    let clickHandler: ((event: Event) => void) | null = null;
-    globals.document = {
-      body: { isConnected: true },
-      documentElement: { isConnected: true },
-      adoptedStyleSheets: [] as Array<{ cssText: string }>,
-      addEventListener: (type: string, fn: (event: Event) => void, capture?: boolean) => {
-        if (type === 'click' && capture) clickHandler = fn;
-      },
-      querySelector: (selector: string) => {
-        if (selector === 'ytlr-reel-player-overlay-renderer') return overlayEl;
-        return null;
-      },
-      querySelectorAll: (selector: string) => {
-        if (selector.includes('aria-label="Dislike"')) return [shortDislikeBtn];
-        if (selector.includes('ytlr-toggle-button-view-model')) return [shortLikeBtn];
-        return [];
-      },
-    };
-
-    setShortsOverlayStats('shortBlock1', '10K');
-    assert.ok(clickHandler, 'click blocker installed');
-
-    const dispatchClick = (target: unknown): { prevented: boolean; stopped: boolean } => {
-      let prevented = false;
-      let stopped = false;
-      clickHandler?.({
-        target,
-        preventDefault: () => {
-          prevented = true;
-        },
-        stopPropagation: () => {
-          stopped = true;
-        },
-      } as unknown as Event);
-      return { prevented, stopped };
-    };
-
-    // Pressing Like or Dislike does nothing.
-    assert.deepEqual(dispatchClick(shortLikeBtn), { prevented: true, stopped: true });
-    assert.deepEqual(dispatchClick(shortDislikeBtn), { prevented: true, stopped: true });
-    // Pressing Comment passes through untouched.
-    assert.deepEqual(dispatchClick(shortCommentBtn), { prevented: false, stopped: false });
-    // Clicks outside the action bar pass through too.
-    assert.deepEqual(dispatchClick({ closest: () => null }), { prevented: false, stopped: false });
+    assert.equal(shortDislikeBtn.inert, true);
+    assert.equal(shortDislikeBtn.attrs.hybridnavfocusable, 'false');
+    assert.equal(shortDislikeBtn.attrs.tabindex, '-1');
+    // The comment button was never touched: it stays focusable, so D-pad
+    // navigation can reach it past the inert vote buttons.
+    assert.equal(shortCommentBtn.inert, false);
+    assert.equal(shortCommentBtn.attrs.hybridnavfocusable, 'true');
+    assert.equal(shortCommentBtn.attrs.tabindex, '0');
   });
 
   test('patchTransportFocusSkip wraps prototype-based and own-property transport focus predicates', (t) => {

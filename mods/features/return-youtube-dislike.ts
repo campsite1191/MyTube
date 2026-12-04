@@ -1,7 +1,10 @@
 /**
  * Return YouTube Dislike for TV: live like + RYD dislike counts as display-only labels,
- * rendered via `data-tt-count` + CSS (`::after`); focus is disabled and the transport focus
- * predicate is patched so D-pad navigation skips them instead of landing on a dead button.
+ * rendered via `data-tt-count` + CSS (`::after`); the vote buttons are inert and
+ * non-focusable on Watch and Shorts alike, so D-pad navigation skips them instead of
+ * landing on a dead button (the Watch transport focus predicate is patched for the
+ * same reason). On Shorts the count renders below the icon, so it adds no width to
+ * the right-edge action bar and cannot push the ⋮ button off-screen.
  */
 import {
   getActiveWatchVideoId,
@@ -75,16 +78,15 @@ function installVoteLabelStyles(): void {
         vertical-align: top !important;
         overflow: visible !important;
       }
-      /* The Shorts count target sits in the right-edge action bar, so it
-       * gets no overflow:visible (the count label would paint past the
-       * screen edge) and is right-aligned, so the count grows leftward
-       * into the screen instead of rightward out of it. */
+      /* The Shorts count target sits in the right-edge action bar, so its
+       * count renders BELOW the icon (column) instead of beside it: a row
+       * count widens the button and pushes the ⋮ button off-screen. The
+       * button stays icon-wide, so the bar layout is unchanged. */
       ${SHORTS_COUNT_TARGET} {
         width: auto !important;
         min-width: fit-content !important;
         max-width: none !important;
         vertical-align: top !important;
-        margin-left: auto !important;
       }
       ytlr-watch-default ${VOTE_TARGET}[data-tt-count],
       ${SHORTS_COUNT_TARGET} {
@@ -94,9 +96,12 @@ function installVoteLabelStyles(): void {
         gap: 0;
         vertical-align: top !important;
       }
+      /* Column wins over the shared row direction above: the count stacks
+       * under the icon, the native Shorts layout, so the button adds no
+       * horizontal width to the bar. */
       ${SHORTS_COUNT_TARGET} {
+        flex-direction: column !important;
         gap: 0.375rem;
-        margin-right: 0.75rem !important;
       }
       ${SHORTS_COUNT_TARGET} yt-formatted-string {
         display: none !important;
@@ -115,6 +120,11 @@ function installVoteLabelStyles(): void {
         color: #f1f1f1;
         white-space: nowrap;
         pointer-events: none;
+      }
+      /* In the column layout the count sits under the icon, so it needs no
+       * right padding to clear the icon. */
+      ${SHORTS_COUNT_TARGET}::after {
+        padding-right: 0;
       }
       ytlr-watch-default [idomkey="like-button"][data-tt-count]::after {
         padding-right: 0.75rem;
@@ -266,48 +276,18 @@ function clearShortsOverlayState(): void {
   currentShorts = null;
 }
 
-let shortsVoteClickBlockInstalled = false;
-
-/**
- * Blocks activation of the Shorts Like/Dislike buttons with one document-level
- * capture listener: the buttons stay focusable — D-pad navigation is left
- * entirely to YouTube's own focus container, whose indices our old
- * selection-skipping wrapper could misalign, stranding focus on Like — but
- * a press on them does nothing, so they remain display-only counts. Other
- * action-bar buttons are untouched. Installed once; a no-op without a
- * document.
- */
-function installShortsVoteClickBlock(): void {
-  if (shortsVoteClickBlockInstalled || typeof document === 'undefined') return;
-  if (typeof document.addEventListener !== 'function') return;
-  shortsVoteClickBlockInstalled = true;
-  document.addEventListener(
-    'click',
-    (event) => {
-      const target = event.target as Element | null;
-      const button = target?.closest?.('ytlr-reel-action-bar-button-view-model') ?? null;
-      if (button && (button.matches(SHORTS_LIKE_SELECTOR) || button.matches(SHORTS_DISLIKE_SELECTOR))) {
-        event.preventDefault();
-        event.stopPropagation();
-      }
-    },
-    true
-  );
-}
-
 function applyShortsOverlayLabels(shorts: ShortsOverlayCounts): void {
   if (typeof document === 'undefined') return;
-  // Labels only — no focus changes. The Like/Dislike buttons stay focusable
-  // so D-pad navigation keeps working; activation is blocked by the click
-  // blocker installed in setShortsOverlayStats instead.
-  applyButtonLabels(SHORTS_LIKE_SELECTOR, shorts.likeCount, false);
-  applyButtonLabels(SHORTS_DISLIKE_SELECTOR, shorts.dislikeCount, false);
+  // Like Watch, the Shorts vote buttons are inert display-only labels:
+  // YouTube's own focus container skips inert elements, so focus flows
+  // to the other action-bar buttons (comment, share, …) instead.
+  applyButtonLabels(SHORTS_LIKE_SELECTOR, shorts.likeCount);
+  applyButtonLabels(SHORTS_DISLIKE_SELECTOR, shorts.dislikeCount);
 }
 
 /** Displays like counts from `reel_item_watch` and RYD dislike counts on the Shorts action bar. */
 export function setShortsOverlayStats(videoId: string | null, likeCount: string | null): void {
   if (!videoId) return;
-  installShortsVoteClickBlock();
   const compactLikes = normalizeVoteCount(likeCount);
 
   if (currentShorts?.videoId === videoId) {
