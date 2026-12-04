@@ -8,17 +8,25 @@
 import { t } from '../core/i18n.ts';
 import { buttonRenderer, timelyAction } from '../ui/yt-ui.ts';
 import { isRecord } from '../utils/type-guards.ts';
-import { resolveSegmentActionType, type SponsorBlockSegment } from './sponsorblock.ts';
+import {
+  AUTO_SKIP_CATEGORIES,
+  resolveSegmentActionType,
+  type SponsorBlockCategory,
+  type SponsorBlockSegment,
+} from './sponsorblock.ts';
 
 // ---- SponsorBlock overlay actions (moved verbatim from transforms/player-overlays.ts) ----
 /**
  * Appends one manual-skip timely action per `skip` segment to `target` (the player
  * overlay's timely-actions list), so the viewer can jump past a segment from the
- * on-screen prompt. POI segments are excluded — they get the highlight button instead.
+ * on-screen prompt. POI segments are excluded — they get the highlight button instead —
+ * and auto-skip categories are excluded too: those segments are gone before the
+ * viewer could press anything, so a prompt for them would never be actionable.
  */
 export function appendSponsorBlockTimelyActions(target: unknown[], segments: readonly SponsorBlockSegment[]): void {
   for (const segment of segments) {
     if (resolveSegmentActionType(segment) !== 'skip') continue;
+    if (AUTO_SKIP_CATEGORIES.includes(segment.category as SponsorBlockCategory)) continue;
     target.push(
       timelyAction(
         t('sponsorblock.toasts.skip', { segment: t(`sponsorblock.segments.${segment.category}`) }),

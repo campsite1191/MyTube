@@ -42,6 +42,19 @@ const ENABLED_CATEGORIES: readonly SponsorBlockCategory[] = [
   'poi_highlight',
 ];
 
+/**
+ * Categories skipped automatically when playback enters them — every
+ * skippable range category. `poi_highlight` is a skip-to marker, not a
+ * skip-past range, so it keeps its button instead.
+ */
+export const AUTO_SKIP_CATEGORIES: readonly SponsorBlockCategory[] = [
+  'sponsor',
+  'intro',
+  'outro',
+  'interaction',
+  'selfpromo',
+];
+
 /** Segment category enabled by default. `poi_highlight` is a point-of-interest marker, not a skippable range. */
 export type SponsorBlockCategory = keyof typeof CATEGORY_SPECS;
 
@@ -49,7 +62,7 @@ type CategorySpec = { color: string; opacity?: string };
 const CATEGORY_ENTRIES = Object.entries(CATEGORY_SPECS) as Array<[SponsorBlockCategory, CategorySpec]>;
 
 /** Display style (color/opacity/localized name) for one segment category on the progress bar. */
-export interface SponsorBlockBarType {
+interface SponsorBlockBarType {
   color: string;
   opacity: string;
   name: string;
@@ -154,6 +167,34 @@ class SponsorBlockHandler {
 
   private lastLayoutKey = '';
 
+  /**
+   * Auto-skips segments in `AUTO_SKIP_CATEGORIES` when the playhead enters
+   * one: seeks straight to the segment end, so the viewer never sees a
+   * prompt for it. Only `skip` segments auto-skip; POI markers are points,
+   * not ranges. Runs on `timeupdate` while the video plays. Each segment
+   * skips at most once per video: after an auto-skip, rewinding back into
+   * that segment leaves the playhead alone — the viewer went back on
+   * purpose. The `now < end` check is what stops the seek from
+   * re-triggering itself: after the seek the playhead sits exactly at `end`.
+   */
+  private autoSkipped = new Set<string>();
+
+  private checkAutoSkip(video: HTMLVideoElement): void {
+    const now = video.currentTime;
+    if (!Number.isFinite(now)) return;
+    for (const segment of this.segments) {
+      if (resolveSegmentActionType(segment) !== 'skip') continue;
+      if (!AUTO_SKIP_CATEGORIES.includes(segment.category as SponsorBlockCategory)) continue;
+      if (this.autoSkipped.has(segment.UUID)) continue;
+      const [start, end] = segment.segment;
+      if (now >= start && now < end) {
+        this.autoSkipped.add(segment.UUID);
+        video.currentTime = end;
+        return;
+      }
+    }
+  }
+
   private readonly durationChangeHandler = (): void => {
     const overlay = this.segmentsOverlay;
     if (
@@ -192,6 +233,7 @@ class SponsorBlockHandler {
       onVideo((video) => {
         this.video = video;
         video.addEventListener('durationchange', this.durationChangeHandler, { signal: this.signal });
+        video.addEventListener('timeupdate', () => this.checkAutoSkip(video), { signal: this.signal });
         this.buildOverlay();
       }, this.signal);
       return segments;

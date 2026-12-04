@@ -278,7 +278,9 @@ describe('fetchSponsorBlockSegments', () => {
           {
             videoID: 'raceVid1',
             segments: [
-              { UUID: 'skip1', category: 'sponsor', actionType: 'skip', segment: [15, 30] },
+              // preview, not an enabled category: every enabled skip category
+              // auto-skips now, so preview is the stand-in that still prompts.
+              { UUID: 'skip1', category: 'preview', actionType: 'skip', segment: [15, 30] },
               { UUID: 'poi1', category: 'poi_highlight', actionType: 'poi', segment: [45, 45] },
             ],
           },
@@ -460,6 +462,178 @@ describe('fetchSponsorBlockSegments', () => {
     fetchCalls[2]?.resolve(new Response(JSON.stringify([]), { status: 200 }));
     uninstallSponsorBlock();
     assert.equal(fetchCalls.length, 3);
+  });
+
+  test('auto-skips sponsor/intro/outro/interaction/selfpromo on timeupdate, never skips POI', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevFetch = globals.fetch;
+    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevMutationObserver = globals.MutationObserver;
+
+    const winListeners = new Map<string, Set<() => void>>();
+    const videoListeners = new Map<string, Set<() => void>>();
+    const fakeLocation = { hash: '#/', search: '', pathname: '/' };
+    const fetchCalls: Array<{ url: string; resolve: (resp: Response) => void }> = [];
+    let currentTime = 0;
+
+    t.after(() => {
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      globals.fetch = prevFetch;
+      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
+      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+    });
+
+    globals.CSSStyleSheet = class {
+      cssText = '';
+      replaceSync(text: string): void {
+        this.cssText = text;
+      }
+    };
+    globals.MutationObserver = class {
+      observe(): void {}
+      disconnect(): void {}
+    };
+    globals.window = {
+      location: fakeLocation,
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+    };
+    const trackEl = {
+      classList: { contains: () => false, [Symbol.iterator]: () => [][Symbol.iterator]() },
+      getBoundingClientRect: () => ({ left: 10, top: 5, width: 800, height: 8 }),
+    };
+    const appendedOverlays: Array<{ children: unknown[] }> = [];
+    const hostEl = {
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 20 }),
+      appendChild: (el: { children: unknown[] }) => appendedOverlays.push(el),
+    };
+    const barEl = {
+      isConnected: true,
+      getAttribute: () => 'true',
+      classList: { contains: () => false },
+    };
+    const videoEl = {
+      duration: 60,
+      get currentTime() {
+        return currentTime;
+      },
+      set currentTime(v: number) {
+        currentTime = v;
+      },
+      addEventListener: (type: string, fn: () => void, opts?: { signal?: AbortSignal }) => {
+        if (opts?.signal?.aborted) return;
+        const set = videoListeners.get(type) ?? new Set();
+        set.add(fn);
+        videoListeners.set(type, set);
+        opts?.signal?.addEventListener('abort', () => set.delete(fn), { once: true });
+      },
+    };
+    globals.document = {
+      body: {},
+      documentElement: {},
+      adoptedStyleSheets: [],
+      createElement: () => {
+        const children: unknown[] = [];
+        return {
+          classList: { add: () => {} },
+          style: { display: '', setProperty: () => {} },
+          children,
+          append: (...els: unknown[]) => children.push(...els),
+          replaceChildren: (...els: unknown[]) => {
+            children.length = 0;
+            children.push(...els);
+          },
+          remove: () => {},
+        };
+      },
+      querySelector: (sel: string) => {
+        if (sel === 'video') return videoEl;
+        if (sel.includes('slider')) return trackEl;
+        if (sel === 'ytlr-redux-connect-ytlr-progress-bar') return hostEl;
+        if (sel === 'ytlr-progress-bar') return barEl;
+        return null;
+      },
+    };
+    globals.fetch = ((url: unknown) =>
+      new Promise<Response>((resolve) => {
+        fetchCalls.push({ url: String(url), resolve });
+      })) as typeof fetch;
+
+    const uninstallSponsorBlock = installSponsorBlock();
+    t.after(uninstallSponsorBlock);
+
+    fakeLocation.hash = '#/shorts/autoSkip1';
+    for (const fn of winListeners.get('hashchange') ?? []) fn();
+    await waitFor(() => fetchCalls.length === 1);
+    fetchCalls[0]?.resolve(
+      new Response(
+        JSON.stringify([
+          {
+            videoID: 'autoSkip1',
+            segments: [
+              { UUID: 'k1', category: 'sponsor', actionType: 'skip', segment: [5, 15] },
+              { UUID: 'k2', category: 'interaction', actionType: 'skip', segment: [30, 40] },
+              { UUID: 'k3', category: 'poi_highlight', actionType: 'poi', segment: [50, 50] },
+              { UUID: 'k4', category: 'outro', actionType: 'skip', segment: [55, 58] },
+              { UUID: 'k5', category: 'preview', actionType: 'skip', segment: [20, 25] },
+            ],
+          },
+        ]),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    // Bars mounting proves the video is bound and the timeupdate watcher is registered.
+    await waitFor(() => appendedOverlays.length === 1);
+    const fireTimeupdate = (): void => {
+      for (const fn of videoListeners.get('timeupdate') ?? []) fn();
+    };
+
+    currentTime = 10;
+    fireTimeupdate();
+    assert.equal(currentTime, 15, 'sponsor auto-skips to its end');
+
+    // Rewinding into the already-skipped segment must not skip it again.
+    currentTime = 10;
+    fireTimeupdate();
+    assert.equal(currentTime, 10, 'rewound into a skipped segment, no re-skip');
+
+    currentTime = 35;
+    fireTimeupdate();
+    assert.equal(currentTime, 40, 'interaction auto-skips to its end');
+
+    currentTime = 2;
+    fireTimeupdate();
+    assert.equal(currentTime, 2, 'no segment, no skip');
+
+    currentTime = 22;
+    fireTimeupdate();
+    assert.equal(currentTime, 22, 'preview is not an auto-skip category');
+
+    currentTime = 15;
+    fireTimeupdate();
+    assert.equal(currentTime, 15, 'already at the segment end, no re-skip');
+
+    currentTime = 50;
+    fireTimeupdate();
+    assert.equal(currentTime, 50, 'POI is a marker, not a range to skip');
+
+    currentTime = 56;
+    fireTimeupdate();
+    assert.equal(currentTime, 58, 'outro auto-skips to its end');
+
+    currentTime = Number.NaN;
+    fireTimeupdate();
+    assert.ok(Number.isNaN(currentTime), 'non-finite time never seeks');
   });
 
   test('handles A->B /next-before-hashchange race, durationchange bar rescaling, host re-attach, waitingForTrack, and errors', async (t) => {
