@@ -11,8 +11,6 @@
 import { getActiveWatchVideoId } from '../core/lifecycle.ts';
 import { injectCss } from '../core/styles.ts';
 import { dispatchYttvCommand } from '../core/yttv-bridge.ts';
-import { appendSponsorBlockHighlightButton } from './sponsorblock-actions.ts';
-import { onSponsorBlockSegmentsReady } from './sponsorblock.ts';
 import {
   hasReportOrFeedbackEndpointNode,
   isReportOrFeedbackIcon,
@@ -20,6 +18,8 @@ import {
   readFormattedText,
 } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
+import { onSponsorBlockSegmentsReady } from './sponsorblock.ts';
+import { appendSponsorBlockHighlightButton } from './sponsorblock-actions.ts';
 
 /** Renderer keys that can hold a list of transport buttons; all are filtered for unwanted buttons. */
 export const TRANSPORT_BUTTON_LIST_KEYS = ['promotedActions', 'actions', 'buttons', 'engagementActions'] as const;

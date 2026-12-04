@@ -117,11 +117,7 @@ function setFormattedTitle(
  * scoped to the tile, so this is cheap — the expensive part is finding the
  * tile, which the flush does once per batch (see below).
  */
-function applyMountedDeArrowDomToElement(
-  thumb: HTMLElement,
-  title: string | null,
-  thumbnailUrl: string | null
-): void {
+function applyMountedDeArrowDomToElement(thumb: HTMLElement, title: string | null, thumbnailUrl: string | null): void {
   const card = thumb.closest?.('ytlr-tile-renderer, yt-lockup-view-model') ?? null;
   if (title && card) {
     const titleEl = card.querySelector<HTMLElement>(
