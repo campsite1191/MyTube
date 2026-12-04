@@ -193,20 +193,39 @@ export function addLongPress(items: FeedItem[]): void {
         restoreFeedbackMenuItems(item, menuItems);
       }
 
+      // The long-press command lives on the tile itself, or under the
+      // lockup's renderer context; either shape can carry the showMenuCommand.
+      const onLongPress = item.tileRenderer
+        ? item.tileRenderer.onLongPressCommand
+        : item.lockupViewModel?.rendererContext?.commandContext?.onLongPress;
       let hasShowMenuCmd = false;
-      walkCommands(item.tileRenderer?.onLongPressCommand, (n) => {
+      walkCommands(onLongPress, (n) => {
         if (n.showMenuCommand) {
           hasShowMenuCmd = true;
           return true;
         }
         return false;
       });
-      // A tile with menu items but no showMenuCommand can't open its menu on
-      // long-press; synthesise one from the contentId.
+      // A tile or lockup with menu items but no showMenuCommand can't open
+      // its menu on long-press; synthesise one from the contentId.
       if (item.tileRenderer && !hasShowMenuCmd && item.tileRenderer.contentId) {
         item.tileRenderer.onLongPressCommand = {
           showMenuCommand: { contentId: item.tileRenderer.contentId } as unknown as InnertubeCommand['showMenuCommand'],
         };
+      } else if (item.lockupViewModel && !hasShowMenuCmd && item.lockupViewModel.contentId) {
+        // The lockup command needs the innertubeCommand wrapper (same shape
+        // the fallback path uses); without a command context there is
+        // nowhere to attach it, so the menu is left command-less.
+        const commandContext = item.lockupViewModel.rendererContext?.commandContext;
+        if (commandContext) {
+          commandContext.onLongPress = {
+            innertubeCommand: {
+              showMenuCommand: {
+                contentId: item.lockupViewModel.contentId,
+              } as unknown as InnertubeCommand['showMenuCommand'],
+            },
+          };
+        }
       }
       continue;
     }
@@ -239,9 +258,13 @@ export function addLongPress(items: FeedItem[]): void {
     if (tr) {
       tr.onLongPressCommand = data;
     } else if (lv) {
-      (lv.rendererContext as { commandContext: { onLongPress?: unknown } }).commandContext.onLongPress = {
-        innertubeCommand: data,
-      };
+      // Guard the attach: reaching here normally requires the command
+      // context (it supplied onTap above), but never assume it — without
+      // one there is nowhere to put the menu, so the item is skipped.
+      const commandContext = lv.rendererContext?.commandContext;
+      if (commandContext) {
+        commandContext.onLongPress = { innertubeCommand: data };
+      }
     }
   }
 }

@@ -168,6 +168,82 @@ describe('text, command, menu, and channel extraction helpers', () => {
     assert.deepEqual(getExistingMenuItemLists(null), []);
   });
 
+  test('getExistingMenuItemLists collects a lockup standalone menu', () => {
+    const sharedMenuItems = [{ menuServiceItemRenderer: { serviceEndpoint: { id: 9 } } }];
+    const standaloneMenuLockup: FeedItem = {
+      lockupViewModel: {
+        contentId: 'lm1',
+        menu: {
+          menuRenderer: {
+            items: sharedMenuItems,
+          },
+        },
+      },
+    };
+    const bothMenusLockup: FeedItem = {
+      lockupViewModel: {
+        contentId: 'lm2',
+        menu: {
+          menuRenderer: {
+            items: sharedMenuItems,
+          },
+        },
+        rendererContext: {
+          commandContext: {
+            onLongPress: {
+              innertubeCommand: {
+                showMenuCommand: {
+                  menu: {
+                    menuRenderer: {
+                      items: sharedMenuItems,
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const twoListsLockup: FeedItem = {
+      lockupViewModel: {
+        contentId: 'lm3',
+        menu: {
+          menuRenderer: {
+            items: [{ menuServiceItemRenderer: { serviceEndpoint: { id: 10 } } }],
+          },
+        },
+        rendererContext: {
+          commandContext: {
+            onLongPress: {
+              innertubeCommand: {
+                showMenuCommand: {
+                  menu: {
+                    menuRenderer: {
+                      items: [{ menuServiceItemRenderer: { serviceEndpoint: { id: 11 } } }],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const menuWithoutItems: FeedItem = {
+      lockupViewModel: {
+        contentId: 'lm4',
+        menu: { menuRenderer: {} },
+      },
+    };
+    assert.equal(getExistingMenuItemLists(standaloneMenuLockup).length, 1);
+    // Same array reachable via both the standalone menu and the
+    // long-press command is de-duplicated to one list.
+    assert.equal(getExistingMenuItemLists(bothMenusLockup).length, 1);
+    assert.equal(getExistingMenuItemLists(twoListsLockup).length, 2);
+    assert.deepEqual(getExistingMenuItemLists(menuWithoutItems), []);
+  });
+
   test('covers extractCustomAction and report/feedback classification helpers', () => {
     assert.equal(extractCustomAction(null), null);
     assert.deepEqual(extractCustomAction({ customAction: { action: 'DIRECT', parameters: { x: 1 } } }), {

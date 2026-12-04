@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 
 import { addLongPress } from '../../mods/transforms/long-press.ts';
 import type { FeedItem } from '../../mods/types/innertube.ts';
+import { getExistingMenuItemLists } from '../../mods/utils/innertube-ast.ts';
 
 describe('addLongPress', () => {
   test('prunes playlist/queue clutter, normalizes text, restores feedback actions, and generates fallback menus', () => {
@@ -245,5 +246,189 @@ describe('addLongPress', () => {
       )?.menuServiceItemRenderer?.text?.runs?.[0]?.text,
       'Not interested'
     );
+  });
+
+  test('synthesises a showMenuCommand for lockups with menus, and never throws without a command context', () => {
+    const menuLockupNoShow: FeedItem = {
+      lockupViewModel: {
+        contentId: 'lv-menu-1',
+        contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+        menu: {
+          menuRenderer: {
+            items: [
+              { menuServiceItemRenderer: { text: { simpleText: 'save to watch later' } } },
+              {
+                menuNavigationItemRenderer: {
+                  text: { simpleText: 'Save to playlist' },
+                  navigationEndpoint: { addToPlaylistEndpoint: {} },
+                },
+              },
+            ],
+          },
+        },
+        rendererContext: {
+          commandContext: {
+            onLongPress: {
+              innertubeCommand: {
+                showEngagementPanelEndpoint: {
+                  identifier: { tag: 'lv-panel' },
+                  globalConfiguration: { params: 'lv-params' },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const menuLockupNoContext: FeedItem = {
+      lockupViewModel: {
+        contentId: 'lv-menu-2',
+        contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+        menu: {
+          menuRenderer: {
+            items: [{ menuServiceItemRenderer: { text: { simpleText: 'save to watch later' } } }],
+          },
+        },
+      },
+    };
+    const menuLockupHasShow: FeedItem = {
+      lockupViewModel: {
+        contentId: 'lv-menu-3',
+        contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+        rendererContext: {
+          commandContext: {
+            onLongPress: {
+              innertubeCommand: {
+                showMenuCommand: {
+                  menu: {
+                    menuRenderer: {
+                      items: [{ menuServiceItemRenderer: { text: { simpleText: 'keep me' } } }],
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const menuLockupEmptyContext: FeedItem = {
+      lockupViewModel: {
+        contentId: 'lv-menu-4',
+        contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+        menu: {
+          menuRenderer: {
+            items: [{ menuServiceItemRenderer: { text: { simpleText: 'save to watch later' } } }],
+          },
+        },
+        rendererContext: {},
+      },
+    };
+    const menuLockupEmptyCommandContext: FeedItem = {
+      lockupViewModel: {
+        contentId: 'lv-menu-5',
+        contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+        menu: {
+          menuRenderer: {
+            items: [{ menuServiceItemRenderer: { text: { simpleText: 'save to watch later' } } }],
+          },
+        },
+        rendererContext: { commandContext: {} },
+      },
+    };
+    const menuLockupNoContentId: FeedItem = {
+      lockupViewModel: {
+        contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+        menu: {
+          menuRenderer: {
+            items: [{ menuServiceItemRenderer: { text: { simpleText: 'save to watch later' } } }],
+          },
+        },
+        rendererContext: {
+          commandContext: {
+            onLongPress: {
+              innertubeCommand: {
+                showEngagementPanelEndpoint: {
+                  identifier: { tag: 'lv-panel-5' },
+                  globalConfiguration: { params: 'lv-params-5' },
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    const fallbackLockupNoContext: FeedItem = {
+      lockupViewModel: {
+        contentId: 'lv-fallback-6',
+        contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+        contentImage: {
+          thumbnailViewModel: {
+            image: { sources: [{ url: 'https://i.ytimg.com/vi/lv-fallback-6/hq720.jpg', width: 1280, height: 720 }] },
+          },
+        },
+        metadata: { lockupMetadataViewModel: { title: { content: 'No Context Video' } } },
+      },
+    };
+
+    addLongPress([
+      menuLockupNoShow,
+      menuLockupNoContext,
+      menuLockupHasShow,
+      menuLockupEmptyContext,
+      menuLockupEmptyCommandContext,
+      menuLockupNoContentId,
+      fallbackLockupNoContext,
+    ]);
+
+    // Menu cleaned (playlist pruned, label normalised, feedback restored)
+    // and a showMenuCommand synthesised under the innertubeCommand wrapper.
+    const noShowItems = getExistingMenuItemLists(menuLockupNoShow)[0] ?? [];
+    assert.equal(noShowItems.length, 3);
+    assert.equal(
+      (noShowItems[0] as { menuServiceItemRenderer?: { text?: { simpleText?: string } } })?.menuServiceItemRenderer
+        ?.text?.simpleText,
+      'Save to Watch later'
+    );
+    assert.deepEqual(menuLockupNoShow.lockupViewModel?.rendererContext?.commandContext?.onLongPress, {
+      innertubeCommand: { showMenuCommand: { contentId: 'lv-menu-1' } },
+    });
+
+    // No command context to attach to: the menu is still cleaned, nothing
+    // is attached, and nothing throws.
+    const noContextItems = getExistingMenuItemLists(menuLockupNoContext)[0] ?? [];
+    assert.equal(noContextItems.length, 1);
+    assert.equal(
+      (noContextItems[0] as { menuServiceItemRenderer?: { text?: { simpleText?: string } } })?.menuServiceItemRenderer
+        ?.text?.simpleText,
+      'Save to Watch later'
+    );
+    assert.equal(menuLockupNoContext.lockupViewModel?.rendererContext, undefined);
+    assert.deepEqual(menuLockupEmptyContext.lockupViewModel?.rendererContext, {});
+    const noContentIdCmd = menuLockupNoContentId.lockupViewModel?.rendererContext?.commandContext?.onLongPress as
+      | Record<string, unknown>
+      | undefined;
+    assert.equal(noContentIdCmd?.showMenuCommand, undefined);
+
+    // An existing showMenuCommand is left alone.
+    assert.deepEqual(menuLockupHasShow.lockupViewModel?.rendererContext?.commandContext?.onLongPress, {
+      innertubeCommand: {
+        showMenuCommand: {
+          menu: {
+            menuRenderer: {
+              items: [{ menuServiceItemRenderer: { text: { simpleText: 'keep me' } } }],
+            },
+          },
+        },
+      },
+    });
+
+    // An empty command context still takes the synthesised command.
+    assert.deepEqual(menuLockupEmptyCommandContext.lockupViewModel?.rendererContext?.commandContext?.onLongPress, {
+      innertubeCommand: { showMenuCommand: { contentId: 'lv-menu-5' } },
+    });
+
+    // Fallback path without a command context: skipped, not thrown.
+    assert.equal(fallbackLockupNoContext.lockupViewModel?.rendererContext, undefined);
   });
 });

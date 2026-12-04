@@ -137,6 +137,13 @@ export function getExistingMenuItemLists(item: FeedItem | null | undefined): Arr
     }
     collectMenuItems(target.tileRenderer.onLongPressCommand);
   } else if (target.lockupViewModel) {
+    // A lockup can carry its menu standalone (like a tile's `menu`), apart
+    // from the long-press command — collect it too, so the menu is cleaned
+    // and a missing showMenuCommand can be synthesised for it.
+    const lockupMenuRenderer = readRecordPath(target.lockupViewModel.menu, 'menuRenderer');
+    if (Array.isArray(lockupMenuRenderer?.items)) {
+      lists.push(lockupMenuRenderer.items as Array<Record<string, unknown>>);
+    }
     collectMenuItems(target.lockupViewModel.rendererContext?.commandContext?.onLongPress);
   }
 
