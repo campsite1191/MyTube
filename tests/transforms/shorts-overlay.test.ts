@@ -664,6 +664,28 @@ describe('shorts-overlay', () => {
         },
       };
       assert.equal(enrichShortsPlayerOverlay(payload), true);
+      // The action-bar side must find the same Like button through the
+      // shared lookup: a Dislike button is inserted after Like and the Like
+      // count title is lifted. If the two lookups ever diverge, either this
+      // or the DeArrow title replacement below fails.
+      const barButtons = (
+        payload.overlay as {
+          reelPlayerOverlayRenderer: {
+            buttonBar: {
+              reelActionBarViewModel: {
+                buttonViewModels: Array<{
+                  reelActionBarButtonViewModel?: {
+                    buttonViewModel?: { buttonViewModel?: { iconName?: string } };
+                  };
+                }>;
+              };
+            };
+          };
+        }
+      ).reelPlayerOverlayRenderer.buttonBar.reelActionBarViewModel.buttonViewModels;
+      assert.equal(barButtons.length, 3);
+      assert.equal(barButtons[1]?.reelActionBarButtonViewModel?.buttonViewModel?.buttonViewModel?.iconName, 'DISLIKE');
+      assert.equal('title' in likeBtn, false);
       await waitForReelTitle(payload, 'Auth DeArrow Title');
       assert.deepEqual(readReelTitleRuns(payload), [
         { text: 'Auth DeArrow Title' },

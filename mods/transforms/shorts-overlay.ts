@@ -26,6 +26,46 @@ export {
   formatShortsViewCount,
 };
 
+/** Reads the reel action bar's button list, or undefined when the bar is absent. */
+function readActionBarButtons(payload: Record<string, unknown>): unknown[] | undefined {
+  const bar = readRecordPath(payload, 'overlay', 'reelPlayerOverlayRenderer', 'buttonBar', 'reelActionBarViewModel');
+  return bar && Array.isArray(bar.buttonViewModels) ? bar.buttonViewModels : undefined;
+}
+
+/** The Like toggle button of one action-bar button, with its videoId. */
+interface ShortsLikeButton {
+  /** The Like toggle's default view model (carries the count title and endpoint). */
+  toggleButton: Record<string, unknown>;
+  /** The videoId from the Like endpoint, or null when missing/invalid. */
+  videoId: string | null;
+}
+
+/**
+ * Reads the Like toggle button out of one action-bar button's view model,
+ * plus the videoId from its Like endpoint (auth-wrapped or direct). Returns
+ * null when the button has no Like toggle. Shared by the action-bar
+ * enrichment and the reel-videoId lookup so the two can never drift apart.
+ */
+function readShortsLikeButton(buttonViewModel: Record<string, unknown>): ShortsLikeButton | null {
+  const toggleBtn = readRecordPath(
+    buttonViewModel,
+    'likeButtonViewModel',
+    'toggleButtonViewModel',
+    'toggleButtonViewModel',
+    'defaultButtonViewModel',
+    'buttonViewModel'
+  );
+  if (!toggleBtn) return null;
+  const onTap = readRecordPath(toggleBtn, 'onTap', 'innertubeCommand');
+  const authTarget = readRecordPath(onTap, 'authDeterminedCommand', 'authenticatedCommand', 'likeEndpoint', 'target');
+  const directTarget = readRecordPath(onTap, 'likeEndpoint', 'target');
+  const idVal = authTarget?.videoId ?? directTarget?.videoId;
+  return {
+    toggleButton: toggleBtn,
+    videoId: typeof idVal === 'string' && VIDEO_ID_RE.test(idVal) ? idVal : null,
+  };
+}
+
 /**
  * Adds a Dislike button after Like (when YouTube ships none), lifts the like
  * count out of the Like button's title and hands it to Return YouTube
@@ -33,8 +73,7 @@ export {
  * Returns true when the action bar was changed.
  */
 function enrichShortsActionBar(payload: Record<string, unknown>): boolean {
-  const bar = readRecordPath(payload, 'overlay', 'reelPlayerOverlayRenderer', 'buttonBar', 'reelActionBarViewModel');
-  const buttons = bar && Array.isArray(bar.buttonViewModels) ? bar.buttonViewModels : undefined;
+  const buttons = readActionBarButtons(payload);
   if (!buttons) return false;
 
   let videoId: string | null = null;
@@ -49,16 +88,10 @@ function enrichShortsActionBar(payload: Record<string, unknown>): boolean {
     if (inner?.accessibilityText === 'Dislike' || inner?.iconName === 'DISLIKE') {
       hasDislike = true;
     }
-    const toggleBtn = readRecordPath(
-      btn,
-      'likeButtonViewModel',
-      'toggleButtonViewModel',
-      'toggleButtonViewModel',
-      'defaultButtonViewModel',
-      'buttonViewModel'
-    );
-    if (toggleBtn) {
+    const like = readShortsLikeButton(btn);
+    if (like) {
       likeIndex = i;
+      const toggleBtn = like.toggleButton;
       if (typeof toggleBtn.title === 'string' && toggleBtn.title.trim()) {
         likeCount = toggleBtn.title.trim();
         delete toggleBtn.title;
@@ -74,18 +107,8 @@ function enrichShortsActionBar(payload: Record<string, unknown>): boolean {
       if (toggledBtn && 'title' in toggledBtn) {
         delete toggledBtn.title;
       }
-      const onTap = readRecordPath(toggleBtn, 'onTap', 'innertubeCommand');
-      const authTarget = readRecordPath(
-        onTap,
-        'authDeterminedCommand',
-        'authenticatedCommand',
-        'likeEndpoint',
-        'target'
-      );
-      const directTarget = readRecordPath(onTap, 'likeEndpoint', 'target');
-      const idVal = authTarget?.videoId ?? directTarget?.videoId;
-      if (typeof idVal === 'string' && VIDEO_ID_RE.test(idVal)) {
-        videoId = idVal;
+      if (like.videoId) {
+        videoId = like.videoId;
       }
     }
   }
@@ -116,29 +139,16 @@ function enrichShortsActionBar(payload: Record<string, unknown>): boolean {
 
 /**
  * Reads the currently playing Short's videoId from the reel action bar's Like
- * button (same lookup `enrichShortsActionBar` uses for overlay stats).
+ * button, via the same shared lookup the action-bar enrichment uses.
  */
 function extractReelVideoId(payload: Record<string, unknown>): string | null {
-  const bar = readRecordPath(payload, 'overlay', 'reelPlayerOverlayRenderer', 'buttonBar', 'reelActionBarViewModel');
-  const buttons = bar && Array.isArray(bar.buttonViewModels) ? bar.buttonViewModels : undefined;
+  const buttons = readActionBarButtons(payload);
   if (!buttons) return null;
   for (const button of buttons) {
     const btn = readRecordPath(button, 'reelActionBarButtonViewModel', 'buttonViewModel');
     if (!btn) continue;
-    const toggleBtn = readRecordPath(
-      btn,
-      'likeButtonViewModel',
-      'toggleButtonViewModel',
-      'toggleButtonViewModel',
-      'defaultButtonViewModel',
-      'buttonViewModel'
-    );
-    if (!toggleBtn) continue;
-    const onTap = readRecordPath(toggleBtn, 'onTap', 'innertubeCommand');
-    const authTarget = readRecordPath(onTap, 'authDeterminedCommand', 'authenticatedCommand', 'likeEndpoint', 'target');
-    const directTarget = readRecordPath(onTap, 'likeEndpoint', 'target');
-    const idVal = authTarget?.videoId ?? directTarget?.videoId;
-    if (typeof idVal === 'string' && VIDEO_ID_RE.test(idVal)) return idVal;
+    const videoId = readShortsLikeButton(btn)?.videoId;
+    if (videoId) return videoId;
   }
   return null;
 }
@@ -283,7 +293,10 @@ function requestReelDeArrowTitle(videoId: string, titleObj: Record<string, unkno
  * views & upload time onto the Shorts player header, and adds Like/Dislike
  * counts to the Shorts action bar.
  */
-// TODO(perf): Keep object shapes stable for V8 — the runs-array mutation here can deopt; prefer consistent shapes.
+// The title mutations below (and in `setReelTitle`) change a title object's
+// shape at most once per freshly parsed payload, outside any hot loop, so
+// there is no V8 deopt to chase — and the `delete` stays, because a stale
+// `simpleText` would win over `runs` in readers that check it first.
 export function enrichShortsPlayerOverlay(payload: unknown): boolean {
   if (suppressOverlayEnrichmentCount > 0 || !isRecord(payload)) return false;
   const updated = enrichShortsActionBar(payload);
