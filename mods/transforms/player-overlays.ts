@@ -5,7 +5,8 @@
  */
 import { dispatchYttvCommand } from '../core/yttv-bridge.ts';
 import { normalizeVoteCount, setWatchLikeCount } from '../features/return-youtube-dislike.ts';
-import { appendSponsorBlockTimelyActions, onSponsorBlockSegmentsReady } from '../features/sponsorblock.ts';
+import { appendSponsorBlockTimelyActions } from '../features/sponsorblock-actions.ts';
+import { onSponsorBlockSegmentsReady } from '../features/sponsorblock.ts';
 import {
   extractPayloadVideoId,
   getTransportControlsRenderer,

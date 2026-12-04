@@ -8,7 +8,6 @@ import {
   computeSha256HexPrefix,
   fetchSponsorBlockSegments,
   getActiveSponsorBlockSegments,
-  handleSponsorBlockSkipAction,
   installSponsorBlock,
   onSponsorBlockSegmentsReady,
 } from '../../mods/features/sponsorblock.ts';
@@ -300,6 +299,167 @@ describe('fetchSponsorBlockSegments', () => {
     fakeLocation.hash = '#/';
     for (const fn of winListeners.get('hashchange') ?? []) fn();
     assert.equal(getActiveSponsorBlockSegments().length, 0);
+  });
+
+  test('installSponsorBlock fetches segments and draws bars for each Short, bars only', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevFetch = globals.fetch;
+    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevMutationObserver = globals.MutationObserver;
+
+    const winListeners = new Map<string, Set<() => void>>();
+    const fakeLocation = { hash: '#/', search: '', pathname: '/' };
+    const fetchCalls: Array<{ url: string; resolve: (resp: Response) => void }> = [];
+
+    t.after(() => {
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      globals.fetch = prevFetch;
+      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
+      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+    });
+
+    globals.CSSStyleSheet = class {
+      cssText = '';
+      replaceSync(text: string): void {
+        this.cssText = text;
+      }
+    };
+    globals.MutationObserver = class {
+      observe(): void {}
+      disconnect(): void {}
+    };
+    globals.window = {
+      location: fakeLocation,
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+    };
+    const trackEl = {
+      classList: { contains: () => false, [Symbol.iterator]: () => [][Symbol.iterator]() },
+      getBoundingClientRect: () => ({ left: 10, top: 5, width: 800, height: 8 }),
+    };
+    const appendedOverlays: Array<{ children: unknown[] }> = [];
+    const hostEl = {
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 20 }),
+      appendChild: (el: { children: unknown[] }) => appendedOverlays.push(el),
+    };
+    const barEl = {
+      isConnected: true,
+      getAttribute: () => 'true',
+      classList: { contains: () => false },
+    };
+    const videoEl = {
+      duration: 60,
+      addEventListener: () => {},
+    };
+    globals.document = {
+      body: {},
+      documentElement: {},
+      adoptedStyleSheets: [],
+      createElement: () => {
+        const children: unknown[] = [];
+        return {
+          classList: { add: () => {} },
+          style: { display: '', setProperty: () => {} },
+          children,
+          append: (...els: unknown[]) => children.push(...els),
+          replaceChildren: (...els: unknown[]) => {
+            children.length = 0;
+            children.push(...els);
+          },
+          remove: () => {},
+        };
+      },
+      querySelector: (sel: string) => {
+        if (sel === 'video') return videoEl;
+        if (sel.includes('slider')) return trackEl;
+        if (sel === 'ytlr-redux-connect-ytlr-progress-bar') return hostEl;
+        if (sel === 'ytlr-progress-bar') return barEl;
+        return null;
+      },
+    };
+    globals.fetch = ((url: unknown) =>
+      new Promise<Response>((resolve) => {
+        fetchCalls.push({ url: String(url), resolve });
+      })) as typeof fetch;
+
+    const uninstallSponsorBlock = installSponsorBlock();
+    t.after(uninstallSponsorBlock);
+
+    // First short: fetch goes out for its hash prefix and the bars mount.
+    const hash1 = await computeSha256HexPrefix('shortVid1', 4);
+    fakeLocation.hash = '#/shorts/shortVid1';
+    for (const fn of winListeners.get('hashchange') ?? []) fn();
+    await waitFor(() => fetchCalls.length === 1);
+    assert.ok(fetchCalls[0]?.url.includes(`/skipSegments/${hash1}`));
+
+    fetchCalls[0]?.resolve(
+      new Response(
+        JSON.stringify([
+          {
+            videoID: 'shortVid1',
+            segments: [
+              { UUID: 's1', category: 'sponsor', actionType: 'skip', segment: [5, 15] },
+              { UUID: 's2', category: 'intro', actionType: 'skip', segment: [0, 3] },
+            ],
+          },
+        ]),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    await waitFor(() => appendedOverlays.length === 1);
+    assert.equal(appendedOverlays[0]?.children.length, 2);
+    // Shorts stay out of the Watch-only bookkeeping: no timely actions or
+    // highlight button can consume these segments.
+    assert.equal(getActiveSponsorBlockSegments('shortVid1').length, 0);
+
+    // Swipe to the next short: a fresh fetch and a fresh overlay for it.
+    const hash2 = await computeSha256HexPrefix('shortVid2', 4);
+    fakeLocation.hash = '#/shorts/shortVid2';
+    for (const fn of winListeners.get('hashchange') ?? []) fn();
+    await waitFor(() => fetchCalls.length === 2);
+    assert.ok(fetchCalls[1]?.url.includes(`/skipSegments/${hash2}`));
+
+    fetchCalls[1]?.resolve(
+      new Response(
+        JSON.stringify([
+          {
+            videoID: 'shortVid2',
+            segments: [{ UUID: 's3', category: 'sponsor', actionType: 'skip', segment: [10, 20] }],
+          },
+        ]),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    await waitFor(() => appendedOverlays.length === 2);
+    assert.equal(appendedOverlays[1]?.children.length, 1);
+
+    // Re-emitting the same Shorts route does not re-fetch.
+    for (const fn of winListeners.get('hashchange') ?? []) fn();
+    await new Promise<void>((resolve) => setTimeout(resolve, 10));
+    assert.equal(fetchCalls.length, 2);
+
+    // Leaving Shorts aborts the active Shorts handler.
+    fakeLocation.hash = '#/';
+    for (const fn of winListeners.get('hashchange') ?? []) fn();
+    assert.equal(fetchCalls.length, 2);
+
+    // Uninstalling while a Shorts handler is active aborts it.
+    fakeLocation.hash = '#/shorts/shortVid3';
+    for (const fn of winListeners.get('hashchange') ?? []) fn();
+    await waitFor(() => fetchCalls.length === 3);
+    fetchCalls[2]?.resolve(new Response(JSON.stringify([]), { status: 200 }));
+    uninstallSponsorBlock();
+    assert.equal(fetchCalls.length, 3);
   });
 
   test('handles A->B /next-before-hashchange race, durationchange bar rescaling, host re-attach, waitingForTrack, and errors', async (t) => {
@@ -1160,63 +1320,5 @@ describe('property: SponsorBlock per-videoId buckets', () => {
       seed: 20261203,
       numRuns: 50,
     });
-  });
-});
-
-describe('handleSponsorBlockSkipAction', () => {
-  test('seeks only to finite times and never throws on malformed params', (t) => {
-    const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevKeyboardEvent = globals.KeyboardEvent;
-
-    let currentTimeValue = 10;
-    let writes = 0;
-    const dispatched: unknown[] = [];
-    const videoEl = {
-      get currentTime() {
-        return currentTimeValue;
-      },
-      set currentTime(v: number) {
-        // A real video element throws on a non-finite assignment.
-        if (!Number.isFinite(v)) throw new TypeError('non-finite currentTime');
-        writes++;
-        currentTimeValue = v;
-      },
-    };
-    globals.document = {
-      dispatchEvent: (ev: unknown) => {
-        dispatched.push(ev);
-      },
-      querySelector: (sel: string) => (sel === 'video' ? videoEl : null),
-    };
-    globals.KeyboardEvent = class KeyboardEvent {
-      type: string;
-      key: string;
-      constructor(type: string, init?: { key?: string }) {
-        this.type = type;
-        this.key = init?.key ?? '';
-      }
-    };
-
-    t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevKeyboardEvent === undefined) delete globals.KeyboardEvent;
-      else globals.KeyboardEvent = prevKeyboardEvent;
-    });
-
-    // A valid seek applies and dismisses any open overlay first.
-    handleSponsorBlockSkipAction({ time: 120 });
-    assert.equal(currentTimeValue, 120);
-    assert.equal(writes, 1);
-    assert.equal(dispatched.length, 1);
-
-    // Malformed times are ignored, never assigned.
-    assert.doesNotThrow(() => handleSponsorBlockSkipAction({ time: Number.NaN }));
-    assert.doesNotThrow(() => handleSponsorBlockSkipAction({ time: Number.POSITIVE_INFINITY }));
-    assert.doesNotThrow(() => handleSponsorBlockSkipAction({ time: '120' }));
-    assert.doesNotThrow(() => handleSponsorBlockSkipAction(undefined));
-    assert.equal(currentTimeValue, 120);
-    assert.equal(writes, 1);
   });
 });

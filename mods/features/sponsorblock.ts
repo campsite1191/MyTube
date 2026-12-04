@@ -2,6 +2,8 @@
  * SponsorBlock for TV: crowd-sourced skip segments on the Watch progress bar, fetched from
  * sponsor.ajay.app by SHA-256 hash prefix (privacy: the server never learns the exact
  * videoId), drawn as colored bars over the progress track and fed to the transport overlay.
+ * Shorts get the same bars (one handler per short); the Watch-only timely actions and
+ * highlight button don't apply there — Shorts have no player overlay to host them.
  */
 import { t } from '../core/i18n.ts';
 import {
@@ -10,13 +12,13 @@ import {
   observeDom,
   observePlayerBar,
   onAbort,
+  onNavigation,
   onWatchSession,
   PLAYER_BAR_SELECTOR,
 } from '../core/lifecycle.ts';
 import { onVideo } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
-import { buttonRenderer, timelyAction } from '../ui/yt-ui.ts';
-import { isRecord } from '../utils/type-guards.ts';
+import { getActiveShortsVideoId } from './preferred-video-quality.ts';
 
 // Segment colors and opacities matching upstream ajayyy/SponsorBlock (`src/config.ts`).
 const CATEGORY_SPECS = {
@@ -74,7 +76,7 @@ export const BAR_TYPES: Readonly<Record<string, SponsorBlockBarType>> = Object.f
   ])
 );
 
-function resolveSegmentActionType(segment: Pick<SponsorBlockSegment, 'actionType' | 'category'>): string {
+export function resolveSegmentActionType(segment: Pick<SponsorBlockSegment, 'actionType' | 'category'>): string {
   return segment.actionType ?? (segment.category === 'poi_highlight' ? 'poi' : 'skip');
 }
 
@@ -371,7 +373,7 @@ export function onSponsorBlockSegmentsReady(
   bucket.push(callback);
 }
 
-/** Installs SponsorBlock segment fetching, progress-bar markers, highlight jump, and manual-skip overlay data. */
+/** Installs SponsorBlock segment fetching, progress-bar markers, highlight jump, and manual-skip overlay data. Shorts get bars only, one handler per short. */
 export function installSponsorBlock(): () => void {
   if (sponsorBlockInstalled || typeof window === 'undefined' || typeof document === 'undefined') return NOOP;
   sponsorBlockInstalled = true;
@@ -405,86 +407,44 @@ export function installSponsorBlock(): () => void {
     });
   });
 
+  // Shorts have no Watch session, so track them separately, mirroring
+  // installPreferredVideoQuality: each swipe navigates to a new
+  // `/shorts/<id>` route and gets its own handler, which fetches that
+  // short's segments and draws the bars on the progress track. The
+  // Watch-only timely actions and highlight button don't apply — Shorts
+  // have no player overlay to host them — and Shorts segments are kept
+  // out of the active/pending bookkeeping, which feeds Watch overlays only.
+  // If Shorts ever use a different progress bar, the handler simply waits
+  // for the track and draws nothing — no crash, no visible change.
+  let activeShortsVideoId: string | null = null;
+  let activeShortsAbort: AbortController | null = null;
+  const syncShortsSession = (): void => {
+    const nextVideoId = getActiveShortsVideoId();
+    if (!nextVideoId) {
+      activeShortsAbort?.abort();
+      activeShortsAbort = null;
+      activeShortsVideoId = null;
+      return;
+    }
+    if (nextVideoId === activeShortsVideoId && activeShortsAbort && !activeShortsAbort.signal.aborted) return;
+
+    activeShortsAbort?.abort();
+    activeShortsVideoId = nextVideoId;
+    activeShortsAbort = new AbortController();
+    void new SponsorBlockHandler(nextVideoId, activeShortsAbort.signal).init();
+  };
+  const unsubNav = onNavigation(syncShortsSession);
+  syncShortsSession();
+
   return () => {
     unsub();
+    unsubNav();
+    activeShortsAbort?.abort();
+    activeShortsAbort = null;
+    activeShortsVideoId = null;
     activeVideoId = null;
     activeSegments = [];
     pendingSegmentListeners.clear();
     sponsorBlockInstalled = false;
   };
-}
-
-// ---- SponsorBlock overlay actions (moved verbatim from transforms/player-overlays.ts) ----
-/**
- * Appends one manual-skip timely action per `skip` segment to `target` (the player
- * overlay's timely-actions list), so the viewer can jump past a segment from the
- * on-screen prompt. POI segments are excluded — they get the highlight button instead.
- */
-export function appendSponsorBlockTimelyActions(target: unknown[], segments: readonly SponsorBlockSegment[]): void {
-  for (const segment of segments) {
-    if (resolveSegmentActionType(segment) !== 'skip') continue;
-    target.push(
-      timelyAction(
-        t('sponsorblock.toasts.skip', { segment: t(`sponsorblock.segments.${segment.category}`) }),
-        'SKIP_NEXT',
-        {
-          clickTrackingParams: null,
-          showEngagementPanelEndpoint: {
-            customAction: {
-              action: 'SKIP',
-              parameters: { time: segment.segment[1] },
-            },
-          },
-        },
-        segment.segment[0] * 1000,
-        segment.segment[1] * 1000 - segment.segment[0] * 1000
-      )
-    );
-  }
-}
-
-/**
- * Appends the "skip to highlight" transport button for the first POI segment, unless one
- * is already present. No-op when there is no POI segment — most videos have none.
- */
-export function appendSponsorBlockHighlightButton(
-  promotedActions: unknown[],
-  segments: readonly SponsorBlockSegment[]
-): void {
-  const alreadyPresent = promotedActions.some(
-    (entry) => isRecord(entry) && entry.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT'
-  );
-  if (alreadyPresent) return;
-
-  const highlight = segments.find((seg) => resolveSegmentActionType(seg) === 'poi');
-  if (!highlight) return;
-
-  promotedActions.push({
-    type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT',
-    button: {
-      buttonRenderer: buttonRenderer(t('sponsorblock.toasts.skipToHighlight'), 'SKIP_NEXT', {
-        clickTrackingParams: null,
-        customAction: {
-          action: 'SKIP',
-          parameters: { time: highlight.segment[0] },
-        },
-      }),
-    },
-  });
-}
-
-// ---- SponsorBlock custom-action handler (moved verbatim from ui/resolve-command.ts) ----
-/**
- * Handles the `SKIP` custom action emitted by SponsorBlock timely actions and the
- * highlight button: dismisses any open overlay with Escape, then seeks to `params.time`.
- * (Moved verbatim from the `SKIP` case of `customAction` in `ui/resolve-command.ts`.)
- */
-export function handleSponsorBlockSkipAction(params: Record<string, unknown> | undefined): void {
-  document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, which: 27, bubbles: true }));
-  const video = document.querySelector('video');
-  // Guard against malformed segment times: assigning a non-finite value to
-  // currentTime throws in the browser, so only finite numbers seek.
-  if (video && typeof params?.time === 'number' && Number.isFinite(params.time)) {
-    video.currentTime = params.time;
-  }
 }

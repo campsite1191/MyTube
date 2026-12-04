@@ -11,7 +11,8 @@
 import { getActiveWatchVideoId } from '../core/lifecycle.ts';
 import { injectCss } from '../core/styles.ts';
 import { dispatchYttvCommand } from '../core/yttv-bridge.ts';
-import { appendSponsorBlockHighlightButton, onSponsorBlockSegmentsReady } from '../features/sponsorblock.ts';
+import { appendSponsorBlockHighlightButton } from './sponsorblock-actions.ts';
+import { onSponsorBlockSegmentsReady } from './sponsorblock.ts';
 import {
   hasReportOrFeedbackEndpointNode,
   isReportOrFeedbackIcon,

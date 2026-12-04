@@ -12,7 +12,7 @@ import { getFeedbackPanelTokens, requestNextAndNavigateChannel, sendFeedbackToke
 import { isPlaybackPageActive } from '../core/lifecycle.ts';
 import { findResolveCommandHost, registerCommandDispatcher, showToast } from '../core/yttv-bridge.ts';
 import { patchAutoTranslateCommand } from '../features/more-subtitles.ts';
-import { handleSponsorBlockSkipAction } from '../features/sponsorblock.ts';
+import { handleSponsorBlockSkipAction } from '../features/sponsorblock-actions.ts';
 import type { FormattedText, InnertubeCommand } from '../types/innertube.ts';
 import { compactInPlace } from '../utils/feed-helpers.ts';
 import {
