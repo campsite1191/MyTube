@@ -11,7 +11,7 @@ on:
         default: '1'
         type: string
       cobalt_sha:
-        description: 'Pinned upstream Cobalt 27.lts commit SHA'
+        description: 'Pinned upstream Cobalt 27.lts.stable commit SHA'
         required: false
         default: ''
         type: string
@@ -54,16 +54,16 @@ jobs:
             fi
             COBALT_SHA="$PINNED_COBALT_SHA"
           else
-            COBALT_SHA=$(git ls-remote https://github.com/youtube/cobalt.git refs/heads/27.lts | awk '{print $1}')
+            COBALT_SHA=$(git ls-remote https://github.com/youtube/cobalt.git refs/heads/27.lts.stable | awk '{print $1}')
           fi
           BUILDER_SHA="${{ github.sha }}"
           if [ -z "$COBALT_SHA" ]; then
-            echo "::error::Failed to resolve upstream 27.lts SHA (cobalt='${COBALT_SHA}')"
+            echo "::error::Failed to resolve upstream 27.lts.stable SHA (cobalt='${COBALT_SHA}')"
             exit 1
           fi
           echo "cobalt_sha=${COBALT_SHA}" >> "$GITHUB_OUTPUT"
           echo "builder_sha=${BUILDER_SHA}" >> "$GITHUB_OUTPUT"
-          echo "Upstream Cobalt 27.lts HEAD: ${COBALT_SHA}"
+          echo "Upstream Cobalt 27.lts.stable HEAD: ${COBALT_SHA}"
           echo "Builder repo HEAD:           ${BUILDER_SHA}"
 
           if [ "${{ github.event_name }}" != "schedule" ]; then
@@ -84,7 +84,7 @@ jobs:
           fi
           LAST_COBALT=$(echo "$LAST_NOTES" | sed -n 's/^cobalt_sha=\([0-9a-f]*\).*/\1/p' | head -n 1)
           LAST_BUILDER=$(echo "$LAST_NOTES" | sed -n 's/^builder_sha=\([0-9a-f]*\).*/\1/p' | head -n 1)
-          echo "Last built Cobalt 27.lts: ${LAST_COBALT:-none}"
+          echo "Last built Cobalt 27.lts.stable: ${LAST_COBALT:-none}"
           echo "Last built Builder:      ${LAST_BUILDER:-none}"
 
           if [ "$COBALT_SHA" = "$LAST_COBALT" ] && [ "$BUILDER_SHA" = "$LAST_BUILDER" ]; then
@@ -159,7 +159,7 @@ jobs:
           test -f "$PWD/depot_tools/python3_bin_reldir.txt"
           echo "$PWD/depot_tools" >> "$GITHUB_PATH"
 
-      - name: Sync Upstream Cobalt (27.lts)
+      - name: Sync Upstream Cobalt (27.lts.stable)
         run: |
           cat << 'EOF' > .gclient
           solutions = [
@@ -466,7 +466,7 @@ jobs:
           RELEASE_TITLE="Cobalt (${PLATFORM} / ${BUILD_TYPE}) - ${DATE_ISO} (r${GITHUB_RUN_NUMBER})"
           cp "$APK_FILE" "./${APK_NAME}"
           ls -lh "./${APK_NAME}"
-          printf "Custom build of upstream Cobalt 27.lts (%s / %s).\n\nbuild_kind=full\nlatest_asset=%s\nrun_number=%s\nrun_id=%s\ncobalt_sha=%s\nbuilder_sha=%s\n" \
+          printf "Custom build of upstream Cobalt 27.lts.stable (%s / %s).\n\nbuild_kind=full\nlatest_asset=%s\nrun_number=%s\nrun_id=%s\ncobalt_sha=%s\nbuilder_sha=%s\n" \
             "${PLATFORM}" "${BUILD_TYPE}" "${APK_NAME}" "${{ github.run_number }}" "${{ github.run_id }}" \
             "${{ needs.check-upstream.outputs.cobalt_sha }}" \
             "${{ needs.check-upstream.outputs.builder_sha }}" > ./release_notes.md
