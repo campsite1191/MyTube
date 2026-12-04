@@ -212,17 +212,27 @@ function setTargetText(target: Record<string, unknown>, value: string): void {
   }
 }
 
-function applyMountedTileDom(videoId: string, label: string): void {
-  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
-  for (const thumb of document.querySelectorAll(
-    `ytlr-tile-renderer ytlr-thumbnail-details[style*="/${videoId}/"], yt-lockup-view-model image[style*="/${videoId}/"], ytm-shorts-lockup-view-model image[style*="/${videoId}/"]`
-  )) {
-    const tile = thumb.closest(SHORT_CARD_SELECTOR);
-    const lineTextEl = tile?.querySelector(SHORT_META_TEXT_SELECTOR);
-    if (lineTextEl && lineTextEl.textContent !== label) {
-      lineTextEl.textContent = label;
-    }
+/**
+ * Applies one pending label to a single mounted tile element: writes the
+ * label into the card's metadata line. The card lookup is scoped to the
+ * tile, so this is cheap — the expensive part is finding the tile, which the
+ * flush does once per batch (see below).
+ */
+function applyMountedTileDomToElement(thumb: HTMLElement, label: string): void {
+  const tile = thumb.closest?.(SHORT_CARD_SELECTOR) ?? null;
+  const lineTextEl = tile?.querySelector(SHORT_META_TEXT_SELECTOR);
+  if (lineTextEl && lineTextEl.textContent !== label) {
+    lineTextEl.textContent = label;
   }
+}
+
+/** The style text a mounted tile element carries its videoId in: the parsed background-image first, the raw style attribute otherwise. */
+function getTileStyleText(thumb: HTMLElement): string {
+  return (
+    thumb.style?.backgroundImage ||
+    (typeof thumb.getAttribute === 'function' ? (thumb.getAttribute('style') ?? '') : '') ||
+    ''
+  );
 }
 
 const pendingTileDomLabels = new Map<string, string>();
@@ -233,8 +243,30 @@ function flushPendingTileDom(): void {
   if (pendingTileDomLabels.size === 0) return;
   const updates = [...pendingTileDomLabels.entries()];
   pendingTileDomLabels.clear();
-  for (const [videoId, label] of updates) {
-    applyMountedTileDom(videoId, label);
+  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
+
+  // One document scan for the whole batch: a single selector matching any
+  // pending videoId, instead of one full-document querySelectorAll per video
+  // (up to 6 scans in one frame when a feed batch lands). Each matched tile
+  // is then dispatched to its label by the videoId in its style URL — the
+  // same join key the per-video selector used. VideoIds reaching this point
+  // are already VIDEO_ID_RE-validated upstream, so the selector cannot break.
+  const selector = updates
+    .map(
+      ([videoId]) =>
+        `ytlr-tile-renderer ytlr-thumbnail-details[style*="/${videoId}/"], yt-lockup-view-model image[style*="/${videoId}/"], ytm-shorts-lockup-view-model image[style*="/${videoId}/"]`
+    )
+    .join(', ');
+  const updatesById = new Map(updates);
+  for (const thumb of document.querySelectorAll<HTMLElement>(selector)) {
+    const styleText = getTileStyleText(thumb);
+    if (!styleText) continue;
+    for (const [videoId, label] of updatesById) {
+      if (styleText.includes(`/${videoId}/`)) {
+        applyMountedTileDomToElement(thumb, label);
+        break;
+      }
+    }
   }
 }
 

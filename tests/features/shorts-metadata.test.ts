@@ -897,6 +897,10 @@ describe('shorts-metadata', () => {
     ytcfgMode = 'valid';
     focusInHandler?.({ target: emptyPlaceholderTile });
     focusInHandler?.({ target: emptyPlaceholderTile });
+    // p-limit starts the fetch on a microtask; yield so the mocked fetch runs
+    // and registers its resolver before rejecting, or the reject is silently
+    // dropped and the fetch holds the concurrency slot forever.
+    await new Promise((r) => setTimeout(r, 15));
     resolvers.get('inFlySh0001')?.reject(new Error('network boom'));
     await new Promise((r) => setTimeout(r, 15));
 
@@ -1478,11 +1482,35 @@ describe('shorts-metadata', () => {
     const tileB = {
       querySelector: (sel: string) => (sel.includes('yt-formatted-string') ? lineB : null),
     };
+    let scanCount = 0;
+    // Raw-style-attribute thumb (no parsed backgroundImage) for the same tile
+    // as thumbA, plus two style-less thumbs that must be skipped, not crash.
+    const thumbRawStyle = {
+      style: { backgroundImage: '' },
+      getAttribute: () => 'url("https://i.ytimg.com/vi/domTileA001/oar2.jpg")',
+      closest: () => tileA,
+    };
+    const thumbNoStyle = {
+      style: {},
+      getAttribute: () => null,
+      closest: () => null,
+    };
+    const thumbNoGetter = {
+      closest: () => null,
+    };
+    // Valid style text but no closest(): the per-element apply must no-op,
+    // not crash, when the tile cannot be found.
+    const thumbNoClosest = {
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/domTileA001/oar2.jpg")' },
+    };
     globals.document = {
       querySelectorAll: (sel: string) => {
-        if (sel.includes('/domTileA001/')) return [thumbA];
-        if (sel.includes('/domTileB001/')) return [thumbB];
-        return [];
+        scanCount++;
+        const found: unknown[] = [];
+        if (sel.includes('/domTileA001/')) found.push(thumbA, thumbRawStyle, thumbNoClosest);
+        if (sel.includes('/domTileB001/')) found.push(thumbB);
+        if (found.length > 0) found.push(thumbNoStyle, thumbNoGetter);
+        return found;
       },
     };
 
@@ -1514,6 +1542,7 @@ describe('shorts-metadata', () => {
     assert.equal(lineB.textContent, ' ');
 
     capturedFlushes[0]?.();
+    assert.equal(scanCount, 1, 'one document scan for the whole batch');
     assert.equal(lineA.textContent, '2.5M views • 2 weeks ago');
     assert.equal(lineB.textContent, '2.5M views • 2 weeks ago');
   });
