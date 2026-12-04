@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tier 2 Cobalt patch verifier against upstream youtube/cobalt (27.lts).
+"""Tier 2 Cobalt patch verifier against upstream youtube/cobalt (27.lts.stable, pinned SHA 2696eee8).
 
 Enforces:
 - CP-INV-01: Clean sequential git apply with strict zero hunk offset (--unidiff-zero)
@@ -288,8 +288,8 @@ def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--cobalt-ref",
-        default="27.lts",
-        help="Upstream youtube/cobalt branch or commit SHA (default: 27.lts)",
+        default="2696eee848323a48fb4812923b61f63e7ed94409",
+        help="Upstream youtube/cobalt branch or commit SHA (default: pinned 27.lts.stable SHA 2696eee8; keep in sync with the cobalt_sha default in .github/workflows/build_apk.yml)",
     )
     args = parser.parse_args()
     verify_patches(args.cobalt_ref)

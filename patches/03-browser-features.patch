@@ -1,5 +1,5 @@
 diff --git a/cobalt/browser/features.cc b/cobalt/browser/features.cc
-index 058c535..8075a09 100644
+index 4820de2..5603562 100644
 --- a/cobalt/browser/features.cc
 +++ b/cobalt/browser/features.cc
 @@ -63,7 +63,7 @@ BASE_FEATURE(kHangWatchThreadPoolDump,
@@ -47,8 +47,13 @@ index 058c535..8075a09 100644
  
  const base::FeatureParam<double> kCobaltMemoryPressureModerateFractionParam{
      &kEnableCobaltMemoryPressureEvaluator, "moderate_fraction", 0.85};
-@@ -208,7 +208,7 @@ BASE_FEATURE(kCobaltSkipTrustedHeaderClient,
- 
+@@ -199,11 +199,11 @@ BASE_FEATURE(kEnableCobaltMemoryPressureEvaluator,
+
+ BASE_FEATURE(kCobaltSkipTrustedHeaderClient,
+              "CobaltSkipTrustedHeaderClient",
+-             base::FEATURE_DISABLED_BY_DEFAULT);
++             base::FEATURE_ENABLED_BY_DEFAULT);
+
  BASE_FEATURE(kCobaltFreezeOnBackground,
               "CobaltFreezeOnBackground",
 -             base::FEATURE_DISABLED_BY_DEFAULT);
@@ -56,7 +61,7 @@ index 058c535..8075a09 100644
  
  // Finch flattens params across features into one namespace, so the param name
  // is prefixed with the feature name (go/cobalt-finch-setup#naming-style-guide).
-@@ -218,7 +218,7 @@ const base::FeatureParam<int> kCobaltFreezeOnBackgroundDelayMs{
+@@ -213,7 +213,7 @@ const base::FeatureParam<int> kCobaltFreezeOnBackgroundDelayMs{
  #if BUILDFLAG(IS_ANDROID)
  BASE_FEATURE(kCobaltProcessStateSummary,
               "CobaltProcessStateSummary",
@@ -65,7 +70,7 @@ index 058c535..8075a09 100644
  
  BASE_FEATURE_PARAM(base::TimeDelta,
                     kProcessStateSummaryMinFlushIntervalParam,
-@@ -233,7 +233,7 @@ BASE_FEATURE(kCobaltStabilityMetricsDeduplication,
+@@ -228,7 +228,7 @@ BASE_FEATURE(kCobaltStabilityMetricsDeduplication,
  
  BASE_FEATURE(kCobaltStartupPreconnect,
               "CobaltStartupPreconnect",

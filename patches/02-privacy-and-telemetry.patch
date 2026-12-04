@@ -117,12 +117,11 @@ index 701a0a8..cfe998b 100644
    }
  }
 diff --git a/cobalt/app/cobalt_main_delegate.cc b/cobalt/app/cobalt_main_delegate.cc
-index ad5e9da..0aaf92e 100644
+index 1233dcc..940e95f 100644
 --- a/cobalt/app/cobalt_main_delegate.cc
 +++ b/cobalt/app/cobalt_main_delegate.cc
-@@ -279,13 +279,7 @@ std::variant<int, content::MainFunctionParams> CobaltMainDelegate::RunProcess(
+@@ -249,12 +249,6 @@ std::variant<int, content::MainFunctionParams> CobaltMainDelegate::RunProcess(
  
- #if !BUILDFLAG(IS_COBALT_HERMETIC_BUILD)
  void CobaltMainDelegate::PreSandboxStartup() {
 -#if BUILDFLAG(IS_ANDROIDTV) || BUILDFLAG(IS_IOS_TVOS)
 -  const bool initialize_crashpad = true;
@@ -135,7 +134,7 @@ index ad5e9da..0aaf92e 100644
  
    if (initialize_crashpad) {
      const std::string process_type =
-@@ -294,7 +288,7 @@ void CobaltMainDelegate::PreSandboxStartup() {
+@@ -263,7 +257,7 @@ void CobaltMainDelegate::PreSandboxStartup() {
      CobaltCrashReporterClient::Create();
      if (process_type != switches::kZygoteProcess) {
        crash_reporter::InitializeCrashpad(process_type.empty(), process_type);
@@ -145,10 +144,10 @@ index ad5e9da..0aaf92e 100644
        // On 3P (Evergreen), the callback is registered by the Starboard-only
        // Crashpad wrapper module (//starboard/crashpad_wrapper).
 diff --git a/cobalt/browser/cobalt_browser_main_parts.cc b/cobalt/browser/cobalt_browser_main_parts.cc
-index 6781748..27c285a 100644
+index 90a4e2d..015676e 100644
 --- a/cobalt/browser/cobalt_browser_main_parts.cc
 +++ b/cobalt/browser/cobalt_browser_main_parts.cc
-@@ -906,7 +906,7 @@ void CobaltBrowserMainParts::StartMetricsRecording() {
+@@ -829,7 +829,7 @@ void CobaltBrowserMainParts::StartMetricsRecording() {
    // no uploads are sent.
    GlobalFeatures::GetInstance()
        ->metrics_services_manager()

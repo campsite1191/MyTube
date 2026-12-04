@@ -1,8 +1,8 @@
 diff --git a/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/BaseStarboardBridge.java b/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/BaseStarboardBridge.java
-index ddca090..b4e2dc2 100644
+index 92db351..c766e39 100644
 --- a/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/BaseStarboardBridge.java
 +++ b/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/BaseStarboardBridge.java
-@@ -480,6 +480,12 @@ public class BaseStarboardBridge {
+@@ -475,6 +475,12 @@ public class BaseStarboardBridge {
      Activity activity = mActivityHolder.get();
      if (activity != null) {
        activity.finishAndRemoveTask();
@@ -15,7 +15,7 @@ index ddca090..b4e2dc2 100644
      }
    }
  
-@@ -1114,10 +1120,7 @@ public class BaseStarboardBridge {
+@@ -1109,10 +1115,7 @@ public class BaseStarboardBridge {
  
    @CalledByNative
    public void closeApp() {
@@ -28,7 +28,7 @@ index ddca090..b4e2dc2 100644
  
    /** A wrapper of the android.util.Size class to be used by JNI. */
 diff --git a/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/CobaltActivity.java b/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/CobaltActivity.java
-index 5f04631..493bcf4 100644
+index 43bf562..676e569 100644
 --- a/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/CobaltActivity.java
 +++ b/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/CobaltActivity.java
 @@ -17,6 +17,9 @@ package dev.cobalt.coat;
@@ -57,7 +57,7 @@ index 5f04631..493bcf4 100644
  
    // How many seconds before the app exits if it fails to land YouTube home page.
    private static final int DEFAULT_HANG_APP_CRASH_TIMEOUT_SECONDS = 120;
-@@ -393,7 +398,11 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
+@@ -395,7 +400,11 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
      }
      // Gamepad buttons and certain partner-handled keys should bypass IME. The IME incorrectly
      // consumes the events as VKEY_UNKNOWN and prevent proper handling by the OS.
@@ -70,7 +70,7 @@ index 5f04631..493bcf4 100644
        return super.onKeyDown(keyCode, event);
      }
      return dispatchKeyEventToIme(keyCode, KeyEvent.ACTION_DOWN) || super.onKeyDown(keyCode, event);
-@@ -401,7 +410,11 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
+@@ -403,7 +412,11 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
  
    @Override
    public boolean onKeyUp(int keyCode, KeyEvent event) {
@@ -83,7 +83,7 @@ index 5f04631..493bcf4 100644
        return super.onKeyUp(keyCode, event);
      }
      if (keyCode == KeyEvent.KEYCODE_BACK) {
-@@ -497,8 +510,95 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
+@@ -499,8 +512,95 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
      StartupGuard.getInstance().scheduleCrash(timeout);
    }
  

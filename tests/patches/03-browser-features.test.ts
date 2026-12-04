@@ -58,4 +58,13 @@ describe(PATCH_NAME, () => {
   test('[CP-03-06] enables kCobaltFreezeOnBackground by default', () => {
     assertFeatureDefaultFlipped('kCobaltFreezeOnBackground', 'base::FEATURE_ENABLED_BY_DEFAULT');
   });
+
+  test('[CP-03-07] enables kCobaltSkipTrustedHeaderClient by default (preserved on 27.lts.stable)', () => {
+    // Upstream enabled this by default on 27.lts in Dec 2026 (PR #13924: passes
+    // client-hint headers once at startup instead of a TrustedURLLoaderHeaderClient
+    // doing Browser UI-thread Mojo IPC round-trips on every HTTP request).
+    // 27.lts.stable predates that change, so the patch flips it to keep the
+    // shipped behavior and the verifier's Domain 03 end state.
+    assertFeatureDefaultFlipped('kCobaltSkipTrustedHeaderClient', 'base::FEATURE_ENABLED_BY_DEFAULT');
+  });
 });
