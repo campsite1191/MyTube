@@ -29,6 +29,20 @@ index 3e1886d..2af76a9 100644
            continue;
        }
      }
+diff --git a/starboard/android/shared/player_components_factory.cc b/starboard/android/shared/player_components_factory.cc
+index 528e8ae..a32aa28 100644
+--- a/starboard/android/shared/player_components_factory.cc
++++ b/starboard/android/shared/player_components_factory.cc
+@@ -100,8 +100,8 @@ NdkAudioMode GetNdkAudioMode(
+ }
+ 
+ NdkAudioMode GetNdkAudioMode(
+     const ExperimentalFeatures& experimental_features) {
+   return static_cast<NdkAudioMode>(
+       experimental_features.Get(kMediaNdkAudioMode)
+-          .value_or(static_cast<int>(NdkAudioMode::kDisabled)));
++          .value_or(static_cast<int>(NdkAudioMode::kPullSink)));
+ }
 diff --git a/starboard/extension/feature_config.h b/starboard/extension/feature_config.h
 index 4bc78f0..5b5375a 100644
 --- a/starboard/extension/feature_config.h

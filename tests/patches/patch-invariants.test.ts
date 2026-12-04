@@ -72,7 +72,7 @@ describe('Cobalt patch overlay global invariants (CP-INV-01..07 & exclusions; ra
     }
 
     assert.deepEqual(collisions, [], `Cross-patch file ownership violation(s): ${collisions.join('; ')}`);
-    assert.equal(ownerByTarget.size, 27, 'Expected exactly 27 disjoint upstream files across 01–08');
+    assert.equal(ownerByTarget.size, 28, 'Expected exactly 28 disjoint upstream files across 01–08');
   });
 
   test('[CP-INV-03] enforces contiguous 01–08 patch numbering and bidirectional 1:1 test mirror in tests/patches/', () => {
@@ -127,7 +127,6 @@ describe('Cobalt patch overlay global invariants (CP-INV-01..07 & exclusions; ra
 
     const forbiddenAddedTokens = [
       'keystore_path =',
-      'NdkAudioMode::kPullSink',
       'kEvictMemoryCacheOnCriticalMemoryPressure',
       'kDefaultForceGpuMemAvailableMb[] = "80"',
       'constexpr int kVideoBufferBudget4KHdr =',
@@ -171,7 +170,6 @@ describe('Cobalt patch overlay global invariants (CP-INV-01..07 & exclusions; ra
       'media/gpu/BUILD.gn',
       'media/base/media_switches.cc',
       'media/base/starboard/experimental_features.h',
-      'starboard/android/shared/player_components_factory.cc',
     ]) {
       assert.equal(
         allTargets.has(excludedTarget),
@@ -179,6 +177,17 @@ describe('Cobalt patch overlay global invariants (CP-INV-01..07 & exclusions; ra
         `Excluded target file must not be patched: ${excludedTarget}`
       );
     }
+
+    // Patch 08 restores the AAudio pull-sink default (MySpecs D1, decided Dec 3, 2026):
+    // the NDK audio mode must default to kPullSink, not kDisabled.
+    const patch08 = patches.find((p) => p.fileName === '08-starboard-and-media.patch');
+    assert.ok(patch08);
+    const audioFactory = getFileDiff(patch08, 'starboard/android/shared/player_components_factory.cc');
+    assert.equal(hasAddedLineContaining(audioFactory, '.value_or(static_cast<int>(NdkAudioMode::kPullSink)));'), true);
+    assert.equal(
+      hasRemovedLineContaining(audioFactory, '.value_or(static_cast<int>(NdkAudioMode::kDisabled)));'),
+      true
+    );
 
     const patch07 = patches.find((p) => p.fileName === '07-runtime-flags-and-cache.patch');
     assert.ok(patch07);

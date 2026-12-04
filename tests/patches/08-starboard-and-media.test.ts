@@ -5,11 +5,12 @@ import { getFileDiff, hasAddedLineContaining, hasRemovedLineContaining, loadPatc
 const PATCH_NAME = '08-starboard-and-media.patch';
 
 describe(PATCH_NAME, () => {
-  test('owns solely the 5 HDR10+, buffer-budget, AV1 cache, and audio DSP files', () => {
+  test('owns solely the 6 HDR10+, buffer-budget, AV1 cache, audio DSP, and AAudio pull-sink files', () => {
     const patch = loadPatch(PATCH_NAME);
     assert.deepEqual([...patch.files.keys()].sort(), [
       'cobalt/android/apk/app/src/main/java/dev/cobalt/media/MediaCodecUtil.java',
       'starboard/android/shared/media_capabilities_cache.cc',
+      'starboard/android/shared/player_components_factory.cc',
       'starboard/extension/feature_config.h',
       'starboard/shared/starboard/experimental_features.h',
       'starboard/shared/starboard/player/decoded_audio_internal.cc',
@@ -74,5 +75,12 @@ describe(PATCH_NAME, () => {
     const expFeatures = getFileDiff(patch, 'starboard/shared/starboard/experimental_features.h');
     assert.equal(hasAddedLineContaining(expFeatures, '"Media.EnableSimdBasedAudioFormatSwitching", true);'), true);
     assert.equal(hasAddedLineContaining(expFeatures, '"Media.SkipAudioResamplingOnUnchangedSampleRate",'), true);
+  });
+
+  test('[CP-08-05] defaults the NDK audio mode to AAudio pull sink (kPullSink) in player_components_factory.cc', () => {
+    const patch = loadPatch(PATCH_NAME);
+    const factory = getFileDiff(patch, 'starboard/android/shared/player_components_factory.cc');
+    assert.equal(hasRemovedLineContaining(factory, '.value_or(static_cast<int>(NdkAudioMode::kDisabled)));'), true);
+    assert.equal(hasAddedLineContaining(factory, '.value_or(static_cast<int>(NdkAudioMode::kPullSink)));'), true);
   });
 });

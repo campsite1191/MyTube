@@ -3,7 +3,7 @@
 
 Enforces:
 - CP-INV-01: Clean sequential git apply with strict zero hunk offset (--unidiff-zero)
-- CP-INV-02: Strict single-owner file disjointness across 01–08 (27 unique files)
+- CP-INV-02: Strict single-owner file disjointness across 01–08 (28 unique files)
 - Post-patch semantic invariants across all 8 domains (CP-01..CP-08) and exclusions (rationale in the private MySpecs repo)
 """
 
@@ -57,8 +57,8 @@ def verify_patches(cobalt_ref: str) -> None:
                     )
                     owner_by_target[rel] = pname
 
-    assert len(owner_by_target) == 27, (
-        f"Expected 27 disjoint target files, found {len(owner_by_target)}"
+    assert len(owner_by_target) == 28, (
+        f"Expected 28 disjoint target files, found {len(owner_by_target)}"
     )
 
     base_url = f"https://raw.githubusercontent.com/youtube/cobalt/{cobalt_ref}/"
@@ -266,6 +266,11 @@ def verify_patches(cobalt_ref: str) -> None:
         assert "features::kSmallerInterestArea.name" in switch_defaults_src
 
         # Domain 08: Starboard & media (+ exclusions)
+        # AAudio pull sink is the default NDK audio mode (MySpecs D1, decided Dec 3, 2026).
+        factory_src = read_text(tmpdir, "starboard/android/shared/player_components_factory.cc")
+        assert ".value_or(static_cast<int>(NdkAudioMode::kPullSink)));" in factory_src
+        assert ".value_or(static_cast<int>(NdkAudioMode::kDisabled)));" not in factory_src
+
         feature_cfg_src = read_text(tmpdir, "starboard/extension/feature_config.h")
         assert 'STARBOARD_FEATURE(kAreaBasedVideoBufferBudget,\n                  "AreaBasedVideoBufferBudget",\n                  true)' in feature_cfg_src
         assert 'STARBOARD_FEATURE(kEnableAv1StartupOptimization,\n                  "EnableAv1StartupOptimization",\n                  true)' in feature_cfg_src
@@ -281,7 +286,7 @@ def verify_patches(cobalt_ref: str) -> None:
         assert 'kMediaEnableCodecThreadImprovements("Media.EnableCodecThreadImprovements");' in exp_features_src
         assert 'kMediaEnableFlushDuringSeek(\n    "Media.EnableFlushDuringSeek");' in exp_features_src
 
-        print(f"All 8 patches (27 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
+        print(f"All 8 patches (28 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
 
 
 def main() -> None:
