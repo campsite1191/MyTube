@@ -5,8 +5,10 @@
  * synchronously, and waiters are aborted via `AbortSignal`.
  */
 import type { YtPlayerElement } from '../types/yttv.ts';
-import { PLAYER_SELECTOR } from '../utils/innertube-ast.ts';
-import { onAbort } from './lifecycle.ts';
+import { observeDom, onAbort } from './lifecycle.ts';
+
+/** The player element; features query this rather than a bare `video` tag. */
+export const PLAYER_SELECTOR = '.html5-video-player';
 
 type PlayerWaiter = (player: YtPlayerElement) => void;
 type VideoWaiter = (video: HTMLVideoElement) => void;
@@ -150,4 +152,117 @@ export function onVideo(callback: VideoWaiter, signal?: AbortSignal): void {
     return;
   }
   enqueueWaiter(videoWaiters, callback, signal);
+}
+
+/** Selector for the Watch player progress bar element. */
+export const PLAYER_BAR_SELECTOR = 'ytlr-progress-bar';
+
+/**
+ * Whether the player bar is actually visible: YouTube TV marks a hidden
+ * bar with `hybridnavfocusable="false"` or the `zylon-hidden` class rather
+ * than removing it from the DOM.
+ */
+export function isPlayerBarVisible(bar: Element | null | undefined): boolean {
+  return Boolean(
+    bar && bar.getAttribute?.('hybridnavfocusable') !== 'false' && !bar.classList?.contains('zylon-hidden')
+  );
+}
+
+/**
+ * Observes the Watch player bar (`ytlr-progress-bar`) for the lifetime of `signal`,
+ * re-binding automatically if YouTube TV swaps or remounts the player bar element.
+ *
+ * @param signal - Lifetime of the observation; aborting stops all observers.
+ * @param onBar - Called with the bar on bind and on every observed change.
+ * @param options - MutationObserver options for the bar itself (defaults watch
+ *   `hybridnavfocusable` and `class`, the two visibility signals).
+ * @returns A getter for the currently bound bar (`null` while it is absent);
+ *   re-binds on demand if the bar was removed since the last call.
+ */
+export function observePlayerBar(
+  signal: AbortSignal,
+  onBar: (bar: Element) => void,
+  options: MutationObserverInit = {
+    childList: true,
+    subtree: true,
+    attributes: true,
+    attributeFilter: ['hybridnavfocusable', 'class'],
+  }
+): () => Element | null {
+  let observedBar: Element | null = null;
+  let barAbort: AbortController | null = null;
+  let waitAbort: AbortController | null = null;
+
+  onAbort(signal, () => {
+    observedBar = null;
+    barAbort?.abort();
+    barAbort = null;
+    waitAbort?.abort();
+    waitAbort = null;
+  });
+
+  const bind = (): Element | null => {
+    if (signal.aborted || typeof document === 'undefined') return null;
+
+    const bar = document.querySelector(PLAYER_BAR_SELECTOR);
+    if (!bar) {
+      barAbort?.abort();
+      barAbort = null;
+      observedBar = null;
+      // Bar not in the DOM yet: wait for any subtree change, then retry the
+      // bind. One waiter only — `bind()` is re-entered from the observer.
+      if (!waitAbort) {
+        waitAbort = new AbortController();
+        observeDom(
+          document.body ?? document.documentElement,
+          () => {
+            bind();
+          },
+          { childList: true, subtree: true },
+          waitAbort.signal
+        );
+      }
+      return null;
+    }
+
+    waitAbort?.abort();
+    waitAbort = null;
+    barAbort?.abort();
+    observedBar = bar;
+    barAbort = new AbortController();
+    observeDom(
+      bar,
+      () => {
+        if (!bar.isConnected) {
+          bind();
+          return;
+        }
+        onBar(bar);
+      },
+      options,
+      barAbort.signal
+    );
+    // Watch the parent too: observing the bar alone cannot notice its own
+    // removal, so the parent observer re-binds when the bar is detached.
+    if (bar.parentNode) {
+      observeDom(
+        bar.parentNode,
+        () => {
+          if (!bar.isConnected) {
+            bind();
+          }
+        },
+        { childList: true },
+        barAbort.signal
+      );
+    }
+    onBar(bar);
+    return bar;
+  };
+
+  bind();
+  return () => {
+    if (observedBar?.isConnected) return observedBar;
+    return bind();
+  };
 }

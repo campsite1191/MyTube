@@ -3,7 +3,7 @@ import { describe, test } from 'node:test';
 
 import {
   ALLOWED_SUBTITLE_LANGUAGES,
-  createAutoTranslateLanguageOption,
+  createAutoTranslateLanguageItem,
   filterAutoTranslateLanguages,
   patchAutoTranslateCommand,
 } from '../../mods/features/more-subtitles.ts';
@@ -58,10 +58,10 @@ describe('filterAutoTranslateLanguages', () => {
     const items: Record<string, unknown>[] = [
       { overlayMessageRenderer: { subtitle: { simpleText: 'Recommended languages' } } },
       noLanguageRow,
-      createAutoTranslateLanguageOption('es', 'Spanish'),
+      createAutoTranslateLanguageItem('es', 'Spanish'),
       { overlayMessageRenderer: { subtitle: { simpleText: 'Other languages' } } },
-      createAutoTranslateLanguageOption('fr', 'French'),
-      createAutoTranslateLanguageOption('ja', 'Japanese'),
+      createAutoTranslateLanguageItem('fr', 'French'),
+      createAutoTranslateLanguageItem('ja', 'Japanese'),
     ];
 
     assert.equal(filterAutoTranslateLanguages(items), true);
@@ -72,17 +72,17 @@ describe('filterAutoTranslateLanguages', () => {
   });
 
   test('reuses existing English/Hindi rows to preserve selected state while stripping all other languages', () => {
-    const existingHindi = createAutoTranslateLanguageOption('hi', 'Hindi');
+    const existingHindi = createAutoTranslateLanguageItem('hi', 'Hindi');
     (existingHindi.compactLinkRenderer as Record<string, unknown>).secondaryIcon = {
       iconType: 'RADIO_BUTTON_CHECKED',
     };
 
     const items: Record<string, unknown>[] = [
       { overlayMessageRenderer: { subtitle: { simpleText: 'Recommended languages' } } },
-      createAutoTranslateLanguageOption('de', 'German'),
+      createAutoTranslateLanguageItem('de', 'German'),
       { overlayMessageRenderer: { subtitle: { simpleText: 'Other languages' } } },
       existingHindi,
-      createAutoTranslateLanguageOption('zu', 'Zulu'),
+      createAutoTranslateLanguageItem('zu', 'Zulu'),
     ];
 
     assert.equal(filterAutoTranslateLanguages(items), true);
@@ -92,7 +92,7 @@ describe('filterAutoTranslateLanguages', () => {
   });
 
   test('finds the language command even when it is not the first command in the row', () => {
-    const existingHindi = createAutoTranslateLanguageOption('hi', 'Hindi');
+    const existingHindi = createAutoTranslateLanguageItem('hi', 'Hindi');
     (existingHindi.compactLinkRenderer as Record<string, unknown>).secondaryIcon = {
       iconType: 'RADIO_BUTTON_CHECKED',
     };
@@ -102,7 +102,7 @@ describe('filterAutoTranslateLanguages', () => {
     ).commandExecutorCommand as { commands: unknown[] };
     executor.commands = [executor.commands[1], executor.commands[2], executor.commands[0]];
 
-    const items: Record<string, unknown>[] = [createAutoTranslateLanguageOption('de', 'German'), existingHindi];
+    const items: Record<string, unknown>[] = [createAutoTranslateLanguageItem('de', 'German'), existingHindi];
 
     assert.equal(filterAutoTranslateLanguages(items), true);
     assert.equal(items.length, 2);
@@ -115,8 +115,8 @@ describe('patchAutoTranslateCommand', () => {
   test('filters auto-translate overlay popups unconditionally to English and Hindi', () => {
     const items: Record<string, unknown>[] = [
       { overlayMessageRenderer: { subtitle: { simpleText: 'Recommended languages' } } },
-      createAutoTranslateLanguageOption('es', 'Spanish'),
-      createAutoTranslateLanguageOption('hi', 'Hindi'),
+      createAutoTranslateLanguageItem('es', 'Spanish'),
+      createAutoTranslateLanguageItem('hi', 'Hindi'),
     ];
     const popupCommand = createAutoTranslatePopup(items);
 
@@ -126,14 +126,14 @@ describe('patchAutoTranslateCommand', () => {
     assert.equal(readOptionCode(items[1]), 'hi');
 
     // Aligns selectedIndex to the checked language item or clamps out-of-bounds indices
-    const checkedHindi = createAutoTranslateLanguageOption('hi', 'Hindi');
+    const checkedHindi = createAutoTranslateLanguageItem('hi', 'Hindi');
     (checkedHindi.compactLinkRenderer as Record<string, unknown>).secondaryIcon = {
       iconType: 'RADIO_BUTTON_CHECKED',
     };
     const indexedItems: Record<string, unknown>[] = [
       { overlayMessageRenderer: { subtitle: { simpleText: 'Recommended' } } },
-      createAutoTranslateLanguageOption('es', 'Spanish'),
-      createAutoTranslateLanguageOption('fr', 'French'),
+      createAutoTranslateLanguageItem('es', 'Spanish'),
+      createAutoTranslateLanguageItem('fr', 'French'),
       checkedHindi,
     ];
     const indexedPopup = createAutoTranslatePopup(indexedItems);
@@ -162,8 +162,8 @@ describe('patchAutoTranslateCommand', () => {
 
     // Out-of-bounds selectedIndex with no checked item clamps to items.length - 1.
     const uncheckedPopup = createAutoTranslatePopup([
-      createAutoTranslateLanguageOption('es', 'Spanish'),
-      createAutoTranslateLanguageOption('hi', 'Hindi'),
+      createAutoTranslateLanguageItem('es', 'Spanish'),
+      createAutoTranslateLanguageItem('hi', 'Hindi'),
     ]);
     const uncheckedList = (
       uncheckedPopup.openPopupAction as {
@@ -188,8 +188,8 @@ describe('patchAutoTranslateCommand', () => {
     assert.equal(uncheckedList.selectedIndex, 1);
 
     const negIndexPopup = createAutoTranslatePopup([
-      createAutoTranslateLanguageOption('es', 'Spanish'),
-      createAutoTranslateLanguageOption('hi', 'Hindi'),
+      createAutoTranslateLanguageItem('es', 'Spanish'),
+      createAutoTranslateLanguageItem('hi', 'Hindi'),
     ]);
     const negList = (
       negIndexPopup.openPopupAction as {

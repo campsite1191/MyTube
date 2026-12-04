@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { PLAYER_SELECTOR } from '../../mods/core/player-observer.ts';
 import type { FeedItem } from '../../mods/types/innertube.ts';
 import {
   extractCustomAction,
@@ -9,7 +10,6 @@ import {
   isReportOrFeedbackIcon,
   isReportOrFeedbackText,
   META_SEPARATOR,
-  PLAYER_SELECTOR,
   readFormattedText,
   VIDEO_ID_RE,
   walkCommands,

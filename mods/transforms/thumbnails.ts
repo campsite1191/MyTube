@@ -9,6 +9,8 @@ import { unwrapFeedItem } from '../utils/feed-helpers.ts';
 
 const HQ_THUMBNAIL_WIDTH = 1280;
 const HQ_THUMBNAIL_HEIGHT = 720;
+const DEARROW_THUMBNAIL_WIDTH = 1280;
+const DEARROW_THUMBNAIL_HEIGHT = 640;
 
 const CUSTOM_THUMBNAIL_URL_PATTERN = /_custom_/;
 const YOUTUBE_HQ720_URL_PATTERN = /\/vi\/([^/?&]+)\/hq720\.jpg/;
@@ -157,9 +159,6 @@ export function upgradeFeedThumbnails(items: FeedItem[]): void {
     upgradeFeedItemThumbnails(entry);
   }
 }
-
-const DEARROW_THUMBNAIL_WIDTH = 1280;
-const DEARROW_THUMBNAIL_HEIGHT = 640;
 
 /**
  * Prepends the DeArrow crowd-sourced thumbnail for a feed item (with server-side

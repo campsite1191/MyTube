@@ -6,17 +6,8 @@
  * highlight button don't apply there — Shorts have no player overlay to host them.
  */
 import { t } from '../core/i18n.ts';
-import {
-  isPlayerBarVisible,
-  NOOP,
-  observeDom,
-  observePlayerBar,
-  onAbort,
-  onNavigation,
-  onWatchSession,
-  PLAYER_BAR_SELECTOR,
-} from '../core/lifecycle.ts';
-import { onVideo } from '../core/player-observer.ts';
+import { NOOP, observeDom, onAbort, onNavigation, onWatchSession } from '../core/lifecycle.ts';
+import { isPlayerBarVisible, observePlayerBar, onVideo, PLAYER_BAR_SELECTOR } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
 import { getActiveShortsVideoId } from './preferred-video-quality.ts';
 
@@ -167,6 +158,9 @@ class SponsorBlockHandler {
 
   private lastLayoutKey = '';
 
+  /** UUIDs of segments already auto-skipped once this video; rewinds into them are left alone. */
+  private autoSkipped = new Set<string>();
+
   /**
    * Auto-skips segments in `AUTO_SKIP_CATEGORIES` when the playhead enters
    * one: seeks straight to the segment end, so the viewer never sees a
@@ -177,8 +171,6 @@ class SponsorBlockHandler {
    * purpose. The `now < end` check is what stops the seek from
    * re-triggering itself: after the seek the playhead sits exactly at `end`.
    */
-  private autoSkipped = new Set<string>();
-
   private checkAutoSkip(video: HTMLVideoElement): void {
     const now = video.currentTime;
     if (!Number.isFinite(now)) return;

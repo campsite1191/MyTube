@@ -9,7 +9,7 @@ import { formatPlaybackSpeedLabel } from '../ui/speed-ui.ts';
 import { META_SEPARATOR } from '../utils/innertube-ast.ts';
 
 /** Matches our own previously-appended remaining-time suffix, so it is stripped before re-parsing the label. */
-const OURS = /\s*(?:\(-\d+:\d{2}(?::\d{2})?\)|•\s*-\d+:\d{2}(?::\d{2})?)/g;
+const APPENDED_REMAINING_SUFFIX_RE = /\s*(?:\(-\d+:\d{2}(?::\d{2})?\)|•\s*-\d+:\d{2}(?::\d{2})?)/g;
 export const CLOCK_RE = /\d+:\d{2}(?::\d{2})?/;
 const CLOCK_SPLIT_RE = /^(.*?\d+:\d{2}(?::\d{2})?)([\s\S]*)$/;
 export const TRAILING_CLOCK_RE = /(\d+:\d{2}(?::\d{2})?)\s*$/;
@@ -20,7 +20,8 @@ export interface ClockTarget {
   node: Node;
   isText: boolean;
   el: HTMLElement;
-  fallbackDur: boolean;
+  /** True when this target is the duration node doubling as the elapsed label (combined `elapsed/duration` label). */
+  isCombinedDurationLabel: boolean;
 }
 
 /** Parses a clock string (`m:ss` or `h:mm:ss`) into total seconds. */
@@ -34,13 +35,13 @@ export function parseClockSeconds(str: string | null | undefined): number | null
 }
 
 function matchClockSplit(rawText: string): [string, string] | null {
-  const clean = rawText.replace(OURS, '');
+  const clean = rawText.replace(APPENDED_REMAINING_SUFFIX_RE, '');
   const m = clean.match(CLOCK_SPLIT_RE) as [string, string, string] | null;
   return m ? [m[1], m[2]] : null;
 }
 
 /** Formats a duration in seconds as `m:ss` or `h:mm:ss`. */
-export function formatClockTime(totalSeconds: number): string {
+export function formatSecondsAsClockTime(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(seconds / 3600);
   const minutes = Math.floor((seconds % 3600) / 60);
@@ -66,7 +67,7 @@ export function computeRemainingText(
     elapsedSec !== null
       ? Math.max(0, effectiveDuration - elapsedSec)
       : Math.max(0, effectiveDuration - Math.floor(currentTimeSec));
-  return `-${formatClockTime(secondsLeft)}`;
+  return `-${formatSecondsAsClockTime(secondsLeft)}`;
 }
 
 /** Formats a combined elapsed/duration fallback label by inserting `• -remaining`. */
@@ -104,23 +105,29 @@ export function readActiveQualityLabel(
   return shortEdge > 0 ? `${shortEdge}p` : null;
 }
 
+const VIDEO_CODEC_PREFIXES = [
+  ['av01', 'AV1'],
+  ['vp9', 'VP9'],
+  ['vp09', 'VP9'],
+  ['avc1', 'H.264'],
+  ['vp8', 'VP8'],
+] as const;
+
+const AUDIO_CODEC_BY_TOKEN = new Map([
+  ['opus', 'Opus'],
+  ['ec-3', 'E-AC-3'],
+  ['ac-3', 'AC-3'],
+  ['vorbis', 'Vorbis'],
+]);
+
 /** Short display name for a video codec token from the player's stats (`av01…`, `vp09…`, …). */
 function classifyStatsVideoCodec(token: string): string | null {
-  if (token.startsWith('av01')) return 'AV1';
-  if (token.startsWith('vp9') || token.startsWith('vp09')) return 'VP9';
-  if (token.startsWith('avc1')) return 'H.264';
-  if (token.startsWith('vp8')) return 'VP8';
-  return null;
+  return VIDEO_CODEC_PREFIXES.find(([prefix]) => token.startsWith(prefix))?.[1] ?? null;
 }
 
 /** Short display name for an audio codec token from the player's stats (`opus`, `mp4a…`, …). */
 function classifyStatsAudioCodec(token: string): string | null {
-  if (token === 'opus') return 'Opus';
-  if (token.startsWith('mp4a')) return 'AAC';
-  if (token === 'ec-3') return 'E-AC-3';
-  if (token === 'ac-3') return 'AC-3';
-  if (token === 'vorbis') return 'Vorbis';
-  return null;
+  return AUDIO_CODEC_BY_TOKEN.get(token) ?? (token.startsWith('mp4a') ? 'AAC' : null);
 }
 
 /** First whitespace-or-paren-delimited token of one half of the stats `codecs` string, lowercased. */

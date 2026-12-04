@@ -4,11 +4,6 @@
  * (`"views • uploaded"`) out of reel payloads. Used by the Shorts feed
  * feature (`features/shorts-metadata.ts`) and the Shorts player overlay
  * transform (`transforms/shorts-overlay.ts`).
- *
- * (Assembled verbatim from those two files; see each item's note. Only
- * `fetchShortsMetadata` and `readYtcfgContext` gained `export`, and the
- * suppression counter is an `export let` so the overlay can read its
- * live value.)
  */
 import pLimit from 'p-limit';
 import { formatCompactCount } from '../utils/feed-helpers.ts';
@@ -121,6 +116,10 @@ export function extractShortsMetadataFromReel(payload: unknown): string | null {
   return combined || null;
 }
 
+/** InnerTube client name for the TV client, used when `ytcfg` omits it. */
+const DEFAULT_TV_CLIENT_NAME = 7;
+/** Pinned recent TV client build, used when `ytcfg` omits the client version. */
+const PINNED_TV_CLIENT_VERSION = '7.20261118.19.00';
 /** Max concurrent `reel_item_watch` metadata fetches — 1 keeps shelf prefetch strictly serial so it never floods the TV's network. */
 const MAX_SHORTS_META_CONCURRENCY = 1;
 const shortsMetaLimit = pLimit(MAX_SHORTS_META_CONCURRENCY);
@@ -152,10 +151,19 @@ export function readYtcfgContext(): {
   if (!ytcfg || !isRecord(ytcfg.INNERTUBE_CONTEXT)) return null;
   return {
     context: ytcfg.INNERTUBE_CONTEXT,
-    clientName: String(ytcfg.INNERTUBE_CONTEXT_CLIENT_NAME ?? 7),
-    clientVersion: String(ytcfg.INNERTUBE_CONTEXT_CLIENT_VERSION ?? '7.20261118.19.00'),
+    clientName: String(ytcfg.INNERTUBE_CONTEXT_CLIENT_NAME ?? DEFAULT_TV_CLIENT_NAME),
+    clientVersion: String(ytcfg.INNERTUBE_CONTEXT_CLIENT_VERSION ?? PINNED_TV_CLIENT_VERSION),
     visitorData: typeof ytcfg.VISITOR_DATA === 'string' ? ytcfg.VISITOR_DATA : undefined,
   };
+}
+
+async function parseJsonUnderSuppression(parse: () => Promise<unknown> | unknown): Promise<unknown> {
+  adjustOverlayEnrichmentSuppression(1);
+  try {
+    return await parse();
+  } finally {
+    adjustOverlayEnrichmentSuppression(-1);
+  }
 }
 
 /**
@@ -201,19 +209,9 @@ export function fetchShortsMetadata(videoId: string, controller: AbortController
           let json: unknown;
           if (typeof response.text === 'function') {
             const rawText = await response.text();
-            adjustOverlayEnrichmentSuppression(1);
-            try {
-              json = JSON.parse(rawText);
-            } finally {
-              adjustOverlayEnrichmentSuppression(-1);
-            }
+            json = await parseJsonUnderSuppression(() => JSON.parse(rawText));
           } else {
-            adjustOverlayEnrichmentSuppression(1);
-            try {
-              json = await response.json();
-            } finally {
-              adjustOverlayEnrichmentSuppression(-1);
-            }
+            json = await parseJsonUnderSuppression(() => response.json());
           }
           const resolved = extractShortsMetadataFromReel(json) ?? '';
           label = resolved;

@@ -8,7 +8,7 @@
  */
 import type { CurrentIdentityService, KabukiInnerTubeClient, YttvResolveCommandHost } from '../types/yttv.ts';
 import { isObjectLike } from '../utils/type-guards.ts';
-import { onAbort, scheduleAbortableTimeout } from './lifecycle.ts';
+import { scheduleAbortableTimeout } from './lifecycle.ts';
 
 /**
  * Returns the `_yttv` service map (the `mappings` Map of whichever entry
@@ -96,17 +96,15 @@ export function whenYttvReady(callback: () => void): void {
   let attempts = 0;
   const maxAttempts = 150;
   const readyAbort = new AbortController();
-  let pollAbort: AbortController | null = null;
-  onAbort(readyAbort.signal, () => pollAbort?.abort());
+  let pollId: ReturnType<typeof setTimeout> | null = null;
 
   const cleanup = (): void => {
     readyAbort.abort();
   };
 
   const schedulePoll = (delayMs: number): void => {
-    pollAbort?.abort();
-    pollAbort = new AbortController();
-    scheduleAbortableTimeout(check, delayMs, pollAbort.signal);
+    if (pollId !== null) clearTimeout(pollId);
+    pollId = scheduleAbortableTimeout(check, delayMs, readyAbort.signal);
   };
 
   const flush = (): void => {

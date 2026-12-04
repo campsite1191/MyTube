@@ -56,33 +56,35 @@ function extractVideoIdFromUrlList(thumbnails: unknown): string | null {
   return null;
 }
 
-function extractShortTileVideoId(tr: Record<string, unknown>): string | null {
-  if (typeof tr.contentId === 'string' && VIDEO_ID_RE.test(tr.contentId)) return tr.contentId;
-  const endpointVideoId = readRecordPath(tr, 'onSelectCommand', 'reelWatchEndpoint')?.videoId;
+/** Shared "contentId → endpoint videoId → thumbnail URL" fallback chain for Shorts card shapes. */
+function pickShortsVideoId(contentId: unknown, endpointVideoId: unknown, thumbnails: unknown): string | null {
+  if (typeof contentId === 'string' && VIDEO_ID_RE.test(contentId)) return contentId;
   if (typeof endpointVideoId === 'string' && VIDEO_ID_RE.test(endpointVideoId)) return endpointVideoId;
-  return extractVideoIdFromUrlList(readRecordPath(tr, 'header', 'tileHeaderRenderer', 'thumbnail')?.thumbnails);
+  return extractVideoIdFromUrlList(thumbnails);
+}
+
+function extractShortTileVideoId(tr: Record<string, unknown>): string | null {
+  return pickShortsVideoId(
+    tr.contentId,
+    readRecordPath(tr, 'onSelectCommand', 'reelWatchEndpoint')?.videoId,
+    readRecordPath(tr, 'header', 'tileHeaderRenderer', 'thumbnail')?.thumbnails
+  );
 }
 
 function extractShortLockupVideoId(lv: Record<string, unknown>): string | null {
-  if (typeof lv.contentId === 'string' && VIDEO_ID_RE.test(lv.contentId)) return lv.contentId;
-  const tapVideoId = readRecordPath(
-    lv,
-    'rendererContext',
-    'commandContext',
-    'onTap',
-    'innertubeCommand',
-    'reelWatchEndpoint'
-  )?.videoId;
-  if (typeof tapVideoId === 'string' && VIDEO_ID_RE.test(tapVideoId)) return tapVideoId;
-  return extractVideoIdFromUrlList(readRecordPath(lv, 'contentImage', 'thumbnailViewModel', 'image')?.sources);
+  return pickShortsVideoId(
+    lv.contentId,
+    readRecordPath(lv, 'rendererContext', 'commandContext', 'onTap', 'innertubeCommand', 'reelWatchEndpoint')?.videoId,
+    readRecordPath(lv, 'contentImage', 'thumbnailViewModel', 'image')?.sources
+  );
 }
 
 function extractShortsLockupViewModelVideoId(slv: Record<string, unknown>): string | null {
+  // This form has no contentId to check, so the first fallback is skipped.
   const tapVideoId =
     readRecordPath(slv, 'onTap', 'innertubeCommand', 'reelWatchEndpoint')?.videoId ??
     readRecordPath(slv, 'onTap', 'reelWatchEndpoint')?.videoId;
-  if (typeof tapVideoId === 'string' && VIDEO_ID_RE.test(tapVideoId)) return tapVideoId;
-  return extractVideoIdFromUrlList(readRecordPath(slv, 'thumbnail')?.sources);
+  return pickShortsVideoId(undefined, tapVideoId, readRecordPath(slv, 'thumbnail')?.sources);
 }
 
 function getFirstLineItem(line: unknown): Record<string, unknown> | null {
@@ -155,30 +157,45 @@ type ShortCardTarget = {
   ensureTextTarget: (initialText: string) => Record<string, unknown> | undefined;
 };
 
-function resolveShortCardTarget(content: Record<string, unknown>): ShortCardTarget | null {
-  if (isRecord(content.tileRenderer)) {
-    const tr = content.tileRenderer;
-    if (!isShortsTileRenderer(tr)) return null;
-    const videoId = extractShortTileVideoId(tr);
-    const meta = videoId ? readRecordPath(tr, 'metadata', 'tileMetadataRenderer') : null;
-    return videoId && meta ? { videoId, ensureTextTarget: (text) => ensureTileMetaLine(meta, text) } : null;
-  }
-  if (isRecord(content.lockupViewModel)) {
-    const lv = content.lockupViewModel;
-    if (!isShortsLockupViewModel(lv)) return null;
-    const videoId = extractShortLockupVideoId(lv);
-    const meta = videoId ? readRecordPath(lv, 'metadata', 'lockupMetadataViewModel') : null;
-    return videoId && meta ? { videoId, ensureTextTarget: (text) => ensureLockupMetaLine(meta, text) } : null;
-  }
-  if (isRecord(content.shortsLockupViewModel)) {
-    const slv = content.shortsLockupViewModel;
-    const videoId = extractShortsLockupViewModelVideoId(slv);
-    const overlayMeta = videoId ? readRecordPath(slv, 'overlayMetadata') : null;
-    return videoId && overlayMeta
-      ? { videoId, ensureTextTarget: (text) => ensureShortsLockupOverlayText(overlayMeta, text) }
-      : null;
-  }
+type ShortsCardForm =
+  | { kind: 'tile'; record: Record<string, unknown> }
+  | { kind: 'lockup'; record: Record<string, unknown> }
+  | { kind: 'shortsLockup'; record: Record<string, unknown> };
+
+function resolveShortsCardForm(content: Record<string, unknown>): ShortsCardForm | null {
+  if (isRecord(content.tileRenderer)) return { kind: 'tile', record: content.tileRenderer };
+  if (isRecord(content.lockupViewModel)) return { kind: 'lockup', record: content.lockupViewModel };
+  if (isRecord(content.shortsLockupViewModel)) return { kind: 'shortsLockup', record: content.shortsLockupViewModel };
   return null;
+}
+
+function resolveShortCardTarget(content: Record<string, unknown>): ShortCardTarget | null {
+  const form = resolveShortsCardForm(content);
+  if (!form) return null;
+  switch (form.kind) {
+    case 'tile': {
+      const tr = form.record;
+      if (!isShortsTileRenderer(tr)) return null;
+      const videoId = extractShortTileVideoId(tr);
+      const meta = videoId ? readRecordPath(tr, 'metadata', 'tileMetadataRenderer') : null;
+      return videoId && meta ? { videoId, ensureTextTarget: (text) => ensureTileMetaLine(meta, text) } : null;
+    }
+    case 'lockup': {
+      const lv = form.record;
+      if (!isShortsLockupViewModel(lv)) return null;
+      const videoId = extractShortLockupVideoId(lv);
+      const meta = videoId ? readRecordPath(lv, 'metadata', 'lockupMetadataViewModel') : null;
+      return videoId && meta ? { videoId, ensureTextTarget: (text) => ensureLockupMetaLine(meta, text) } : null;
+    }
+    case 'shortsLockup': {
+      const slv = form.record;
+      const videoId = extractShortsLockupViewModelVideoId(slv);
+      const overlayMeta = videoId ? readRecordPath(slv, 'overlayMetadata') : null;
+      return videoId && overlayMeta
+        ? { videoId, ensureTextTarget: (text) => ensureShortsLockupOverlayText(overlayMeta, text) }
+        : null;
+    }
+  }
 }
 
 /**
@@ -191,17 +208,22 @@ export function extractShortsVideoId(entry: FeedItem | null | undefined): string
   const content = unwrapFeedItem(entry);
   if (!content) return null;
   const record = content as unknown as Record<string, unknown>;
-  if (isRecord(record.tileRenderer)) {
-    const tr = record.tileRenderer;
-    if (!isShortsTileRenderer(tr)) return null;
-    return extractShortTileVideoId(tr);
+  const form = resolveShortsCardForm(record);
+  if (!form) return null;
+  switch (form.kind) {
+    case 'tile': {
+      const tr = form.record;
+      if (!isShortsTileRenderer(tr)) return null;
+      return extractShortTileVideoId(tr);
+    }
+    case 'lockup': {
+      const lv = form.record;
+      if (!isShortsLockupViewModel(lv)) return null;
+      return extractShortLockupVideoId(lv);
+    }
+    case 'shortsLockup':
+      return null;
   }
-  if (isRecord(record.lockupViewModel)) {
-    const lv = record.lockupViewModel;
-    if (!isShortsLockupViewModel(lv)) return null;
-    return extractShortLockupVideoId(lv);
-  }
-  return null;
 }
 
 function setTargetText(target: Record<string, unknown>, value: string): void {
@@ -218,7 +240,7 @@ function setTargetText(target: Record<string, unknown>, value: string): void {
  * tile, so this is cheap — the expensive part is finding the tile, which the
  * flush does once per batch (see below).
  */
-function applyMountedTileDomToElement(thumb: HTMLElement, label: string): void {
+function applyLabelToContainingTile(thumb: HTMLElement, label: string): void {
   const tile = thumb.closest?.(SHORT_CARD_SELECTOR) ?? null;
   const lineTextEl = tile?.querySelector(SHORT_META_TEXT_SELECTOR);
   if (lineTextEl && lineTextEl.textContent !== label) {
@@ -258,15 +280,13 @@ function flushPendingTileDom(): void {
     )
     .join(', ');
   const updatesById = new Map(updates);
+  // VideoIds are already validated by VIDEO_ID_RE ([A-Za-z0-9_-]{11}), so they are safe to interpolate.
+  const videoIdInStyle = new RegExp(`/(${updates.map(([videoId]) => videoId).join('|')})/`);
   for (const thumb of document.querySelectorAll<HTMLElement>(selector)) {
     const styleText = getTileStyleText(thumb);
-    if (!styleText) continue;
-    for (const [videoId, label] of updatesById) {
-      if (styleText.includes(`/${videoId}/`)) {
-        applyMountedTileDomToElement(thumb, label);
-        break;
-      }
-    }
+    const match = styleText ? videoIdInStyle.exec(styleText) : null;
+    const label = match?.[1] ? updatesById.get(match[1]) : undefined;
+    if (label !== undefined) applyLabelToContainingTile(thumb, label);
   }
 }
 
@@ -361,15 +381,16 @@ export async function applyShortsFeedMetadata(items: FeedItem[]): Promise<void> 
     // Queue the first 6 for the immediate batch and the next 6 for idle
     // prefetch; register the placeholder target for both so either batch can
     // update the payload text. Tiles past 12 keep focusin-only behavior.
-    if (toFetch.has(videoId) || idleFetch.has(videoId)) {
-      // Already queued; just register the target below.
-    } else if (toFetch.size < INITIAL_SHELF_PREFETCH_LIMIT) {
-      toFetch.add(videoId);
-    } else if (idleFetch.size < IDLE_SHELF_PREFETCH_LIMIT) {
-      idleFetch.add(videoId);
-    } else {
-      continue;
+    if (!toFetch.has(videoId) && !idleFetch.has(videoId)) {
+      if (toFetch.size < INITIAL_SHELF_PREFETCH_LIMIT) {
+        toFetch.add(videoId);
+      } else if (idleFetch.size < IDLE_SHELF_PREFETCH_LIMIT) {
+        idleFetch.add(videoId);
+      } else {
+        continue;
+      }
     }
+    // Already-queued ids fall through and just register the target below.
     let targetSet = pendingTileTextTargets.get(videoId);
     if (!targetSet) {
       targetSet = new Set();
@@ -409,7 +430,7 @@ export function installShortsMetadata(): () => void {
     const target = event.target instanceof Element ? event.target.closest(SHORT_CARD_SELECTOR) : null;
     if (!target) return;
     const thumbEl = target.querySelector('ytlr-thumbnail-details') ?? target.querySelector('image');
-    const bg = (thumbEl as HTMLElement | null)?.style?.backgroundImage || '';
+    const bg = thumbEl ? getTileStyleText(thumbEl as HTMLElement) : '';
     const match = bg.match(THUMB_VIDEO_ID_RE);
     const videoId = match?.[1];
     if (!videoId || !VIDEO_ID_RE.test(videoId)) return;

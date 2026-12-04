@@ -10,16 +10,17 @@
  */
 import { NOOP, onAbort, onNavigation, onWatchSession } from '../core/lifecycle.ts';
 import { onPlayer } from '../core/player-observer.ts';
-import type { YtPlayerStateObject, YtQualityData } from '../types/yttv.ts';
+import type { YtPlayerState, YtQualityData } from '../types/yttv.ts';
+import { getLocalStorage } from '../utils/storage.ts';
 import { isRecord } from '../utils/type-guards.ts';
 
 const PLAYER_STATE_CHANGE_EVENT = 'onStateChange';
 const PLAYER_QUALITY_STORAGE_KEY = 'yt-player-quality';
 const PLAYER_DRC_STORAGE_KEY = 'yt-player-drc-pref';
 // YouTube TV's storage reader rejects entries older than 30 days and writes 360-day expiry.
-const PLAYER_QUALITY_MAX_AGE_MS = 2_592_000_000;
-const PLAYER_QUALITY_EXPIRY_MS = 31_104_000_000;
-const PLAYER_DRC_EXPIRY_MS = 31_536_000_000;
+const PLAYER_QUALITY_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
+const PLAYER_QUALITY_EXPIRY_MS = 360 * 24 * 60 * 60 * 1000;
+const PLAYER_DRC_EXPIRY_MS = 365 * 24 * 60 * 60 * 1000;
 const TARGET_VIDEO_HEIGHT = 2160;
 const TARGET_QUALITY_ID = 'hd2160';
 
@@ -31,7 +32,7 @@ export interface QualityControllablePlayer {
     options?: boolean | AddEventListenerOptions
   ) => void;
   removeEventListener?: (type: string, listener: EventListenerOrEventListenerObject) => void;
-  getPlayerStateObject?: () => YtPlayerStateObject | null | undefined;
+  getPlayerStateObject?: () => YtPlayerState | null | undefined;
   getVideoData?: () => { video_id?: string } | null | undefined;
   getPlaybackQuality?: () => string | null | undefined;
   getAvailableQualityData?: () => readonly YtQualityData[] | null | undefined;
@@ -50,43 +51,53 @@ interface ResolutionCandidate {
   height: number;
 }
 
-function getLocalStorage(): Storage | null {
+interface StoredEntry {
+  data: unknown;
+  expiration: number;
+  creation: number;
+}
+
+/** Parses the `{ data, expiration, creation }` storage envelope, or null when missing/expired/malformed. */
+function parseStoredEntry(raw: string | null, now: number): StoredEntry | null {
+  if (!raw) return null;
   try {
-    return typeof localStorage !== 'undefined' ? localStorage : null;
+    const parsed: unknown = JSON.parse(raw);
+    if (!isRecord(parsed)) return null;
+    if (typeof parsed.expiration !== 'number' || parsed.expiration <= now) return null;
+    if (typeof parsed.creation !== 'number') return null;
+    return { data: parsed.data, expiration: parsed.expiration, creation: parsed.creation };
   } catch {
     return null;
   }
+}
+
+/** Unwraps a stored entry's payload, which may itself be a JSON string. */
+function parseStoredPayload(entry: StoredEntry): unknown {
+  try {
+    return typeof entry.data === 'string' ? JSON.parse(entry.data) : entry.data;
+  } catch {
+    return null;
+  }
+}
+
+/** Writes a `{ data, expiration, creation }` entry for `key`. */
+function seedStoredEntry(storage: Storage, key: string, data: string, expiryMs: number, now: number): void {
+  storage.setItem(key, JSON.stringify({ data, expiration: now + expiryMs, creation: now }));
 }
 
 function readStoredQualityHeight(raw: string | null, now: number): number | null {
-  if (!raw) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) return null;
-    if (typeof parsed.expiration !== 'number' || parsed.expiration <= now) return null;
-    if (typeof parsed.creation !== 'number' || parsed.creation <= now - PLAYER_QUALITY_MAX_AGE_MS) return null;
-
-    const payload: unknown = typeof parsed.data === 'string' ? JSON.parse(parsed.data) : parsed.data;
-    if (!isRecord(payload)) return null;
-    return typeof payload.quality === 'number' ? payload.quality : null;
-  } catch {
-    return null;
-  }
+  const entry = parseStoredEntry(raw, now);
+  if (!entry || entry.creation <= now - PLAYER_QUALITY_MAX_AGE_MS) return null;
+  const payload = parseStoredPayload(entry);
+  if (!isRecord(payload)) return null;
+  return typeof payload.quality === 'number' ? payload.quality : null;
 }
 
 function readStoredDrcPref(raw: string | null, now: number): number | null {
-  if (!raw) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed)) return null;
-    if (typeof parsed.expiration !== 'number' || parsed.expiration <= now) return null;
-    if (typeof parsed.creation !== 'number' || parsed.creation > now) return null;
-
-    const payload: unknown = typeof parsed.data === 'string' ? JSON.parse(parsed.data) : parsed.data;
-    return payload === 0 || payload === 1 ? payload : null;
-  } catch {
-    return null;
-  }
+  const entry = parseStoredEntry(raw, now);
+  if (!entry || entry.creation > now) return null;
+  const payload = parseStoredPayload(entry);
+  return payload === 0 || payload === 1 ? payload : null;
 }
 
 /**
@@ -104,13 +115,12 @@ export function seedPreferredQualityStorage(): boolean {
       return false;
     }
 
-    storage.setItem(
+    seedStoredEntry(
+      storage,
       PLAYER_QUALITY_STORAGE_KEY,
-      JSON.stringify({
-        data: JSON.stringify({ quality: TARGET_VIDEO_HEIGHT, previousQuality: TARGET_VIDEO_HEIGHT }),
-        expiration: now + PLAYER_QUALITY_EXPIRY_MS,
-        creation: now,
-      })
+      JSON.stringify({ quality: TARGET_VIDEO_HEIGHT, previousQuality: TARGET_VIDEO_HEIGHT }),
+      PLAYER_QUALITY_EXPIRY_MS,
+      now
     );
     return true;
   } catch {
@@ -132,14 +142,7 @@ export function seedPreferredAudioStorage(): boolean {
       return false;
     }
 
-    storage.setItem(
-      PLAYER_DRC_STORAGE_KEY,
-      JSON.stringify({
-        data: '0',
-        expiration: now + PLAYER_DRC_EXPIRY_MS,
-        creation: now,
-      })
-    );
+    seedStoredEntry(storage, PLAYER_DRC_STORAGE_KEY, '0', PLAYER_DRC_EXPIRY_MS, now);
     return true;
   } catch {
     return false;
@@ -200,11 +203,14 @@ export function selectPlaybackQuality(availableQualities: readonly YtQualityData
  * also when the target is already active (skipping the call avoids YouTube's unconditional
  * MSE reload on a redundant range set).
  */
-export function applyPreferredQualityToPlayer(player: QualityControllablePlayer): boolean {
+export function applyPreferredQualityToPlayer(
+  player: QualityControllablePlayer,
+  availableQualities?: readonly YtQualityData[] | null
+): boolean {
   if (!player.setPlaybackQualityRange) return false;
 
   try {
-    const targetQuality = selectPlaybackQuality(player.getAvailableQualityData?.());
+    const targetQuality = selectPlaybackQuality(availableQualities ?? player.getAvailableQualityData?.());
     // Skipping setPlaybackQualityRange when already active avoids YouTube's unconditional MSE reload.
     if (player.getPlaybackQuality?.() === targetQuality) {
       return true;
@@ -239,9 +245,9 @@ export function attachPreferredQualityController(
     player.removeEventListener?.(PLAYER_STATE_CHANGE_EVENT, handleStateChange);
   };
 
-  const applyQuality = (): boolean => {
+  const applyQuality = (availableQualities?: readonly YtQualityData[] | null): boolean => {
     if (controllerAbort.signal.aborted) return false;
-    return applyPreferredQualityToPlayer(player);
+    return applyPreferredQualityToPlayer(player, availableQualities);
   };
 
   const handleStateChange = (): void => {
@@ -256,8 +262,9 @@ export function attachPreferredQualityController(
       }
     }
 
+    let availableQualities: readonly YtQualityData[] | null | undefined;
     if (player.getAvailableQualityData) {
-      const availableQualities = player.getAvailableQualityData();
+      availableQualities = player.getAvailableQualityData();
       const hasConcreteResolution = Boolean(
         availableQualities?.some((entry) => Boolean(entry?.quality) && parseResolutionHeight(entry.qualityLabel) > 0)
       );
@@ -267,7 +274,7 @@ export function attachPreferredQualityController(
     }
 
     // Lock at most once per Watch session so mid-playback MSE loadstart events cannot re-trigger a seek to 0.
-    if (applyQuality()) {
+    if (applyQuality(availableQualities)) {
       locked = true;
       dispose();
     }
@@ -297,7 +304,7 @@ let preferredQualityInstalled = false;
  * tracker never fires for them — this is the Shorts equivalent of
  * `extractWatchVideoId`.
  */
-export function extractShortsVideoId(route: string | null | undefined): string | null {
+export function extractShortsVideoIdFromRoute(route: string | null | undefined): string | null {
   if (!route || typeof route !== 'string') return null;
   const queryIndex = route.indexOf('?');
   const path = queryIndex === -1 ? route : route.slice(0, queryIndex);
@@ -315,10 +322,10 @@ export function extractShortsVideoId(route: string | null | undefined): string |
 export function getActiveShortsVideoId(): string | null {
   if (typeof window === 'undefined') return null;
   const hash = window.location?.hash;
-  const hashVideoId = extractShortsVideoId(hash);
+  const hashVideoId = extractShortsVideoIdFromRoute(hash);
   if (hashVideoId) return hashVideoId;
   if (!hash || hash === '#') {
-    return extractShortsVideoId(window.location?.pathname);
+    return extractShortsVideoIdFromRoute(window.location?.pathname);
   }
   return null;
 }

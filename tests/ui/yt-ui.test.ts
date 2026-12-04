@@ -2,9 +2,9 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import {
-  buttonItem,
+  buildLongPressMenu,
   buttonRenderer,
-  longPressData,
+  compactLinkItem,
   menuServiceItemRenderer,
   overlayPanelItemListRenderer,
   showModal,
@@ -34,7 +34,10 @@ describe('yt-ui builders', () => {
       else globals.window = prevWindow;
     });
 
-    const content = overlayPanelItemListRenderer([buttonItem('1.5x', [{ signalAction: { signal: 'POPUP_BACK' } }])], 2);
+    const content = overlayPanelItemListRenderer(
+      [compactLinkItem('1.5x', [{ signalAction: { signal: 'POPUP_BACK' } }])],
+      2
+    );
     showModal('Playback speed', content, 'tt-speed');
 
     assert.equal(dispatched.length, 1);
@@ -68,8 +71,8 @@ describe('yt-ui builders', () => {
     assert.equal(panel?.content?.overlayPanelItemListRenderer?.items?.length, 1);
   });
 
-  test('longPressData builds Watch Later add vs remove actions and native menu items', () => {
-    const normalMenu = longPressData({
+  test('buildLongPressMenu builds Watch Later add vs remove actions and native menu items', () => {
+    const normalMenu = buildLongPressMenu({
       videoId: 'vid1',
       thumbnails: [{ url: 'https://i.ytimg.com/vi/vid1/hq720.jpg', width: 1280, height: 720 }],
       title: 'Title',
@@ -83,7 +86,7 @@ describe('yt-ui builders', () => {
     assert.equal(normalItems[1]?.menuServiceItemRenderer?.text?.runs?.[0]?.text, 'Save to Watch later');
     assert.equal(normalItems[2]?.menuServiceItemRenderer?.text?.runs?.[0]?.text, 'Go to channel');
 
-    const wlMenu = longPressData({
+    const wlMenu = buildLongPressMenu({
       videoId: 'vid2',
       thumbnails: [],
       title: 'WL Video',

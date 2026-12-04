@@ -40,14 +40,13 @@ export function compactInPlace<T>(items: T[], shouldRemove: (item: T) => boolean
   return items;
 }
 
-// GO_TO_CHANNEL (requestNextAndNavigateChannel) only reads contentId and the
-// watchEndpoint params, so the payload is a fresh, acyclic object.
 /**
  * Builds the minimal feed-item payload handed to GO_TO_CHANNEL: just the
  * video id and the watch endpoint params, in whichever renderer shape
  * (`tileRenderer` or `lockupViewModel`) the original item used. The full item
  * is not passed along — the consumer only reads those two fields, and the
- * response object graph is large (and can be cyclic).
+ * response object graph is large (and can be cyclic). The payload is a fresh,
+ * acyclic object.
  */
 export function buildLongPressPayload(
   item: FeedItem | null | undefined,
@@ -78,7 +77,8 @@ const COMPACT_COUNT_FORMATTER = new Intl.NumberFormat('en', {
  * sometimes serves counts as strings.
  */
 export function formatCompactCount(value: unknown): string {
-  if (typeof value !== 'number' && (typeof value !== 'string' || value.trim() === '')) return '';
+  if (typeof value !== 'number' && typeof value !== 'string') return '';
+  if (typeof value === 'string' && value.trim() === '') return '';
   const numericValue = Number(value);
   if (!Number.isFinite(numericValue) || numericValue < 0) return '';
   return COMPACT_COUNT_FORMATTER.format(Math.round(numericValue));

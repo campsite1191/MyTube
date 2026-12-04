@@ -13,7 +13,7 @@ import { isRecord, readRecordPath } from '../utils/type-guards.ts';
  * count, bitrate, and the `xtags` / DRC / Voice Boost markers YouTube
  * attaches to processed audio.
  */
-export interface AudioFormatEntry extends AdaptiveFormat {
+export interface StreamingFormatEntry extends AdaptiveFormat {
   audioChannels?: number;
   bitrate?: number;
   xtags?: string;
@@ -92,7 +92,7 @@ function isAudioMimeSupported(mimeType: string | undefined): boolean {
   }
 }
 
-function getAudioTierFromTags(fmt: AudioFormatEntry, tags: Record<string, string>): number {
+function getAudioTierFromTags(fmt: StreamingFormatEntry, tags: Record<string, string>): number {
   // Unsupported mime types sort last (tier 6) rather than being dropped, so a
   // video never ends up with no playable audio at all.
   if (!isAudioMimeSupported(fmt.mimeType)) return 6;
@@ -120,7 +120,7 @@ function getAudioTierFromTags(fmt: AudioFormatEntry, tags: Record<string, string
  * clean stereo > Voice Boost > DRC > unsupported mime. See
  * `getAudioTierFromTags` for the exact ordering.
  */
-export function getAudioTier(fmt: AudioFormatEntry): number {
+export function getAudioTier(fmt: StreamingFormatEntry): number {
   return getAudioTierFromTags(fmt, parseXtags(fmt.xtags));
 }
 
@@ -194,8 +194,8 @@ export function getVideoCodec(mimeType: string | undefined): VideoCodec {
  * Preference tier for one video format (0 = most preferred): its codec's
  * index in `VIDEO_CODEC_PREFERENCE`, or one past the end for 'other'.
  */
-export function getVideoCodecTier(fmt: AudioFormatEntry): number {
-  const codec = getVideoCodec(fmt.mimeType);
+export function getVideoCodecTier(mimeType: string | undefined): number {
+  const codec = getVideoCodec(mimeType);
   if (codec === 'other') return VIDEO_CODEC_PREFERENCE.length;
   return VIDEO_CODEC_PREFERENCE.indexOf(codec);
 }
@@ -210,11 +210,11 @@ export function getVideoCodecTier(fmt: AudioFormatEntry): number {
  * Audio formats are returned as fresh copies (copy-on-write), so the input
  * objects are never mutated in place.
  */
-export function filterStreamingFormats(formats: AudioFormatEntry[]): AudioFormatEntry[] {
-  const videoFormats: AudioFormatEntry[] = [];
+export function filterStreamingFormats(formats: StreamingFormatEntry[]): StreamingFormatEntry[] {
+  const videoFormats: StreamingFormatEntry[] = [];
   const tracks = new Map<string, TrackSummary>();
   const audioEntries: Array<{
-    fmt: AudioFormatEntry;
+    fmt: StreamingFormatEntry;
     track: TrackSummary;
     tier: number;
     channels: number;
@@ -283,7 +283,7 @@ export function filterStreamingFormats(formats: AudioFormatEntry[]): AudioFormat
 
   // Video formats are ordered by preferred codec; the sort is stable, so
   // formats keep YouTube's own order within each codec.
-  const sortedVideo = videoFormats.toSorted((a, b) => getVideoCodecTier(a) - getVideoCodecTier(b));
+  const sortedVideo = videoFormats.toSorted((a, b) => getVideoCodecTier(a.mimeType) - getVideoCodecTier(b.mimeType));
 
   if (audioEntries.length === 0) return sortedVideo;
 
@@ -300,7 +300,7 @@ export function filterStreamingFormats(formats: AudioFormatEntry[]): AudioFormat
     })
     .map((entry) => entry.fmt);
 
-  const bestTrackId = (sortedAudio[0] as AudioFormatEntry).audioTrack?.id ?? '';
+  const bestTrackId = sortedAudio.at(0)?.audioTrack?.id ?? '';
   if (bestTrackId) {
     // Copy-on-write: return fresh format/audioTrack objects so the input
     // objects (shared with the player response) are never mutated in place.

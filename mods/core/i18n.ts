@@ -46,7 +46,6 @@ type TranslationKey = keyof typeof EN_TRANSLATIONS;
 /** Values accepted for `{{placeholders}}` in a translation template. */
 type TranslationVariables = Readonly<Record<string, string | number>>;
 
-export function t(key: TranslationKey, variables?: TranslationVariables): string;
 export function t(key: string, variables?: TranslationVariables): string;
 /**
  * Looks up `key` and interpolates `{{variables}}` into it. An unknown key

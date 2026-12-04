@@ -15,18 +15,7 @@ type IdleWindow = {
  * `setTimeout(0)` otherwise; runs synchronously with no window (tests).
  */
 export function schedulePostFirstPaint(task: () => void): void {
-  if (typeof window === 'undefined') {
-    task();
-    return;
-  }
-
-  const idleWindow = window as unknown as IdleWindow;
-  if (typeof idleWindow.requestIdleCallback === 'function') {
-    idleWindow.requestIdleCallback(task, { timeout: 1000 });
-    return;
-  }
-
-  setTimeout(task, 0);
+  scheduleIdleWork(task);
 }
 
 /**

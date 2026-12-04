@@ -8,11 +8,12 @@
 import { t } from '../core/i18n.ts';
 import { findFeedbackToken } from '../core/innertube-calls.ts';
 import type { FeedItem, InnertubeCommand, Thumbnail, WatchEndpoint } from '../types/innertube.ts';
-import { longPressData, menuServiceItemRenderer } from '../ui/yt-ui.ts';
+import { buildLongPressMenu, menuServiceItemRenderer } from '../ui/yt-ui.ts';
 import { buildLongPressPayload, unwrapFeedItem } from '../utils/feed-helpers.ts';
 import {
   extractCustomAction,
   extractItemChannelName,
+  findCommand,
   getExistingMenuItemLists,
   readFormattedText,
   walkCommands,
@@ -54,28 +55,31 @@ function isLongPressVideoItem(item: FeedItem): boolean {
   return tr.style === 'TILE_STYLE_YTLR_DEFAULT' || tr.contentType === 'TILE_CONTENT_TYPE_VIDEO';
 }
 
+/** The item's long-press command: on the tile itself, or under the lockup's renderer context. */
+function readLongPressCommand(item: FeedItem): unknown {
+  return item.tileRenderer
+    ? item.tileRenderer.onLongPressCommand
+    : item.lockupViewModel?.rendererContext?.commandContext?.onLongPress;
+}
+
 /** First `watchEndpoint` found anywhere in the item's commands. */
 function findWatchEndpoint(node: unknown): WatchEndpoint | null {
-  const result: { endpoint: WatchEndpoint | null } = { endpoint: null };
-  walkCommands(node, (n) => {
-    if (isRecord(n.watchEndpoint)) {
-      result.endpoint = n.watchEndpoint as WatchEndpoint;
-      return true;
-    }
-    return false;
-  });
-  return result.endpoint;
+  const found = findCommand(node, (n) => isRecord(n.watchEndpoint));
+  return found ? (found.watchEndpoint as WatchEndpoint) : null;
+}
+
+/** The service- or navigation-item renderer behind one menu item, whichever shape YouTube shipped. */
+function getMenuItemRenderer(menuItem: Record<string, unknown>): Record<string, unknown> | null {
+  return readRecordPath(menuItem, 'menuServiceItemRenderer') ?? readRecordPath(menuItem, 'menuNavigationItemRenderer');
 }
 
 function readMenuItemText(menuItem: Record<string, unknown>): string {
-  const renderer =
-    readRecordPath(menuItem, 'menuServiceItemRenderer') ?? readRecordPath(menuItem, 'menuNavigationItemRenderer');
+  const renderer = getMenuItemRenderer(menuItem);
   return readFormattedText(renderer?.text).trim();
 }
 
 function setMenuItemText(menuItem: Record<string, unknown>, newText: string): void {
-  const renderer =
-    readRecordPath(menuItem, 'menuServiceItemRenderer') ?? readRecordPath(menuItem, 'menuNavigationItemRenderer');
+  const renderer = getMenuItemRenderer(menuItem);
   if (!renderer || !isRecord(renderer.text)) return;
 
   if (Array.isArray(renderer.text.runs)) {
@@ -96,7 +100,7 @@ function normalizeMenuItemText(menuItem: Record<string, unknown>): void {
   if (replacement && replacement !== raw) setMenuItemText(menuItem, replacement);
 }
 
-function isRemovedLongPressMenuItem(menuItem: Record<string, unknown>): boolean {
+function shouldRemoveLongPressMenuItem(menuItem: Record<string, unknown>): boolean {
   const navEp = readRecordPath(menuItem, 'menuNavigationItemRenderer', 'navigationEndpoint');
   if (navEp?.addToPlaylistEndpoint) return true;
 
@@ -109,21 +113,15 @@ function isRemovedLongPressMenuItem(menuItem: Record<string, unknown>): boolean 
 
 /** The feedback panel (id + params) behind the item's long-press engagement panel, if any. */
 function getFeedbackPanel(item: FeedItem): { panelId: string; params: string } | null {
-  const onLongPress = item?.tileRenderer
-    ? item.tileRenderer.onLongPressCommand
-    : item?.lockupViewModel?.rendererContext?.commandContext?.onLongPress;
-  const result: { endpoint: InnertubeCommand['showEngagementPanelEndpoint'] | null } = { endpoint: null };
-  walkCommands(onLongPress, (n) => {
-    if (isRecord(n.showEngagementPanelEndpoint)) {
-      result.endpoint = n.showEngagementPanelEndpoint as InnertubeCommand['showEngagementPanelEndpoint'];
-      return true;
-    }
-    return false;
-  });
-  if (result.endpoint?.identifier?.tag && result.endpoint?.globalConfiguration?.params) {
+  const onLongPress = readLongPressCommand(item);
+  const found = findCommand(onLongPress, (n) => isRecord(n.showEngagementPanelEndpoint));
+  const endpoint = found
+    ? (found.showEngagementPanelEndpoint as InnertubeCommand['showEngagementPanelEndpoint'])
+    : null;
+  if (endpoint?.identifier?.tag && endpoint?.globalConfiguration?.params) {
     return {
-      panelId: result.endpoint.identifier.tag,
-      params: result.endpoint.globalConfiguration.params,
+      panelId: endpoint.identifier.tag,
+      params: endpoint.globalConfiguration.params,
     };
   }
   return null;
@@ -184,7 +182,7 @@ export function addLongPress(items: FeedItem[]): void {
         for (let i = menuItems.length - 1; i >= 0; i--) {
           const menuItem = menuItems[i];
           if (!menuItem) continue;
-          if (isRemovedLongPressMenuItem(menuItem)) {
+          if (shouldRemoveLongPressMenuItem(menuItem)) {
             menuItems.splice(i, 1);
           } else {
             normalizeMenuItemText(menuItem);
@@ -195,9 +193,7 @@ export function addLongPress(items: FeedItem[]): void {
 
       // The long-press command lives on the tile itself, or under the
       // lockup's renderer context; either shape can carry the showMenuCommand.
-      const onLongPress = item.tileRenderer
-        ? item.tileRenderer.onLongPressCommand
-        : item.lockupViewModel?.rendererContext?.commandContext?.onLongPress;
+      const onLongPress = readLongPressCommand(item);
       let hasShowMenuCmd = false;
       walkCommands(onLongPress, (n) => {
         if (n.showMenuCommand) {
@@ -244,7 +240,7 @@ export function addLongPress(items: FeedItem[]): void {
     if (!videoId || !thumbnails || !title || !watchEndpointData) continue;
 
     const subtitle = extractItemChannelName(item);
-    const data = longPressData({
+    const data = buildLongPressMenu({
       videoId,
       thumbnails,
       title,

@@ -5,10 +5,9 @@
  * so it costs nothing when YouTube isn't visible.
  */
 import { NOOP, onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
-import { onVideo } from '../core/player-observer.ts';
+import { onVideo, PLAYER_SELECTOR } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
 import type { YtPlayerElement } from '../types/yttv.ts';
-import { PLAYER_SELECTOR } from '../utils/innertube-ast.ts';
 
 const CLOCK_ID = 'custom-clock';
 // Streams longer than a week report absurd durations (or Infinity for live);

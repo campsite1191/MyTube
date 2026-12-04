@@ -27,13 +27,15 @@ const FOCUSABLE_CHILD_SELECTOR =
 const TRANSPORT_CONTROLS_DOM_SELECTOR =
   'ytlr-watch-default [idomkey="transport-controls"], ytlr-watch-default ytlr-player-actions-container';
 
-let currentLike: { videoId: string; count: string } | null = null;
-let currentDislike: { videoId: string; count: string } | null = null;
-let currentShorts: { videoId: string; likeCount: string | null; dislikeCount: string | null } | null = null;
+type VideoVoteCount = { videoId: string; count: string };
+type ShortsOverlayCounts = { videoId: string; likeCount: string | null; dislikeCount: string | null };
+let currentLike: VideoVoteCount | null = null;
+let currentDislike: VideoVoteCount | null = null;
+let currentShorts: ShortsOverlayCounts | null = null;
 let activeShortsAbort: AbortController | null = null;
 let stylesInstalled = false;
 let rydInstalled = false;
-const patchedTransportInstances = new WeakSet<object>();
+const patchedFocusSkipInstances = new WeakSet<object>();
 
 const VOTE_TARGET =
   ':is(ytlr-like-button-renderer, [idomkey="like-dislike-container"], [idomkey="like-button"], [idomkey="dislike-button"])';
@@ -157,8 +159,8 @@ function patchTransportFocusSkip(): void {
     | (Element & { __instance?: Record<string, unknown> })
     | null;
   const inst = tcEl?.__instance;
-  if (!inst || patchedTransportInstances.has(inst)) return;
-  patchedTransportInstances.add(inst);
+  if (!inst || patchedFocusSkipInstances.has(inst)) return;
+  patchedFocusSkipInstances.add(inst);
 
   let predicateKey: string | null = null;
   for (const key of collectInstanceMethodKeys(inst)) {
@@ -258,7 +260,7 @@ function patchShortsActionBarFocusSkip(): void {
     | (Element & { __instance?: { props?: Record<string, unknown> } })
     | null;
   const fcProps = fcEl?.__instance?.props;
-  if (!barInst || !fcProps || patchedTransportInstances.has(barInst)) return;
+  if (!barInst || !fcProps || patchedFocusSkipInstances.has(barInst)) return;
 
   const fcEntries = Object.entries(fcProps);
   let matchedHandler: { barKey: string; fcKey: string } | null = null;
@@ -273,7 +275,7 @@ function patchShortsActionBarFocusSkip(): void {
   }
   if (!matchedHandler) return;
 
-  patchedTransportInstances.add(barInst);
+  patchedFocusSkipInstances.add(barInst);
   const origSelect = barInst[matchedHandler.barKey] as (idx: number) => void;
   const wrappedSelect = (nextIdx: number): void => {
     const liveFc = barEl.querySelector('yt-focus-container') as
@@ -303,7 +305,7 @@ function clearShortsOverlayState(): void {
   currentShorts = null;
 }
 
-function applyShortsOverlayLabels(shorts: NonNullable<typeof currentShorts>): void {
+function applyShortsOverlayLabels(shorts: ShortsOverlayCounts): void {
   if (typeof document === 'undefined') return;
   applyButtonLabels(SHORTS_LIKE_SELECTOR, shorts.likeCount, true);
   applyButtonLabels(SHORTS_DISLIKE_SELECTOR, shorts.dislikeCount, true);

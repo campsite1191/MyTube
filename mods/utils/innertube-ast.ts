@@ -6,16 +6,16 @@
  * features. All functions are pure and defensive — unknown or malformed nodes
  * yield empty results, never throws.
  */
-import type { FeedItem } from '../types/innertube.ts';
+import type { CustomActionPayload, FeedItem } from '../types/innertube.ts';
 import { unwrapFeedItem } from './feed-helpers.ts';
 import { isRecord, readRecordPath } from './type-guards.ts';
 
 /** YouTube video ids are always 11 URL-safe base64 characters. */
 export const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+/** Max nesting depth when walking/peeling InnerTube command trees (YouTube nests commands a few levels deep). */
+export const MAX_COMMAND_DEPTH = 4;
 /** Separator YouTube uses between metadata parts (views • age • channel). */
 export const META_SEPARATOR = ' • ';
-/** The player element; features query this rather than a bare `video` tag. */
-export const PLAYER_SELECTOR = '.html5-video-player';
 
 // `BUG_REPORT` contains "REPORT" but is a diagnostics entry, not a user-facing
 // report/feedback action — matching it would strip the wrong menu item.
@@ -31,7 +31,7 @@ const REPORT_OR_FEEDBACK_TEXT_RE = /\b(?:report|feedback)\b/i;
 export function walkCommands(
   node: unknown,
   visitor: (command: Record<string, unknown>) => boolean,
-  maxDepth = 4
+  maxDepth = MAX_COMMAND_DEPTH
 ): boolean {
   const visit = (current: unknown, depth: number): boolean => {
     if (!isRecord(current) || depth > maxDepth) return false;
@@ -50,6 +50,22 @@ export function walkCommands(
   };
 
   return visit(node, 0);
+}
+
+/** First command node matching `predicate`, or null; stops the walk at the match. */
+export function findCommand(
+  node: unknown,
+  predicate: (command: Record<string, unknown>) => boolean
+): Record<string, unknown> | null {
+  let found: Record<string, unknown> | null = null;
+  walkCommands(node, (cmd) => {
+    if (predicate(cmd)) {
+      found = cmd;
+      return true;
+    }
+    return false;
+  });
+  return found;
 }
 
 /**
@@ -160,7 +176,7 @@ export function getExistingMenuItemLists(item: FeedItem | null | undefined): Arr
  * `playlistEditEndpoint`) — our own menus emit actions through all of them.
  * Returns `null` when the command carries no custom action.
  */
-export function extractCustomAction(cmd: unknown): { action: string; parameters?: unknown } | null {
+export function extractCustomAction(cmd: unknown): CustomActionPayload | null {
   if (!isRecord(cmd)) return null;
   const direct = isRecord(cmd.customAction) ? cmd.customAction : undefined;
   if (typeof direct?.action === 'string') return { action: direct.action, parameters: direct.parameters };

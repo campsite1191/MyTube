@@ -6,7 +6,7 @@
  */
 import type { FeedItem } from '../types/innertube.ts';
 import { compactInPlace, unwrapFeedItem } from '../utils/feed-helpers.ts';
-import { walkCommands } from '../utils/innertube-ast.ts';
+import { findCommand, walkCommands } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
 // Preview behaviour: muted, 1.5s focus delay, up to 1h long, never
@@ -71,7 +71,8 @@ function stripInlinePreviewCommands(cmd: unknown): void {
   });
 }
 
-function inspectFocusCmd(cmd: unknown): boolean {
+/** Tunes any inline-preview command on the focus path and reports whether the focus command triggers playback. */
+function findAndTuneFocusPlayback(cmd: unknown): boolean {
   let found = false;
   walkCommands(cmd, (node) => {
     if (isRecord(node.startInlinePlaybackCommand)) {
@@ -86,31 +87,28 @@ function inspectFocusCmd(cmd: unknown): boolean {
 }
 
 function extractWatchOrReelEndpoint(cmd: unknown): Record<string, unknown> | null {
-  const result: { endpoint: Record<string, unknown> | null } = { endpoint: null };
-  walkCommands(cmd, (node) => {
+  const found = findCommand(cmd, (node) => {
     const reelEp = readRecordPath(node, 'reelWatchEndpoint');
     const watchEp = readRecordPath(node, 'watchEndpoint');
-    if (typeof reelEp?.videoId === 'string') {
-      result.endpoint = { watchEndpoint: { videoId: reelEp.videoId } };
-    } else if (typeof watchEp?.videoId === 'string') {
-      result.endpoint = { watchEndpoint: stripEndTimeSeconds(watchEp) };
-    }
-    return Boolean(result.endpoint);
+    return typeof reelEp?.videoId === 'string' || typeof watchEp?.videoId === 'string';
   });
-  return result.endpoint;
+  if (!found) return null;
+  const reelEp = readRecordPath(found, 'reelWatchEndpoint');
+  const watchEp = readRecordPath(found, 'watchEndpoint');
+  if (typeof reelEp?.videoId === 'string') {
+    return { watchEndpoint: { videoId: reelEp.videoId } };
+  }
+  // The findCommand predicate above guarantees watchEp carries a string videoId here,
+  // so there is no reachable null return — and the cast is safe.
+  return { watchEndpoint: stripEndTimeSeconds(watchEp as Record<string, unknown>) };
 }
 
 function findCommandExecutor(cmd: unknown): Record<string, unknown> | undefined {
-  const result: { executor: Record<string, unknown> | undefined } = { executor: undefined };
-  walkCommands(cmd, (node) => {
+  const found = findCommand(cmd, (node) => {
     const candidate = readRecordPath(node, 'commandExecutorCommand');
-    if (candidate && Array.isArray(candidate.commands)) {
-      result.executor = candidate;
-      return true;
-    }
-    return false;
+    return Boolean(candidate && Array.isArray(candidate.commands));
   });
-  return result.executor;
+  return readRecordPath(found, 'commandExecutorCommand') ?? undefined;
 }
 
 /**
@@ -182,7 +180,7 @@ export function addPreviews(items: FeedItem[], shouldInject = true): void {
         stripInlinePreviewCommands(slv.onFocusCommand);
         continue;
       }
-      injectPreviewIfMissing(inspectFocusCmd(slv.onFocusCommand), slv.onTap, slv.onFocusCommand, (cmd) => {
+      injectPreviewIfMissing(findAndTuneFocusPlayback(slv.onFocusCommand), slv.onTap, slv.onFocusCommand, (cmd) => {
         slv.onFocusCommand = cmd;
       });
       continue;
@@ -197,8 +195,8 @@ export function addPreviews(items: FeedItem[], shouldInject = true): void {
         stripInlinePreviewCommands(lvCmdCtx?.onFocus);
         continue;
       }
-      const hasPlayback = inspectFocusCmd(itemPlayback?.playbackCommand);
-      const hasOnFocus = inspectFocusCmd(lvCmdCtx?.onFocus);
+      const hasPlayback = findAndTuneFocusPlayback(itemPlayback?.playbackCommand);
+      const hasOnFocus = findAndTuneFocusPlayback(lvCmdCtx?.onFocus);
       injectPreviewIfMissing(hasPlayback || hasOnFocus, lvCmdCtx?.onTap, itemPlayback?.playbackCommand, (cmd) => {
         if (!isRecord(lv.itemPlayback)) {
           lv.itemPlayback = {};
@@ -214,9 +212,14 @@ export function addPreviews(items: FeedItem[], shouldInject = true): void {
         stripInlinePreviewCommands(tr.onFocusCommand);
         continue;
       }
-      injectPreviewIfMissing(inspectFocusCmd(tr.onFocusCommand), tr.onSelectCommand, tr.onFocusCommand, (cmd) => {
-        tr.onFocusCommand = cmd;
-      });
+      injectPreviewIfMissing(
+        findAndTuneFocusPlayback(tr.onFocusCommand),
+        tr.onSelectCommand,
+        tr.onFocusCommand,
+        (cmd) => {
+          tr.onFocusCommand = cmd;
+        }
+      );
     }
   }
 }

@@ -72,9 +72,9 @@ function readShortsLikeButton(buttonViewModel: Record<string, unknown>): ShortsL
  * Dislike, and reads the reel videoId from the Like button's endpoint.
  * Returns true when the action bar was changed.
  */
-function enrichShortsActionBar(payload: Record<string, unknown>): boolean {
+function enrichShortsActionBar(payload: Record<string, unknown>): { updated: boolean; videoId: string | null } {
   const buttons = readActionBarButtons(payload);
-  if (!buttons) return false;
+  if (!buttons) return { updated: false, videoId: null };
 
   let videoId: string | null = null;
   let likeCount: string | null = null;
@@ -134,23 +134,7 @@ function enrichShortsActionBar(payload: Record<string, unknown>): boolean {
   if (videoId) {
     setShortsOverlayStats(videoId, likeCount);
   }
-  return updated;
-}
-
-/**
- * Reads the currently playing Short's videoId from the reel action bar's Like
- * button, via the same shared lookup the action-bar enrichment uses.
- */
-function extractReelVideoId(payload: Record<string, unknown>): string | null {
-  const buttons = readActionBarButtons(payload);
-  if (!buttons) return null;
-  for (const button of buttons) {
-    const btn = readRecordPath(button, 'reelActionBarButtonViewModel', 'buttonViewModel');
-    if (!btn) continue;
-    const videoId = readShortsLikeButton(btn)?.videoId;
-    if (videoId) return videoId;
-  }
-  return null;
+  return { updated, videoId };
 }
 
 /**
@@ -299,14 +283,13 @@ function requestReelDeArrowTitle(videoId: string, titleObj: Record<string, unkno
 // `simpleText` would win over `runs` in readers that check it first.
 export function enrichShortsPlayerOverlay(payload: unknown): boolean {
   if (suppressOverlayEnrichmentCount > 0 || !isRecord(payload)) return false;
-  const updated = enrichShortsActionBar(payload);
+  const { updated, videoId } = enrichShortsActionBar(payload);
 
   const hdr = readHeaderRenderer(payload);
   if (!hdr) return updated;
 
   const titleObj = readRecordPath(hdr, 'reelTitleText');
   if (!titleObj) return updated;
-  const videoId = extractReelVideoId(payload);
   if (videoId) {
     const originalTitle = readFormattedText(titleObj);
     if (originalTitle) {

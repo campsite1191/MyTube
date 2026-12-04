@@ -26,24 +26,24 @@ const MAX_DEARROW_CONCURRENCY = 6;
 /**
  * How many tiles of a batch fetch branding immediately. Roughly a TV
  * viewport of tiles; the rest are deferred to idle time (see
- * applyDeArrowBranding) so the visible tiles are not queued behind
+ * applyDeArrowBrandingToItems) so the visible tiles are not queued behind
  * off-screen ones.
  */
 const DEARROW_VISIBLE_BATCH = 12;
 
 /** One DeArrow entry as returned by the branding API (titles and thumbnails share the voting shape). */
-interface DeArrowTitleEntry {
-  title: string;
+interface DeArrowVotedEntry {
   votes: number;
   locked?: boolean;
   original?: boolean;
 }
 
-interface DeArrowThumbnailEntry {
+interface DeArrowTitleEntry extends DeArrowVotedEntry {
+  title: string;
+}
+
+interface DeArrowThumbnailEntry extends DeArrowVotedEntry {
   timestamp?: number;
-  votes: number;
-  locked?: boolean;
-  original?: boolean;
 }
 
 /** Raw DeArrow branding response for one video, keyed by videoId in the API's hash-prefix map. */
@@ -58,8 +58,6 @@ interface ResolvedDeArrowBranding {
   timestamp: number | null;
 }
 
-const EMPTY_RESOLVED_BRANDING: ResolvedDeArrowBranding = { title: null, timestamp: null };
-
 const deArrowLimit = pLimit(MAX_DEARROW_CONCURRENCY);
 const inFlightDeArrow = new Map<string, Promise<ResolvedDeArrowBranding | null>>();
 let activeNavigationController = new AbortController();
@@ -69,7 +67,7 @@ let activeNavigationController = new AbortController();
  * Unlocked entries with negative votes are skipped (community-rejected), but a locked
  * entry wins even with negative votes — a lock means a moderator overruled the vote.
  */
-export function selectHighestVotedEntry<T extends { votes: number; locked?: boolean }>(
+export function selectWinningBrandingEntry<T extends { votes: number; locked?: boolean }>(
   entries: readonly T[]
 ): T | null {
   let highestVotedEntry: T | null = null;
@@ -168,15 +166,13 @@ function flushPendingDomUpdates(): void {
     )
     .join(', ');
   const updatesById = new Map(validUpdates);
+  // VideoIds are already validated by VIDEO_ID_RE ([A-Za-z0-9_-]{11}), so they are safe to interpolate.
+  const videoIdInStyle = new RegExp(`/(${validUpdates.map(([videoId]) => videoId).join('|')})/`);
   for (const thumb of document.querySelectorAll<HTMLElement>(selector)) {
     const styleText = getThumbnailStyleText(thumb);
-    if (!styleText) continue;
-    for (const [videoId, update] of updatesById) {
-      if (styleText.includes(`/${videoId}/`)) {
-        applyMountedDeArrowDomToElement(thumb, update.title, update.thumbnailUrl);
-        break;
-      }
-    }
+    const match = styleText ? videoIdInStyle.exec(styleText) : null;
+    const update = match?.[1] ? updatesById.get(match[1]) : undefined;
+    if (update) applyMountedDeArrowDomToElement(thumb, update.title, update.thumbnailUrl);
   }
 }
 
@@ -205,7 +201,7 @@ function updateMountedDeArrowDom(videoId: string, title: string | null, thumbnai
 export function resolveDeArrowBranding(branding: DeArrowBrandingResponse): ResolvedDeArrowBranding {
   let title: string | null = null;
   if (Array.isArray(branding.titles) && branding.titles.length > 0) {
-    const highestVotedTitle = selectHighestVotedEntry(branding.titles);
+    const highestVotedTitle = selectWinningBrandingEntry(branding.titles);
     if (highestVotedTitle && !highestVotedTitle.original && highestVotedTitle.title) {
       title = highestVotedTitle.title;
     }
@@ -213,14 +209,19 @@ export function resolveDeArrowBranding(branding: DeArrowBrandingResponse): Resol
 
   let timestamp: number | null = null;
   if (Array.isArray(branding.thumbnails) && branding.thumbnails.length > 0) {
-    const highestVotedThumbnail = selectHighestVotedEntry(branding.thumbnails);
+    const highestVotedThumbnail = selectWinningBrandingEntry(branding.thumbnails);
     const ts = highestVotedThumbnail && !highestVotedThumbnail.original ? highestVotedThumbnail.timestamp : undefined;
     if (typeof ts === 'number' && Number.isFinite(ts) && ts >= 0) {
       timestamp = ts;
     }
   }
 
-  return title === null && timestamp === null ? EMPTY_RESOLVED_BRANDING : { title, timestamp };
+  return { title, timestamp };
+}
+
+/** True when the branding carries a replacement title or thumbnail. */
+function hasResolvedBranding(resolved: ResolvedDeArrowBranding): boolean {
+  return resolved.title !== null || resolved.timestamp !== null;
 }
 
 function fetchAndApplyBranding(
@@ -230,7 +231,7 @@ function fetchAndApplyBranding(
   controller: AbortController
 ): Promise<void> {
   return fetchBrandingForVideo(videoId, controller).then((resolved) => {
-    if (!controller.signal.aborted && resolved && resolved !== EMPTY_RESOLVED_BRANDING) {
+    if (!controller.signal.aborted && resolved && hasResolvedBranding(resolved)) {
       applyResolvedDeArrowToItem(entry, videoId, resolved, true, isShorts);
     }
   });
@@ -241,7 +242,7 @@ function fetchAndApplyBranding(
  * The first viewport of tiles fetches immediately; the rest are deferred to
  * idle time (cancelled on navigation) so they never queue behind visible tiles.
  */
-export async function applyDeArrowBranding(items: FeedItem[]): Promise<void> {
+export async function applyDeArrowBrandingToItems(items: FeedItem[]): Promise<void> {
   if (!Array.isArray(items)) return;
 
   const requestController = activeNavigationController;
@@ -316,7 +317,7 @@ export function applyDeArrowBrandingToItem(
   updateDom = true
 ): void {
   const resolved = resolveDeArrowBranding(branding);
-  if (resolved !== EMPTY_RESOLVED_BRANDING) {
+  if (hasResolvedBranding(resolved)) {
     applyResolvedDeArrowToItem(entry, videoId, resolved, updateDom);
   }
 }
@@ -339,40 +340,31 @@ function fetchBrandingForVideo(videoId: string, controller: AbortController): Pr
 
   const { signal } = controller;
   const request = deArrowLimit(async (): Promise<ResolvedDeArrowBranding | null> => {
+    // The success path assigns `resolved` and falls through to the shared return
+    // below, so the try block always completes normally when nothing throws.
+    let resolved: ResolvedDeArrowBranding | null = null;
     try {
       if (signal.aborted) return null;
-
-      let resolved: ResolvedDeArrowBranding | null = null;
-      try {
-        // Privacy: fetch by the first 4 chars of the SHA-256 of the video ID
-        // (GET /api/branding/:sha256HashPrefix) so the server cannot tell
-        // exactly which video we want; match our videoId in the returned map.
-        const hashPrefix = await computeSha256HexPrefix(videoId, 4);
-        if (!signal.aborted) {
-          const response = await fetch(`https://sponsor.ajay.app/api/branding/${hashPrefix}`, {
-            signal,
-          });
-          if (!signal.aborted) {
-            if (response.status === 404) {
-              resolved = EMPTY_RESOLVED_BRANDING;
-            } else if (response.ok) {
-              const parsed = (await response.json()) as Record<string, DeArrowBrandingResponse> | null;
-              const branding = parsed?.[videoId];
-              if (!signal.aborted && branding) {
-                resolved = resolveDeArrowBranding(branding);
-              }
-            }
-          }
-        }
-      } catch {
-        // Ignore aborted navigations, transient network errors, or JSON parse errors.
-      }
-      return resolved;
+      // Privacy: fetch by the first 4 chars of the SHA-256 of the video ID
+      // (GET /api/branding/:sha256HashPrefix) so the server cannot tell
+      // exactly which video we want; match our videoId in the returned map.
+      const hashPrefix = await computeSha256HexPrefix(videoId, 4);
+      if (signal.aborted) return null;
+      const response = await fetch(`https://sponsor.ajay.app/api/branding/${hashPrefix}`, { signal });
+      if (signal.aborted || response.status === 404) return null;
+      if (!response.ok) return null;
+      const parsed = (await response.json()) as Record<string, DeArrowBrandingResponse> | null;
+      const branding = parsed?.[videoId];
+      resolved = branding ? resolveDeArrowBranding(branding) : null;
+    } catch {
+      // Ignore aborted navigations, transient network errors, or JSON parse errors.
+      // `resolved` stays null, so the shared return below yields null.
     } finally {
       if (inFlightDeArrow.get(videoId) === request) {
         inFlightDeArrow.delete(videoId);
       }
     }
+    return resolved;
   });
 
   inFlightDeArrow.set(videoId, request);

@@ -8,18 +8,10 @@
  * codecs from the player's stats. It updates only while the bar is visible, throttled to
  * one render per animation frame per second of playback.
  */
-import {
-  isPlayerBarVisible,
-  NOOP,
-  observePlayerBar,
-  onAbort,
-  onWatchSession,
-  scheduleAbortableTimeout,
-} from '../core/lifecycle.ts';
-import { onVideo } from '../core/player-observer.ts';
+import { NOOP, onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
+import { isPlayerBarVisible, observePlayerBar, onVideo, PLAYER_SELECTOR } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
 import type { YtPlayerElement } from '../types/yttv.ts';
-import { PLAYER_SELECTOR } from '../utils/innertube-ast.ts';
 import type { ClockTarget } from './player-bar-format.ts';
 import {
   CLOCK_RE,
@@ -60,11 +52,11 @@ function findClockTextNode(node: Node): Text | null {
   return null;
 }
 
-function toClockTarget(el: Element, fallbackDur = false): ClockTarget {
+function toClockTarget(el: Element, isCombinedDurationLabel = false): ClockTarget {
   const htmlEl = el as HTMLElement;
   const textNode = findClockTextNode(htmlEl);
-  if (textNode) return { node: textNode, isText: true, el: htmlEl, fallbackDur };
-  return { node: htmlEl, isText: false, el: htmlEl, fallbackDur };
+  if (textNode) return { node: textNode, isText: true, el: htmlEl, isCombinedDurationLabel };
+  return { node: htmlEl, isText: false, el: htmlEl, isCombinedDurationLabel };
 }
 
 function findElapsedTarget(bar: Element): ClockTarget | null {
@@ -220,7 +212,11 @@ export function installPlayerBarInfo(): () => void {
       return player ?? boundPlayer;
     };
 
-    const render = (bar: Element, video: HTMLVideoElement): boolean => {
+    const render = (
+      bar: Element,
+      video: HTMLVideoElement,
+      labels?: { qualityLabel: string | null; codecsLabel: string | null }
+    ): boolean => {
       const elapsedTarget = getElapsedTarget(bar);
       // Live streams have infinite duration, so there is no remaining time — clear any
       // stale label left over from the previous VOD instead of rendering nonsense.
@@ -230,7 +226,7 @@ export function installPlayerBarInfo(): () => void {
         desiredDuration = null;
         lastRenderedElapsedRaw = null;
         lastRenderedDurKey = null;
-        if (elapsedTarget && !elapsedTarget.fallbackDur) {
+        if (elapsedTarget && !elapsedTarget.isCombinedDurationLabel) {
           const { target, marker } = resolveRemainingAttrTarget(elapsedTarget.el);
           writeRemainingAttribute(elapsedTarget.el, null);
           writeRemainingAttribute(target, null);
@@ -240,7 +236,7 @@ export function installPlayerBarInfo(): () => void {
       }
 
       let updated = false;
-      const durTarget = elapsedTarget?.fallbackDur ? null : getDurationTarget(bar);
+      const durTarget = elapsedTarget?.isCombinedDurationLabel ? null : getDurationTarget(bar);
       const durMatch = durTarget ? readTarget(durTarget).match(TRAILING_CLOCK_RE) : null;
       const durOverride = durMatch ? parseClockSeconds(durMatch[1]) : null;
       const effectiveDuration =
@@ -248,7 +244,7 @@ export function installPlayerBarInfo(): () => void {
 
       if (elapsedTarget && effectiveDuration > 0) {
         const rawElapsedBefore = readTarget(elapsedTarget);
-        if (elapsedTarget.fallbackDur) {
+        if (elapsedTarget.isCombinedDurationLabel) {
           const nextElapsed = formatRemainingLabel(
             rawElapsedBefore,
             effectiveDuration,
@@ -287,8 +283,8 @@ export function installPlayerBarInfo(): () => void {
 
       if (durTarget) {
         const player = resolvePlayer();
-        const qualityLabel = readActiveQualityLabel(player, video);
-        const codecsLabel = readActiveCodecsLabel(player);
+        const qualityLabel = labels?.qualityLabel ?? readActiveQualityLabel(player, video);
+        const codecsLabel = labels?.codecsLabel ?? readActiveCodecsLabel(player);
         const nextDuration = formatDurationLabel(readTarget(durTarget), video.playbackRate, qualityLabel, codecsLabel);
         if (nextDuration !== null) {
           desiredDuration = nextDuration;
@@ -339,16 +335,16 @@ export function installPlayerBarInfo(): () => void {
         const video = resolveLiveVideo();
         if (!video) return;
         const elapsedTarget = getElapsedTarget(bar);
-        const durTarget = elapsedTarget?.fallbackDur ? null : getDurationTarget(bar);
+        const durTarget = elapsedTarget?.isCombinedDurationLabel ? null : getDurationTarget(bar);
         const rawElapsed = elapsedTarget ? readTarget(elapsedTarget) : null;
         const player = durTarget ? resolvePlayer() : null;
-        const durKey = durTarget
-          ? `${video.playbackRate}|${readActiveQualityLabel(player, video) ?? ''}|${readActiveCodecsLabel(player) ?? ''}`
-          : null;
+        const qualityLabel = durTarget ? readActiveQualityLabel(player, video) : null;
+        const codecsLabel = durTarget ? readActiveCodecsLabel(player) : null;
+        const durKey = durTarget ? `${video.playbackRate}|${qualityLabel ?? ''}|${codecsLabel ?? ''}` : null;
         const elapsedReady =
           !elapsedTarget ||
           (rawElapsed === lastRenderedElapsedRaw &&
-            (elapsedTarget.fallbackDur
+            (elapsedTarget.isCombinedDurationLabel
               ? desiredElapsed !== null && rawElapsed === desiredElapsed
               : desiredRemaining !== null &&
                 resolveRemainingAttrTarget(elapsedTarget.el).target.dataset?.ttRemaining === desiredRemaining));
@@ -359,7 +355,7 @@ export function installPlayerBarInfo(): () => void {
             desiredDuration !== null &&
             readTarget(durTarget) === desiredDuration);
         if (elapsedReady && durReady) return;
-        if (render(bar, video)) {
+        if (render(bar, video, { qualityLabel, codecsLabel })) {
           pendingForceRender = false;
           lastAppliedSec = Math.floor(video.currentTime);
         }

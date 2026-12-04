@@ -35,7 +35,8 @@ const LEADING_PREFIX_RE = /^(?:[-–—•*]+\s*)?[([]?/;
 // ("123:45" is 2h03m45s, not 12h03m45s); three-part timestamps are
 // hours:minutes:seconds. One alternation keeps the two shapes apart — the
 // old optional-hours group greedily split "123:45" into 12h + 3m.
-const TIMESTAMP_RE = /^(?:(\d+):(\d{1,2}):(\d{2})|(\d+):(\d{2}))[)\]]?(?:(?:\s+|[-–—:|•]+\s*)(.*))?$/;
+const TIMESTAMP_RE =
+  /^(?:(?<hours>\d+):(?<hMinutes>\d{1,2}):(?<hSeconds>\d{2})|(?<minutes>\d+):(?<seconds>\d{2}))[)\]]?(?:(?:\s+|[-–—:|•]+\s*)(?<name>.*))?$/;
 const LEADING_SEPARATOR_RE = /^[-–—:|•]+\s*/;
 
 /**
@@ -47,20 +48,26 @@ export function parseTimestamps(input: string): ChapterTimestamp[] {
 
   for (const rawLine of lines) {
     const cleaned = rawLine.trim().replace(LEADING_PREFIX_RE, '');
-    const match = cleaned.match(TIMESTAMP_RE) as
-      | [string, string | undefined, string, string, string, string, string | undefined]
-      | null;
-    if (!match) continue;
-    const hasHours = match[1] !== undefined;
-    const hours = match[1] !== undefined ? Number.parseInt(match[1], 10) : 0;
-    // Groups 2–3 are set exactly when the hours branch matched, groups 4–5
-    // exactly when the bare-minutes branch did, so the same check picks them.
-    const minutes = Number.parseInt(match[1] !== undefined ? match[2] : match[4], 10);
-    const seconds = Number.parseInt(match[1] !== undefined ? match[3] : match[5], 10);
+    const match = cleaned.match(TIMESTAMP_RE);
+    if (!match?.groups) continue;
+    const {
+      hours: hoursRaw,
+      hMinutes,
+      hSeconds,
+      minutes: minutesRaw,
+      seconds: secondsRaw,
+      name: nameRaw,
+    } = match.groups;
+    const hasHours = hoursRaw !== undefined;
+    const hours = hasHours ? Number.parseInt(hoursRaw, 10) : 0;
+    // The alternation above guarantees exactly one minute/second pair is present:
+    // hMinutes/hSeconds when hours matched, minutesRaw/secondsRaw otherwise.
+    const minutes = Number.parseInt((hasHours ? hMinutes : minutesRaw) as string, 10);
+    const seconds = Number.parseInt((hasHours ? hSeconds : secondsRaw) as string, 10);
     if (seconds >= 60 || (hasHours && minutes >= 60)) continue;
 
     const milliseconds = (hours * 3600 + minutes * 60 + seconds) * 1000;
-    const name = (match[6] ?? '').replace(LEADING_SEPARATOR_RE, '').trim();
+    const name = (nameRaw ?? '').replace(LEADING_SEPARATOR_RE, '').trim();
     result.push({ time: milliseconds, name });
   }
 
@@ -72,7 +79,7 @@ export function parseTimestamps(input: string): ChapterTimestamp[] {
  * expects. The key is derived from videoId + start + duration (no server
  * round-trip), and `onActive` syncs the engagement panel to this chapter.
  */
-function createMarker(title: string, start: string, duration: string, videoId: string, index: number) {
+function createChapterMarker(title: string, start: string, duration: string, videoId: string, index: number) {
   const markerKey = `${videoId}${start}${duration}`;
   return {
     title: {
@@ -230,13 +237,22 @@ function parseClockDurationMs(clockText: string): number {
     | [string, string | undefined, string, string]
     | null;
   if (!match) return 0;
-  const hasHours = match[1] !== undefined;
-  const hours = match[1] !== undefined ? Number.parseInt(match[1], 10) : 0;
-  const minutes = Number.parseInt(match[2], 10);
-  const seconds = Number.parseInt(match[3], 10);
+  const [, hoursRaw, minutesRaw, secondsRaw] = match;
+  const hasHours = hoursRaw !== undefined;
+  const hours = hasHours ? Number.parseInt(hoursRaw, 10) : 0;
+  const minutes = Number.parseInt(minutesRaw, 10);
+  const seconds = Number.parseInt(secondsRaw, 10);
   if (seconds >= 60 || (hasHours && minutes >= 60)) return 0;
   const totalSeconds = hours * 3600 + minutes * 60 + seconds;
   return totalSeconds > 0 ? totalSeconds * 1000 : 0;
+}
+
+/** `videoDetails`, whether it sits at the top level or under `playerResponse`. */
+function readVideoDetails(payload: Record<string, unknown>): Record<string, unknown> | null {
+  return (
+    (isRecord(payload.videoDetails) ? payload.videoDetails : null) ??
+    readRecordPath(payload, 'playerResponse', 'videoDetails')
+  );
 }
 
 /**
@@ -244,9 +260,7 @@ function parseClockDurationMs(clockText: string): number {
  * `/youtubei/v1/next` responses can resolve the exact video duration without reading stale DOM state.
  */
 export function recordVideoDurationFromPayload(payload: Record<string, unknown>): void {
-  const details =
-    (isRecord(payload.videoDetails) ? payload.videoDetails : null) ??
-    readRecordPath(payload, 'playerResponse', 'videoDetails');
+  const details = readVideoDetails(payload);
   const videoId = typeof details?.videoId === 'string' ? details.videoId : '';
   if (!videoId) return;
   const durationMs = parseLengthSecondsMs(details?.lengthSeconds);
@@ -309,10 +323,7 @@ export function buildChaptersMarkerEntity(
 
   recordVideoDurationFromPayload(video);
   const metadata = extractVideoMetadataRenderer(video);
-  const videoDetails =
-    (isRecord(video.videoDetails) ? video.videoDetails : null) ??
-    readRecordPath(video, 'playerResponse', 'videoDetails') ??
-    undefined;
+  const videoDetails = readVideoDetails(video) ?? undefined;
   const videoId =
     (typeof metadata?.videoId === 'string' && metadata.videoId) ||
     (typeof videoDetails?.videoId === 'string' && videoDetails.videoId) ||
@@ -346,7 +357,9 @@ export function buildChaptersMarkerEntity(
     const duration = nextChapter ? nextChapter.time - chapter.time : videoDurationMs - chapter.time;
     // Untitled timestamps still seek; label them "Chapter N" (index in the
     // final filtered list) so the panel never shows a blank row.
-    markers.push(createMarker(chapter.name || `Chapter ${i + 1}`, String(chapter.time), String(duration), videoId, i));
+    markers.push(
+      createChapterMarker(chapter.name || `Chapter ${i + 1}`, String(chapter.time), String(duration), videoId, i)
+    );
   }
 
   return createMarkerEntity(videoId, markers);

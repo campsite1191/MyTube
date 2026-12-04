@@ -6,14 +6,14 @@
  * never double-applies a mutation.
  */
 import { isPlaybackPageActive } from '../core/lifecycle.ts';
-import { applyDeArrowBranding } from '../features/dearrow.ts';
+import { applyDeArrowBrandingToItems } from '../features/dearrow.ts';
 import { applyShortsFeedMetadata } from '../features/shorts-metadata.ts';
 import { transformTransportControls } from '../features/transport-controls.ts';
 import type { FeedItem } from '../types/innertube.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 import { filterFeedItemsSync, filterShelvesInPlaceSync, isHiddenShelf, isStandaloneHeaderNode } from './feed-filter.ts';
 import { transformGuideResponse } from './guide.ts';
-import type { AudioFormatEntry, SubscriptionTab } from './innertube-player.ts';
+import type { StreamingFormatEntry, SubscriptionTab } from './innertube-player.ts';
 import {
   dedupeAndSortSubscriptionTabs,
   disableAutoCaptionsInPayload,
@@ -31,10 +31,10 @@ const ITEM_LIST_KEYS = ['horizontalListRenderer', 'gridRenderer', 'shelfListRend
 
 const processedPayloads = new WeakSet<object>();
 
-/** Feed items already enriched in this pass; the same object can be reached
+/** Feed items already enriched (at most once per item object); the same object can be reached
  * via several paths (shelf + continuation), and the weak set lets old
  * entries be collected with their payloads. */
-const processedFeedItems = new WeakSet<object>();
+const enrichedFeedItems = new WeakSet<object>();
 
 function processShelfContentSync(content: unknown, shouldAddPreviews = true): void {
   if (!isRecord(content)) return;
@@ -51,19 +51,19 @@ function processShelfContentSync(content: unknown, shouldAddPreviews = true): vo
 
 function enrichFeedItemsSync(items: FeedItem[], shouldAddPreviews = true): FeedItem[] {
   // Enrich each item object once per pass; the returned list is unchanged.
-  const fresh: FeedItem[] = [];
+  const toEnrich: FeedItem[] = [];
   for (const item of items) {
-    if (isRecord(item) && !processedFeedItems.has(item)) {
-      processedFeedItems.add(item);
-      fresh.push(item);
+    if (isRecord(item) && !enrichedFeedItems.has(item)) {
+      enrichedFeedItems.add(item);
+      toEnrich.push(item);
     }
   }
   // Fire async metadata enrichments without blocking synchronous feed rendering.
-  void applyDeArrowBranding(fresh);
-  void applyShortsFeedMetadata(fresh);
-  upgradeFeedThumbnails(fresh);
-  addLongPress(fresh);
-  addPreviews(fresh, shouldAddPreviews);
+  void applyDeArrowBrandingToItems(toEnrich);
+  void applyShortsFeedMetadata(toEnrich);
+  upgradeFeedThumbnails(toEnrich);
+  addLongPress(toEnrich);
+  addPreviews(toEnrich, shouldAddPreviews);
   return items;
 }
 
@@ -280,31 +280,34 @@ function processBrowseContentSync(node: unknown, shouldAddPreviews = true): void
 
 /** Cheap gate: payloads without any of these keys can't contain anything a
  * stage would touch, so they skip the whole pipeline. */
+/** Payload keys any stage of the pipeline can touch. */
+const RELEVANT_INNERTUBE_KEYS = [
+  'items',
+  'adPlacements',
+  'playerAds',
+  'adSlots',
+  'entries',
+  'streamingData',
+  'captions',
+  'contents',
+  'tvBrowseContent',
+  'continuationContents',
+  'onResponseReceivedActions',
+  'onResponseReceivedCommands',
+  'onResponseReceivedEndpoints',
+  'onResponseReceivedCommand',
+  'listMutationCommand',
+  'endscreen',
+  'messages',
+  'playerOverlays',
+  'overlay',
+  'transportControls',
+  'videoDetails',
+  'playerResponse',
+] as const;
+
 function hasRelevantInnertubeKey(r: Record<string, unknown>): boolean {
-  return Boolean(
-    r.items ||
-      r.adPlacements ||
-      r.playerAds ||
-      r.adSlots ||
-      r.entries ||
-      r.streamingData ||
-      r.captions ||
-      r.contents ||
-      r.tvBrowseContent ||
-      r.continuationContents ||
-      r.onResponseReceivedActions ||
-      r.onResponseReceivedCommands ||
-      r.onResponseReceivedEndpoints ||
-      r.onResponseReceivedCommand ||
-      r.listMutationCommand ||
-      r.endscreen ||
-      r.messages ||
-      r.playerOverlays ||
-      r.overlay ||
-      r.transportControls ||
-      r.videoDetails ||
-      r.playerResponse
-  );
+  return RELEVANT_INNERTUBE_KEYS.some((key) => Boolean(r[key]));
 }
 
 function stripPlayerNoise(target: Record<string, unknown>): void {
@@ -368,7 +371,9 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
       runStage('streamingFormats', () => {
         const streamingData = readRecordPath(r, 'streamingData') ?? readRecordPath(playerResponse, 'streamingData');
         if (Array.isArray(streamingData?.adaptiveFormats)) {
-          streamingData.adaptiveFormats = filterStreamingFormats(streamingData.adaptiveFormats as AudioFormatEntry[]);
+          streamingData.adaptiveFormats = filterStreamingFormats(
+            streamingData.adaptiveFormats as StreamingFormatEntry[]
+          );
         }
       });
     }

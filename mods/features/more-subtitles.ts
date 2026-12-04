@@ -59,7 +59,7 @@ function findExistingLanguageItem(
  * overlay, then pop the popup. Starts unchecked; the caller reuses an existing row when
  * one is available so the checked state survives.
  */
-export function createAutoTranslateLanguageOption(languageCode: string, languageName: string): Record<string, unknown> {
+export function createAutoTranslateLanguageItem(languageCode: string, languageName: string): Record<string, unknown> {
   return {
     compactLinkRenderer: {
       title: { simpleText: languageName },
@@ -100,7 +100,7 @@ export function filterAutoTranslateLanguages(
   languages: readonly SubtitleLanguageDescriptor[] = ALLOWED_SUBTITLE_LANGUAGES
 ): boolean {
   const nextItems = languages.map(
-    ({ code, name }) => findExistingLanguageItem(items, code, name) ?? createAutoTranslateLanguageOption(code, name)
+    ({ code, name }) => findExistingLanguageItem(items, code, name) ?? createAutoTranslateLanguageItem(code, name)
   );
   const unchanged = items.length === nextItems.length && items.every((item, idx) => item === nextItems[idx]);
   if (unchanged) return false;
@@ -118,7 +118,7 @@ function isCheckedLanguageItem(item: Record<string, unknown> | undefined): boole
  * when the command opens a different overlay. The list is nested deep in the overlay
  * renderer tree, hence the long path.
  */
-function getAutoTranslateMenuList(command: unknown): Record<string, unknown> | null {
+function getAutoTranslateMenuListRenderer(command: unknown): Record<string, unknown> | null {
   const openPopup = readRecordPath(command, 'openPopupAction');
   if (openPopup?.uniqueId !== 'CLIENT_OVERLAY_TYPE_CAPTIONS_AUTO_TRANSLATE') return null;
 
@@ -141,7 +141,7 @@ function getAutoTranslateMenuList(command: unknown): Record<string, unknown> | n
  * is clamped back into range when it pointed past the end. Returns true when the menu changed.
  */
 export function patchAutoTranslateCommand(command: unknown): boolean {
-  const list = getAutoTranslateMenuList(command);
+  const list = getAutoTranslateMenuListRenderer(command);
   if (!list) return false;
 
   const items = list.items as Record<string, unknown>[];

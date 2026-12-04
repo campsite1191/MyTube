@@ -36,7 +36,7 @@ interface BrowseEndpoint {
   params?: string;
 }
 
-interface CustomActionPayload {
+export interface CustomActionPayload {
   action: string;
   parameters?: unknown;
 }

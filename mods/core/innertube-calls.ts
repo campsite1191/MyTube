@@ -58,12 +58,12 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
 
   const identityService = getCurrentIdentityService();
   const client = getKabukiInnerTubeClient();
-  const videoId = params.tileRenderer ? params.tileRenderer.contentId : params.lockupViewModel?.contentId;
+  const videoId = params.tileRenderer?.contentId ?? params.lockupViewModel?.contentId;
   if (!identityService || !client || !videoId) return;
 
-  const paramsValue = params.tileRenderer
-    ? params.tileRenderer.onSelectCommand?.watchEndpoint?.params
-    : params.lockupViewModel?.rendererContext?.commandContext?.onTap?.innertubeCommand?.watchEndpoint?.params;
+  const paramsValue =
+    params.tileRenderer?.onSelectCommand?.watchEndpoint?.params ??
+    params.lockupViewModel?.rendererContext?.commandContext?.onTap?.innertubeCommand?.watchEndpoint?.params;
 
   let cancelled = false;
   let subscription: { unsubscribe?: () => void } | undefined;
@@ -174,11 +174,23 @@ export function findFeedbackToken(obj: unknown, depth = 0): string | null {
   if (!obj || typeof obj !== 'object' || depth > MAX_FEEDBACK_TOKEN_DEPTH) return null;
   const record = obj as Record<string, unknown>;
   if (typeof record.feedbackToken === 'string') return record.feedbackToken;
-  for (const key in record) {
-    const token = findFeedbackToken(record[key], depth + 1);
+  for (const value of Object.values(record)) {
+    const token = findFeedbackToken(value, depth + 1);
     if (token) return token;
   }
   return null;
+}
+
+/** Single InnerTube call: `null` when there is no client or the stream completes without emitting. */
+async function fetchInnertube(path: string, payload: Record<string, unknown>): Promise<unknown> {
+  const client = getKabukiInnerTubeClient();
+  if (!client) return null;
+  const identity = await resolveOptionalIdentity();
+  const { promise, resolve, reject } = Promise.withResolvers<unknown>();
+  client
+    .fetch({ ...(identity !== undefined ? { identity } : {}), path, payload })
+    .subscribe(resolve, reject, () => resolve(null));
+  return promise;
 }
 
 /**
@@ -191,43 +203,17 @@ export function findFeedbackToken(obj: unknown, depth = 0): string | null {
  * @returns Feedback tokens in panel order.
  */
 export async function getFeedbackPanelTokens(panelId: string, params: string): Promise<string[]> {
-  const client = getKabukiInnerTubeClient();
-  if (!client) return [];
-
-  const identity = await resolveOptionalIdentity();
-  const { promise, resolve, reject } = Promise.withResolvers<string[]>();
-  client
-    .fetch({
-      ...(identity !== undefined ? { identity } : {}),
-      path: '/youtubei/v1/get_panel',
-      payload: { panelId, params },
-    })
-    .subscribe(
-      (response: unknown) => {
-        const listVm = readRecordPath(
-          response,
-          'content',
-          'engagementPanelSectionListRenderer',
-          'content',
-          'listViewModel'
-        );
-        const listItems = listVm?.listItems;
-        if (!Array.isArray(listItems)) {
-          resolve([]);
-          return;
-        }
-        const tokens: string[] = [];
-        for (const item of listItems) {
-          if (!isRecord(item)) continue;
-          const token = findFeedbackToken(item.listItemViewModel);
-          if (token) tokens.push(token);
-        }
-        resolve(tokens);
-      },
-      reject,
-      () => resolve([])
-    );
-  return promise;
+  const response = await fetchInnertube('/youtubei/v1/get_panel', { panelId, params });
+  const listVm = readRecordPath(response, 'content', 'engagementPanelSectionListRenderer', 'content', 'listViewModel');
+  const listItems = listVm?.listItems;
+  if (!Array.isArray(listItems)) return [];
+  const tokens: string[] = [];
+  for (const item of listItems) {
+    if (!isRecord(item)) continue;
+    const token = findFeedbackToken(item.listItemViewModel);
+    if (token) tokens.push(token);
+  }
+  return tokens;
 }
 
 /**
@@ -239,17 +225,5 @@ export async function getFeedbackPanelTokens(panelId: string, params: string): P
  * @returns The feedback response, or `null`.
  */
 export async function sendFeedbackToken(feedbackToken: string): Promise<unknown> {
-  const client = getKabukiInnerTubeClient();
-  if (!client) return null;
-
-  const identity = await resolveOptionalIdentity();
-  const { promise, resolve, reject } = Promise.withResolvers<unknown>();
-  client
-    .fetch({
-      ...(identity !== undefined ? { identity } : {}),
-      path: '/youtubei/v1/feedback',
-      payload: { feedbackTokens: [feedbackToken] },
-    })
-    .subscribe(resolve, reject, () => resolve(null));
-  return promise;
+  return fetchInnertube('/youtubei/v1/feedback', { feedbackTokens: [feedbackToken] });
 }

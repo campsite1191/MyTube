@@ -14,16 +14,9 @@ import {
 } from '../features/transport-controls.ts';
 import { readFormattedText } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
-import { injectChapters as injectChaptersFromChapters } from './chapters.ts';
 
 export { installTransportControlsStyles, transformTransportControls } from '../features/transport-controls.ts';
-
-/**
- * Injects synthetic description chapters (implementation in `./chapters.ts`).
- */
-export function injectChapters(r: Record<string, unknown>): void {
-  injectChaptersFromChapters(r);
-}
+export { injectChapters } from './chapters.ts';
 
 /**
  * Removes shopping/watermark overlays and injects SponsorBlock manual-skip timely actions.
@@ -72,11 +65,7 @@ export function recordTransportLikeCount(r: Record<string, unknown>): void {
       const lr = readRecordPath(item, 'button', 'likeButtonRenderer') ?? readRecordPath(item, 'likeButtonRenderer');
       if (!lr) continue;
       // The count field name changes with the like state; try each in turn.
-      const text = readFormattedText(
-        (lr.likeCountText ?? lr.likeCountWithLikeText ?? lr.likeCountWithUnlikeText) as Parameters<
-          typeof readFormattedText
-        >[0]
-      );
+      const text = readFormattedText(lr.likeCountText ?? lr.likeCountWithLikeText ?? lr.likeCountWithUnlikeText);
       const normalized = normalizeVoteCount(text);
       if (normalized) {
         setWatchLikeCount(videoId, normalized);

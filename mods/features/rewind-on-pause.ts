@@ -58,14 +58,14 @@ export function installRewindOnPause(): () => void {
           }
 
           const pausedAt = Date.now();
-          const pausedTime = video.currentTime;
+          const pausedPosition = video.currentTime;
           const pauseAbort = new AbortController();
           activeAbort = pauseAbort;
 
           video.addEventListener(
             'seeking',
             () => {
-              if (video.paused && Math.abs(video.currentTime - pausedTime) > MANUAL_SEEK_RESET_THRESHOLD_SEC) {
+              if (video.paused && Math.abs(video.currentTime - pausedPosition) > MANUAL_SEEK_RESET_THRESHOLD_SEC) {
                 cancelPending();
               }
             },
@@ -75,8 +75,8 @@ export function installRewindOnPause(): () => void {
           video.addEventListener(
             'play',
             () => {
-              const resumeTime = video.currentTime;
-              const nextTime = computeRewindTime(pausedAt, Date.now(), video.duration, resumeTime);
+              const resumePosition = video.currentTime;
+              const nextTime = computeRewindTime(pausedAt, Date.now(), video.duration, resumePosition);
               cancelPending();
               if (nextTime === null) return;
 
@@ -103,8 +103,8 @@ export function installRewindOnPause(): () => void {
                   if (
                     !video.paused &&
                     video.currentTime > nextTime + PLAYING_VERIFY_TOLERANCE_SEC &&
-                    resumeTime > nextTime &&
-                    Math.abs(video.currentTime - resumeTime) <= PLAYING_VERIFY_TOLERANCE_SEC
+                    resumePosition > nextTime &&
+                    Math.abs(video.currentTime - resumePosition) <= PLAYING_VERIFY_TOLERANCE_SEC
                   ) {
                     video.currentTime = nextTime;
                   }

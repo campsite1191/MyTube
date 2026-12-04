@@ -100,12 +100,12 @@ export function syncYttvPreviewAndJson(transformPayload: (payload: unknown) => u
 export function installInnertubeInterceptor(transformPayload: (payload: unknown) => unknown): () => void {
   if (interceptorInstalled) return NOOP;
   interceptorInstalled = true;
-  const restorers: Array<() => void> = [];
+  const stack = new DisposableStack();
 
   // 1. Wrap JSON.parse so XHR, Response.text(), and inline XSSI-stripped payloads transform synchronously.
   const prevJsonParse = JSON.parse;
   JSON.parse = wrapJsonParseFn(prevJsonParse, transformPayload);
-  restorers.push(() => {
+  stack.defer(() => {
     JSON.parse = prevJsonParse;
   });
 
@@ -122,7 +122,7 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
       }
       return transformPayload(data);
     } as typeof Response.prototype.json;
-    restorers.push(() => {
+    stack.defer(() => {
       Response.prototype.json = origResponseJson;
     });
   }
@@ -142,7 +142,7 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
       }
       return origFetch.call(targetWindow, resource, init);
     };
-    restorers.push(() => {
+    stack.defer(() => {
       targetWindow.fetch = origFetch;
     });
   }
@@ -160,7 +160,7 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
       }
       origXhrSend.call(this, body);
     };
-    restorers.push(() => {
+    stack.defer(() => {
       xhrProto.send = origXhrSend;
     });
   }
@@ -169,7 +169,7 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
   whenYttvReady(() => syncYttvPreviewAndJson(transformPayload));
 
   return () => {
-    for (const restore of restorers) restore();
+    stack.dispose();
     interceptorInstalled = false;
   };
 }

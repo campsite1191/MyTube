@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import type { AudioFormatEntry, SubscriptionTab } from '../../mods/transforms/innertube-player.ts';
+import type { StreamingFormatEntry, SubscriptionTab } from '../../mods/transforms/innertube-player.ts';
 import {
   dedupeAndSortSubscriptionTabs,
   disableAutoCaptionsInPayload,
@@ -60,21 +60,21 @@ describe('parseXtags', () => {
 
 describe('getAudioTier and filterStreamingFormats', () => {
   test('ranks 7.1 > 5.1 > Clean Stereo > Voice Boost > DRC across boolean, plain, and protobuf tags', () => {
-    const drc: AudioFormatEntry = { mimeType: 'audio/mp4', isDrc: true, audioChannels: 2 };
-    const drcDisabledTag: AudioFormatEntry = { mimeType: 'audio/mp4', xtags: 'drc=0', audioChannels: 2 };
-    const drcProto: AudioFormatEntry = { mimeType: 'audio/mp4', xtags: encodeXtagEntry('drc', '1') };
-    const stereo: AudioFormatEntry = { mimeType: 'audio/mp4', audioChannels: 2 };
-    const voiceBoost: AudioFormatEntry = { mimeType: 'audio/mp4', xtags: 'vb=1', audioChannels: 2 };
-    const voiceBoostProto: AudioFormatEntry = { mimeType: 'audio/mp4', xtags: encodeXtagEntry('vb', '1') };
-    const voiceBoostProp: AudioFormatEntry = { mimeType: 'audio/mp4', isVb: true, audioChannels: 2 };
-    const voiceBoostLegacyProp: AudioFormatEntry = { mimeType: 'audio/mp4', isVoiceBoost: true, audioChannels: 2 };
-    const voiceBoostDisabled: AudioFormatEntry = { mimeType: 'audio/mp4', xtags: 'vb=0', audioChannels: 2 };
-    const voiceBoostName: AudioFormatEntry = {
+    const drc: StreamingFormatEntry = { mimeType: 'audio/mp4', isDrc: true, audioChannels: 2 };
+    const drcDisabledTag: StreamingFormatEntry = { mimeType: 'audio/mp4', xtags: 'drc=0', audioChannels: 2 };
+    const drcProto: StreamingFormatEntry = { mimeType: 'audio/mp4', xtags: encodeXtagEntry('drc', '1') };
+    const stereo: StreamingFormatEntry = { mimeType: 'audio/mp4', audioChannels: 2 };
+    const voiceBoost: StreamingFormatEntry = { mimeType: 'audio/mp4', xtags: 'vb=1', audioChannels: 2 };
+    const voiceBoostProto: StreamingFormatEntry = { mimeType: 'audio/mp4', xtags: encodeXtagEntry('vb', '1') };
+    const voiceBoostProp: StreamingFormatEntry = { mimeType: 'audio/mp4', isVb: true, audioChannels: 2 };
+    const voiceBoostLegacyProp: StreamingFormatEntry = { mimeType: 'audio/mp4', isVoiceBoost: true, audioChannels: 2 };
+    const voiceBoostDisabled: StreamingFormatEntry = { mimeType: 'audio/mp4', xtags: 'vb=0', audioChannels: 2 };
+    const voiceBoostName: StreamingFormatEntry = {
       mimeType: 'audio/mp4',
       audioTrack: { id: 'en.4', displayName: 'English Voice Boost' },
     };
-    const surround51: AudioFormatEntry = { mimeType: 'audio/mp4; codecs="ec-3"', audioChannels: 6 };
-    const surround71: AudioFormatEntry = { mimeType: 'audio/mp4', audioChannels: 8 };
+    const surround51: StreamingFormatEntry = { mimeType: 'audio/mp4; codecs="ec-3"', audioChannels: 6 };
+    const surround71: StreamingFormatEntry = { mimeType: 'audio/mp4', audioChannels: 8 };
 
     assert.equal(getAudioTier(surround71), 1);
     assert.equal(getAudioTier(surround51), 2);
@@ -109,7 +109,7 @@ describe('getAudioTier and filterStreamingFormats', () => {
   });
 
   test('preserves all video/audio formats and ranks Original > Surround > Clean Stereo > Voice Boost > DRC', () => {
-    const formats: AudioFormatEntry[] = [
+    const formats: StreamingFormatEntry[] = [
       { itag: 137, mimeType: 'video/mp4; codecs="avc1.640028"' },
       { itag: 248, mimeType: 'video/webm; codecs="vp9"' },
       {
@@ -168,13 +168,13 @@ describe('getAudioTier and filterStreamingFormats', () => {
     assert.equal(filtered[7]?.audioTrack?.audioIsDefault, false);
 
     // Covers missing mimeType/audioTrack/channels/bitrate, bestChannels track tie-break, multiple original tracks, and video-only fallback.
-    assert.equal(getAudioTier({} as AudioFormatEntry), 3);
+    assert.equal(getAudioTier({} as StreamingFormatEntry), 3);
     assert.deepEqual(filterStreamingFormats([{ itag: 137, mimeType: 'video/mp4' }]), [
       { itag: 137, mimeType: 'video/mp4' },
     ]);
 
-    const multiEdgeFormats: AudioFormatEntry[] = [
-      null as unknown as AudioFormatEntry,
+    const multiEdgeFormats: StreamingFormatEntry[] = [
+      null as unknown as StreamingFormatEntry,
       { itag: 501, mimeType: 'audio/mp4', audioTrack: { id: 'no-orig.1' } },
       { itag: 507, mimeType: 'audio/mp4', audioTrack: { id: 'no-orig.1', displayName: 'Filled Name' } },
       { itag: 502, mimeType: 'audio/mp4', audioChannels: 1, audioTrack: { id: 'mono.2', displayName: 'Mono' } },
@@ -203,7 +203,7 @@ describe('getAudioTier and filterStreamingFormats', () => {
     const multiOut = filterStreamingFormats(multiEdgeFormats);
     assert.equal(multiOut[0]?.audioTrack?.id, 'orig2.4');
 
-    const noTrackIdFormats: AudioFormatEntry[] = [
+    const noTrackIdFormats: StreamingFormatEntry[] = [
       { itag: 601, mimeType: 'audio/mp4', audioChannels: 2 },
       { itag: 602, mimeType: 'audio/mp4', bitrate: 64000 },
       { itag: 603, mimeType: 'audio/mp4', audioChannels: 2, bitrate: 128000 },
@@ -356,7 +356,7 @@ describe('getAudioTier and filterStreamingFormats', () => {
   });
 
   test('breaks audio track ties by channels, sourceDefault, bitrate, and original input order', () => {
-    const tieFormats: AudioFormatEntry[] = [
+    const tieFormats: StreamingFormatEntry[] = [
       {
         itag: 301,
         mimeType: 'audio/mp4',
@@ -444,7 +444,7 @@ describe('getAudioTier and filterStreamingFormats', () => {
   });
 
   test('does not mutate the input formats when marking the best audio track as default', () => {
-    const formats: AudioFormatEntry[] = [
+    const formats: StreamingFormatEntry[] = [
       { itag: 137, mimeType: 'video/mp4; codecs="avc1.640028"' },
       {
         itag: 140,
@@ -500,15 +500,15 @@ describe('getVideoCodec and video codec preference', () => {
 
   test('tiers AV1 0, VP9 1, H.264 2, other 3', () => {
     assert.deepEqual(VIDEO_CODEC_PREFERENCE, ['av1', 'vp9', 'avc1']);
-    assert.equal(getVideoCodecTier({ mimeType: 'video/mp4; codecs="av01.0.12M.08"' }), 0);
-    assert.equal(getVideoCodecTier({ mimeType: 'video/webm; codecs="vp9"' }), 1);
-    assert.equal(getVideoCodecTier({ mimeType: 'video/mp4; codecs="avc1.640033"' }), 2);
-    assert.equal(getVideoCodecTier({ mimeType: 'video/webm; codecs="vp8"' }), 3);
-    assert.equal(getVideoCodecTier({} as AudioFormatEntry), 3);
+    assert.equal(getVideoCodecTier('video/mp4; codecs="av01.0.12M.08"'), 0);
+    assert.equal(getVideoCodecTier('video/webm; codecs="vp9"'), 1);
+    assert.equal(getVideoCodecTier('video/mp4; codecs="avc1.640033"'), 2);
+    assert.equal(getVideoCodecTier('video/webm; codecs="vp8"'), 3);
+    assert.equal(getVideoCodecTier(undefined), 3);
   });
 
   test('orders video by AV1 > VP9 > H.264 > other, stable within a codec, audio last', () => {
-    const formats: AudioFormatEntry[] = [
+    const formats: StreamingFormatEntry[] = [
       { itag: 137, mimeType: 'video/mp4; codecs="avc1.640033"' },
       { itag: 303, mimeType: 'video/webm; codecs="vp9"' },
       { itag: 399, mimeType: 'video/mp4; codecs="av01.0.05M.08"' },

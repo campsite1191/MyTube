@@ -18,29 +18,6 @@ const SURVEY_KEY_RE = /survey|questionnaire/i;
 // Shelves whose only purpose is discovery/promotion ("Top channels you
 // watch", "Explore more topics") rather than videos the user asked for.
 const HIDDEN_SHELF_TITLE_RE = /^(?:(?:top\s+)?channels you watch|explore more topics)\b/i;
-const SHELF_HEADER_KEYS = [
-  'shelfRenderer',
-  'richSectionRenderer',
-  'richShelfRenderer',
-  'itemSectionRenderer',
-  'gridRenderer',
-  'horizontalListRenderer',
-  'horizontalCardListRenderer',
-  'feedFilterChipBarRenderer',
-  'topicPickerRenderer',
-  'shelfHeaderRenderer',
-  'richShelfHeaderRenderer',
-  'tvShelfHeaderRenderer',
-  'tvhtml5ShelfHeaderRenderer',
-  'sectionHeaderViewModel',
-  'shelfHeaderViewModel',
-  'gridHeaderRenderer',
-  'carouselHeaderRenderer',
-  'richListHeaderRenderer',
-  'headerRenderer',
-  'header',
-] as const;
-const SHELF_HEADER_KEY_SET = new Set<string>(SHELF_HEADER_KEYS);
 const STANDALONE_HEADER_KEYS = [
   'shelfHeaderRenderer',
   'richShelfHeaderRenderer',
@@ -52,12 +29,23 @@ const STANDALONE_HEADER_KEYS = [
   'carouselHeaderRenderer',
   'richListHeaderRenderer',
 ] as const;
+const SHELF_CONTAINER_KEYS = [
+  'shelfRenderer',
+  'richSectionRenderer',
+  'richShelfRenderer',
+  'itemSectionRenderer',
+  'gridRenderer',
+  'horizontalListRenderer',
+  'horizontalCardListRenderer',
+  'topicPickerRenderer',
+] as const;
 const HEADER_CONTAINER_KEYS = new Set<string>([
   ...STANDALONE_HEADER_KEYS,
   'feedFilterChipBarRenderer',
   'headerRenderer',
   'header',
 ]);
+const SHELF_HEADER_KEY_SET = new Set<string>([...SHELF_CONTAINER_KEYS, ...HEADER_CONTAINER_KEYS]);
 // Subtrees that hold items or telemetry, never a shelf title — skipped by the header walk.
 const HEADER_SKIP_KEYS = new Set<string>(['items', 'contents', 'buttons', 'trackingParams', 'loggingDirectives']);
 const TITLE_FIELD_KEYS = ['title', 'headline', 'headerText', 'superlabel', 'text'] as const;

@@ -6,7 +6,7 @@
  * rate change.
  */
 import { t } from '../core/i18n.ts';
-import { buttonItem, overlayPanelItemListRenderer, showModal } from './yt-ui.ts';
+import { compactLinkItem, overlayPanelItemListRenderer, showModal } from './yt-ui.ts';
 
 const DEFAULT_PLAYBACK_SPEED = 1;
 const SPEED_INCREMENT = 0.25;
@@ -64,7 +64,7 @@ export function setPlaybackSpeed(speed: number): void {
 }
 
 function createSpeedOption(title: string, speed: number) {
-  return buttonItem(title, [
+  return compactLinkItem(title, [
     { signalAction: { signal: 'POPUP_BACK' } },
     {
       customAction: {
@@ -90,19 +90,16 @@ export function speedSettings(): void {
   activeSpeedSubtitleEl = subtitleTarget ? new WeakRef(subtitleTarget) : null;
 
   const activeSpeed = getActivePlaybackSpeed();
-  const buttons: unknown[] = [];
-  let selectedIndex = 0;
 
   // Math.round keeps each step exact in the label and the SET_PLAYER_SPEED
   // parameter — 0.25 steps are already exact in binary, so this is cheap
   // insurance if the increment ever changes.
-  for (let speed = SPEED_INCREMENT; speed <= MAX_PLAYBACK_SPEED; speed += SPEED_INCREMENT) {
-    const fixedSpeed = Math.round(speed * 100) / 100;
-    buttons.push(createSpeedOption(formatPlaybackSpeedLabel(fixedSpeed), fixedSpeed));
-    if (activeSpeed === fixedSpeed) {
-      selectedIndex = buttons.length - 1;
-    }
-  }
+  const speeds = Array.from(
+    { length: MAX_PLAYBACK_SPEED / SPEED_INCREMENT },
+    (_, i) => Math.round((i + 1) * SPEED_INCREMENT * 100) / 100
+  );
+  const buttons = speeds.map((speed) => createSpeedOption(formatPlaybackSpeedLabel(speed), speed));
+  const selectedIndex = Math.max(0, speeds.indexOf(activeSpeed));
 
   showModal(t('player.playbackSpeed.title'), overlayPanelItemListRenderer(buttons, selectedIndex), 'tt-speed');
 }

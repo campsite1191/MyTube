@@ -1,19 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
-  disposable,
+  asDisposable,
   extractWatchVideoId,
   getActiveWatchVideoId,
   isPlaybackPageActive,
-  isPlayerBarVisible,
   NOOP,
   observeDom,
-  observePlayerBar,
   onAbort,
   onNavigation,
   onWatchSession,
   scheduleAbortableTimeout,
 } from '../../mods/core/lifecycle.ts';
+import { isPlayerBarVisible, observePlayerBar } from '../../mods/core/player-observer.ts';
 // fast-check lives in mods/node_modules (no node_modules at the repo root),
 // so tests reach it by relative path instead of a bare specifier.
 import fc from '../../mods/node_modules/fast-check/lib/fast-check.js';
@@ -114,10 +113,10 @@ describe('AbortSignal lifecycle helpers', () => {
   });
 });
 
-describe('disposable helper', () => {
-  test('disposable runs teardown exactly once across direct dispose, stack use, and using declarations', () => {
+describe('asDisposable helper', () => {
+  test('asDisposable runs teardown exactly once across direct dispose, stack use, and using declarations', () => {
     let directCount = 0;
-    const direct = disposable(() => {
+    const direct = asDisposable(() => {
       directCount++;
     });
     direct[Symbol.dispose]();
@@ -128,7 +127,7 @@ describe('disposable helper', () => {
     let stackCount = 0;
     const stack = new DisposableStack();
     stack.use(
-      disposable(() => {
+      asDisposable(() => {
         stackCount++;
       })
     );
@@ -142,7 +141,7 @@ describe('disposable helper', () => {
     // A lexical `using` declaration disposes at scope exit, not before.
     let scopedCount = 0;
     const runScoped = (): void => {
-      using scoped = disposable(() => {
+      using scoped = asDisposable(() => {
         scopedCount++;
       });
       assert.equal(scopedCount, 0);
@@ -669,7 +668,7 @@ test('[M1] observeShortsPage handles pre-aborted signals and defers to DOMConten
   assert.deepEqual(directStates, [false]);
   cleanupDirect();
 
-  // DOMContentLoaded firing while doc.body is still null is ignored safely, and syncWatchSession stops if aborted mid-loop.
+  // DOMContentLoaded firing while doc.body is still null is ignored safely, and handleRouteChange stops if aborted mid-loop.
   fakeDoc.body = null;
   const nullBodyCleanup = observeShortsPage(() => {});
   for (const listener of [...(docListeners.get('DOMContentLoaded') ?? [])]) {

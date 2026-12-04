@@ -14,20 +14,22 @@ import { findResolveCommandHost, registerCommandDispatcher, showToast } from '..
 import { patchAutoTranslateCommand } from '../features/more-subtitles.ts';
 import { handleSponsorBlockSkipAction } from '../features/sponsorblock-actions.ts';
 import type { FormattedText, InnertubeCommand } from '../types/innertube.ts';
+import type { YttvResolveCommandHost } from '../types/yttv.ts';
 import { compactInPlace } from '../utils/feed-helpers.ts';
 import {
   extractCustomAction,
   hasReportOrFeedbackEndpointNode,
   isReportOrFeedbackIcon,
   isReportOrFeedbackText,
+  MAX_COMMAND_DEPTH,
   readFormattedText,
   walkCommands,
 } from '../utils/innertube-ast.ts';
 import { isObjectLike, isRecord, readRecordPath } from '../utils/type-guards.ts';
 import { formatPlaybackSpeedLabel, setPlaybackSpeed, speedSettings } from './speed-ui.ts';
-import { buttonItem, overlayPanelItemListRenderer, showModal } from './yt-ui.ts';
+import { compactLinkItem, overlayPanelItemListRenderer, showModal } from './yt-ui.ts';
 
-type ResolveInstance = { resolveCommand: (cmd: InnertubeCommand, arg?: unknown) => unknown };
+type ResolveInstance = YttvResolveCommandHost['instance'];
 
 /**
  * The resolveCommand instance currently being patched. Cached so the default
@@ -92,10 +94,8 @@ function handleSetClientSetting(endpoint: Record<string, unknown>): boolean {
   for (const rawSetting of settingDatas) {
     const enumObj = readRecordPath(rawSetting, 'clientSettingEnum');
     if (enumObj?.item === 'I18N_LANGUAGE') {
-      const lang =
-        typeof (rawSetting as Record<string, unknown>).stringValue === 'string'
-          ? ((rawSetting as Record<string, unknown>).stringValue as string).trim()
-          : '';
+      const setting = rawSetting as Record<string, unknown>;
+      const lang = typeof setting.stringValue === 'string' ? setting.stringValue.trim() : '';
       if (!lang) return false;
       const date = new Date();
       date.setFullYear(date.getFullYear() + 10);
@@ -250,7 +250,7 @@ function isInterceptedPopupUniqueId(uniqueId: string): boolean {
 function unwrapInnertubeCommand(cmd: Record<string, unknown>): Record<string, unknown> {
   let current = cmd;
   let depth = 0;
-  while (isRecord(current.innertubeCommand) && depth < 4) {
+  while (isRecord(current.innertubeCommand) && depth < MAX_COMMAND_DEPTH) {
     current = current.innertubeCommand;
     depth++;
   }
@@ -258,7 +258,7 @@ function unwrapInnertubeCommand(cmd: Record<string, unknown>): Record<string, un
 }
 
 function needsCommandInterception(cmd: unknown, depth = 0): boolean {
-  if (!isRecord(cmd) || depth > 4) return false;
+  if (!isRecord(cmd) || depth > MAX_COMMAND_DEPTH) return false;
   if (isRecord(cmd.setClientSettingEndpoint) || extractCustomAction(cmd)) return true;
   if (isRecord(cmd.startInlinePlaybackCommand) && isPlaybackPageActive()) return true;
   if (isRecord(cmd.innertubeCommand) && needsCommandInterception(cmd.innertubeCommand, depth + 1)) {
@@ -433,7 +433,7 @@ async function markFeedback(
     const buttons = reasons
       .filter((reason): reason is Record<string, unknown> => isRecord(reason))
       .map((reason) =>
-        buttonItem(readFormattedText(reason.title as FormattedText | string | undefined), [
+        compactLinkItem(readFormattedText(reason.title as FormattedText | string | undefined), [
           { signalAction: { signal: 'POPUP_BACK' } },
           { customAction: { action: 'FEEDBACK_REASON', parameters: { token: reason.token } } },
         ])

@@ -7,6 +7,7 @@
  * them — so the picker never triggers. It must run synchronously at install time; a
  * deferred write would race the app's own read.
  */
+import { getLocalStorage } from '../utils/storage.ts';
 import { isRecord } from '../utils/type-guards.ts';
 
 const RECURRING_ACTIONS_KEY = 'yt.leanback.default::recurring_actions';
@@ -23,12 +24,19 @@ const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
 let whosWatchingInstalled = false;
 
-function getStorage(): Storage | null {
-  try {
-    return typeof localStorage !== 'undefined' ? localStorage : null;
-  } catch {
-    return null;
+/** Returns the inner `data` map of a recurring-actions entry, creating the nested shape when absent. */
+function getOrCreateInnerData(recurringActions: Record<string, unknown>): Record<string, unknown> {
+  let outerData = isRecord(recurringActions.data) ? recurringActions.data : undefined;
+  if (!outerData) {
+    outerData = { data: {} };
+    recurringActions.data = outerData;
   }
+  let innerData = isRecord(outerData.data) ? outerData.data : undefined;
+  if (!innerData) {
+    innerData = {};
+    outerData.data = innerData;
+  }
+  return innerData;
 }
 
 /**
@@ -53,7 +61,7 @@ function collectTargetActionKeys(innerData: Record<string, unknown>): string[] {
  * unreadable storage or malformed JSON — a corrupt entry must not break startup.
  */
 export function suppressWhosWatching(): void {
-  const storage = getStorage();
+  const storage = getLocalStorage();
   if (!storage) return;
 
   let recurringActions: Record<string, unknown> | null = null;
@@ -72,17 +80,7 @@ export function suppressWhosWatching(): void {
     recurringActions = { data: { data: {} }, creation: now, expiration: now + ONE_YEAR_MS };
   }
 
-  let outerData = isRecord(recurringActions.data) ? recurringActions.data : undefined;
-  if (!outerData) {
-    outerData = { data: {} };
-    recurringActions.data = outerData;
-  }
-
-  let innerData = isRecord(outerData.data) ? outerData.data : undefined;
-  if (!innerData) {
-    innerData = {};
-    outerData.data = innerData;
-  }
+  const innerData = getOrCreateInnerData(recurringActions);
 
   // Push recurring timestamps 7 days ahead before YouTube scripts boot and read localStorage.
   const targetTimestamp = now + SEVEN_DAYS_MS;

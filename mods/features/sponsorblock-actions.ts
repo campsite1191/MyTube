@@ -27,6 +27,7 @@ export function appendSponsorBlockTimelyActions(target: unknown[], segments: rea
   for (const segment of segments) {
     if (resolveSegmentActionType(segment) !== 'skip') continue;
     if (AUTO_SKIP_CATEGORIES.includes(segment.category as SponsorBlockCategory)) continue;
+    const [start, end] = segment.segment;
     target.push(
       timelyAction(
         t('sponsorblock.toasts.skip', { segment: t(`sponsorblock.segments.${segment.category}`) }),
@@ -36,12 +37,12 @@ export function appendSponsorBlockTimelyActions(target: unknown[], segments: rea
           showEngagementPanelEndpoint: {
             customAction: {
               action: 'SKIP',
-              parameters: { time: segment.segment[1] },
+              parameters: { time: end },
             },
           },
         },
-        segment.segment[0] * 1000,
-        segment.segment[1] * 1000 - segment.segment[0] * 1000
+        start * 1000,
+        end * 1000 - start * 1000
       )
     );
   }

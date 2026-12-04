@@ -4,12 +4,12 @@ import { NOOP } from '../../mods/core/lifecycle.ts';
 import type { DeArrowBrandingResponse } from '../../mods/features/dearrow.ts';
 import {
   abortPendingDeArrowRequests,
-  applyDeArrowBranding,
   applyDeArrowBrandingToItem,
+  applyDeArrowBrandingToItems,
   fetchDeArrowBranding,
   installDeArrow,
   resolveDeArrowBranding,
-  selectHighestVotedEntry,
+  selectWinningBrandingEntry,
 } from '../../mods/features/dearrow.ts';
 import type { FeedItem, LockupViewModel, TileRenderer } from '../../mods/types/innertube.ts';
 
@@ -67,11 +67,11 @@ function createLockupFeedItem(overrides: Partial<LockupViewModel> = {}): {
 }
 
 describe('DeArrow branding helpers', () => {
-  test('selectHighestVotedEntry ignores negative unlocked votes, handles ties, and prioritizes locked entries', () => {
-    assert.equal(selectHighestVotedEntry([]), null);
-    assert.equal(selectHighestVotedEntry([{ title: 'Spam', votes: -3 }]), null);
+  test('selectWinningBrandingEntry ignores negative unlocked votes, handles ties, and prioritizes locked entries', () => {
+    assert.equal(selectWinningBrandingEntry([]), null);
+    assert.equal(selectWinningBrandingEntry([{ title: 'Spam', votes: -3 }]), null);
     assert.deepEqual(
-      selectHighestVotedEntry([
+      selectWinningBrandingEntry([
         { title: 'First', votes: 3 },
         { title: 'Tied', votes: 3 },
         { title: 'Lower', votes: 1 },
@@ -79,14 +79,14 @@ describe('DeArrow branding helpers', () => {
       { title: 'First', votes: 3 }
     );
     assert.deepEqual(
-      selectHighestVotedEntry([
+      selectWinningBrandingEntry([
         { title: 'Low', votes: 1 },
         { title: 'Winner', votes: 9 },
       ]),
       { title: 'Winner', votes: 9 }
     );
     assert.deepEqual(
-      selectHighestVotedEntry([
+      selectWinningBrandingEntry([
         { title: 'Popular Unlocked', votes: 100, locked: false },
         { title: 'Locked Low', votes: -1, locked: true },
         { title: 'Locked Higher', votes: 2, locked: true },
@@ -138,7 +138,7 @@ describe('DeArrow branding helpers', () => {
       thumbnails: [{ timestamp: 10, votes: 5, original: true }],
     });
     const emptyFromMissing = resolveDeArrowBranding({});
-    assert.equal(emptyFromOriginal, emptyFromMissing);
+    assert.deepEqual(emptyFromOriginal, emptyFromMissing);
     assert.deepEqual(
       resolveDeArrowBranding({
         titles: [{ title: 'Kept', votes: 3 }],
@@ -148,7 +148,7 @@ describe('DeArrow branding helpers', () => {
     );
   });
 
-  test('applyDeArrowBranding fetches only for valid videos and survives HTTP/network errors', async () => {
+  test('applyDeArrowBrandingToItems fetches only for valid videos and survives HTTP/network errors', async () => {
     const tileCase = createTileFeedItem();
     const richLockupCase = createLockupFeedItem();
     const channelCase = createTileFeedItem({ contentType: 'TILE_CONTENT_TYPE_CHANNEL' });
@@ -181,7 +181,7 @@ describe('DeArrow branding helpers', () => {
     }) as typeof globalThis.fetch;
 
     try {
-      await applyDeArrowBranding([
+      await applyDeArrowBrandingToItems([
         tileCase.entry,
         { richItemRenderer: { content: richLockupCase.entry } },
         channelCase.entry,
@@ -191,7 +191,7 @@ describe('DeArrow branding helpers', () => {
       globalThis.fetch = (async (): Promise<Response> => {
         throw new Error('Network offline');
       }) as typeof globalThis.fetch;
-      await assert.doesNotReject(() => applyDeArrowBranding([failingVideoCase.entry]));
+      await assert.doesNotReject(() => applyDeArrowBrandingToItems([failingVideoCase.entry]));
     } finally {
       globalThis.fetch = originalFetch;
     }
@@ -223,7 +223,7 @@ describe('DeArrow branding helpers', () => {
       )) as typeof globalThis.fetch;
     try {
       const item = createTileFeedItem({ onSelectCommand: { watchEndpoint: { videoId: 'otherVid01' } } });
-      await applyDeArrowBranding([item.entry]);
+      await applyDeArrowBrandingToItems([item.entry]);
       assert.equal(item.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Original Tile Title');
     } finally {
       abortPendingDeArrowRequests();
@@ -231,7 +231,7 @@ describe('DeArrow branding helpers', () => {
     }
   });
 
-  test('applyDeArrowBranding applies titles and vertical thumbnails to Shorts tiles and lockups', async () => {
+  test('applyDeArrowBrandingToItems applies titles and vertical thumbnails to Shorts tiles and lockups', async () => {
     abortPendingDeArrowRequests();
     const shortTile = createTileFeedItem({
       style: 'TILE_STYLE_YTLR_SHORTS',
@@ -283,7 +283,7 @@ describe('DeArrow branding helpers', () => {
 
     // The mock fetch stays installed through the second pass below, so the
     // refetch count is observable; it is restored after that pass.
-    await applyDeArrowBranding([shortTile.entry, shortLockup.entry]);
+    await applyDeArrowBrandingToItems([shortTile.entry, shortLockup.entry]);
 
     // The two fetches run concurrently, so their order is not deterministic.
     assert.deepEqual([...requestedUrls].sort(), [
@@ -312,7 +312,7 @@ describe('DeArrow branding helpers', () => {
     // vertical thumbnails without duplicating the DeArrow thumbnail entry.
     const fetchCountBefore = requestedUrls.length;
     try {
-      await applyDeArrowBranding([shortTile.entry, shortLockup.entry]);
+      await applyDeArrowBrandingToItems([shortTile.entry, shortLockup.entry]);
     } finally {
       globalThis.fetch = originalFetch;
     }
@@ -322,7 +322,7 @@ describe('DeArrow branding helpers', () => {
     assert.equal(shortLockup.lockup.metadata?.lockupMetadataViewModel?.title?.content, 'Clean Lockup Short');
   });
 
-  test('applyDeArrowBranding updates already-mounted DOM tile and lockup titles and thumbnails on fresh resolution', async (t) => {
+  test('applyDeArrowBrandingToItems updates already-mounted DOM tile and lockup titles and thumbnails on fresh resolution', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
     const prevDocument = globals.document;
@@ -376,7 +376,7 @@ describe('DeArrow branding helpers', () => {
       contentId: 'mountedVid1',
       onSelectCommand: { watchEndpoint: { videoId: 'mountedVid1' } },
     });
-    await applyDeArrowBranding([tileCase.entry]);
+    await applyDeArrowBrandingToItems([tileCase.entry]);
 
     assert.equal(mountedTitleEl.textContent, 'Mounted DeArrow Title');
     assert.equal(
@@ -419,20 +419,20 @@ describe('DeArrow branding helpers', () => {
 
     try {
       const missItem = createTileFeedItem({ onSelectCommand: { watchEndpoint: { videoId: 'miss-404' } } });
-      await applyDeArrowBranding([missItem.entry]);
-      await applyDeArrowBranding([missItem.entry]);
+      await applyDeArrowBrandingToItems([missItem.entry]);
+      await applyDeArrowBrandingToItems([missItem.entry]);
       // A 404 resolves to empty (no title applied) and, with no cache, the
       // second pass refetches.
       assert.equal(fetchCount, 2);
       assert.equal(missItem.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Original Tile Title');
 
       const flakyItem = createTileFeedItem({ onSelectCommand: { watchEndpoint: { videoId: 'transient-500' } } });
-      await applyDeArrowBranding([flakyItem.entry]);
+      await applyDeArrowBrandingToItems([flakyItem.entry]);
       assert.equal(fetchCount, 3);
       assert.equal(flakyItem.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Original Tile Title');
 
       transientStatus = 200;
-      await applyDeArrowBranding([flakyItem.entry]);
+      await applyDeArrowBrandingToItems([flakyItem.entry]);
       assert.equal(fetchCount, 4);
       assert.equal(flakyItem.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Recovered Title');
 
@@ -443,7 +443,7 @@ describe('DeArrow branding helpers', () => {
         return new Response(null, { status: 404 });
       }) as typeof globalThis.fetch;
       const queuedItem = createTileFeedItem({ onSelectCommand: { watchEndpoint: { videoId: 'queued-abort' } } });
-      const pendingQueued = applyDeArrowBranding([queuedItem.entry]);
+      const pendingQueued = applyDeArrowBrandingToItems([queuedItem.entry]);
       abortPendingDeArrowRequests();
       await pendingQueued;
       assert.equal(queuedFetchCalled, false);
@@ -464,7 +464,7 @@ describe('DeArrow branding helpers', () => {
         })) as typeof globalThis.fetch;
 
       const staleItem = createTileFeedItem({ onSelectCommand: { watchEndpoint: { videoId: 'stale-abort' } } });
-      const pending = applyDeArrowBranding([staleItem.entry]);
+      const pending = applyDeArrowBrandingToItems([staleItem.entry]);
       await fetchStarted;
       abortPendingDeArrowRequests();
       await pending;
@@ -484,7 +484,7 @@ describe('DeArrow branding helpers', () => {
           }
         );
       }) as typeof globalThis.fetch;
-      await applyDeArrowBranding([staleItem.entry]);
+      await applyDeArrowBrandingToItems([staleItem.entry]);
       assert.equal(refetched, true);
       assert.equal(staleItem.tile.metadata?.tileMetadataRenderer?.title?.simpleText, 'Fresh Title');
     } finally {
@@ -554,7 +554,7 @@ describe('DeArrow branding helpers', () => {
       contentId: 'probeVid123',
       onSelectCommand: { watchEndpoint: { videoId: 'probeVid123' } },
     });
-    await applyDeArrowBranding([probeTile.entry]);
+    await applyDeArrowBrandingToItems([probeTile.entry]);
     assert.equal(queriedSelectors.length, 1);
     assert.equal(
       queriedSelectors[0],
@@ -568,12 +568,12 @@ describe('DeArrow branding helpers', () => {
     );
 
     // Without a cache the second pass refetches and queries the DOM again.
-    await applyDeArrowBranding([probeTile.entry]);
+    await applyDeArrowBrandingToItems([probeTile.entry]);
     assert.equal(queriedSelectors.length, 2);
 
     // Aborting in-flight fetches means a fresh pass refetches and queries the DOM again.
     abortPendingDeArrowRequests();
-    await applyDeArrowBranding([probeTile.entry]);
+    await applyDeArrowBrandingToItems([probeTile.entry]);
     assert.equal(queriedSelectors.length, 3);
   });
 
@@ -618,7 +618,7 @@ describe('DeArrow branding helpers', () => {
       contentId: 'mountedFb01',
       onSelectCommand: { watchEndpoint: { videoId: 'mountedFb01' } },
     });
-    await applyDeArrowBranding([tileCase.entry]);
+    await applyDeArrowBrandingToItems([tileCase.entry]);
 
     assert.equal(
       mountedThumbEl.style.backgroundImage,
@@ -626,7 +626,7 @@ describe('DeArrow branding helpers', () => {
     );
   });
 
-  test('applyDeArrowBranding deduplicates concurrent fetches and refetches after they complete', async () => {
+  test('applyDeArrowBrandingToItems deduplicates concurrent fetches and refetches after they complete', async () => {
     abortPendingDeArrowRequests();
     let fetchCalls = 0;
     const origFetch = globalThis.fetch;
@@ -653,20 +653,20 @@ describe('DeArrow branding helpers', () => {
     try {
       const a = makeItem('dedupVid1');
       const b = makeItem('dedupVid1');
-      await applyDeArrowBranding([a, b]);
+      await applyDeArrowBrandingToItems([a, b]);
       assert.equal(fetchCalls, 1);
       assert.equal(a.tileRenderer.metadata.tileMetadataRenderer.title.simpleText, 'Cached Title');
       assert.equal(b.tileRenderer.metadata.tileMetadataRenderer.title.simpleText, 'Cached Title');
 
       // A later pass refetches (no cache) and re-applies the title.
       const c = makeItem('dedupVid1');
-      await applyDeArrowBranding([c]);
+      await applyDeArrowBrandingToItems([c]);
       assert.equal(fetchCalls, 2);
       assert.equal(c.tileRenderer.metadata.tileMetadataRenderer.title.simpleText, 'Cached Title');
 
       abortPendingDeArrowRequests();
       const d = makeItem('dedupVid1');
-      await applyDeArrowBranding([d]);
+      await applyDeArrowBrandingToItems([d]);
       assert.equal(fetchCalls, 3);
 
       // Original/empty 200 OK branding resolves to EMPTY and is not re-applied,
@@ -682,8 +682,8 @@ describe('DeArrow branding helpers', () => {
         );
       }) as typeof globalThis.fetch;
       const origItem = makeItem('origOnly1');
-      await applyDeArrowBranding([origItem]);
-      await applyDeArrowBranding([origItem]);
+      await applyDeArrowBrandingToItems([origItem]);
+      await applyDeArrowBrandingToItems([origItem]);
       assert.equal(fetchCalls, 5);
       assert.equal(origItem.tileRenderer.metadata.tileMetadataRenderer.title.simpleText, 'Orig');
     } finally {
@@ -791,7 +791,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
         onSelectCommand: { watchEndpoint: { videoId: 'homeCardDe1' } },
       },
     };
-    const pending = applyDeArrowBranding([item]);
+    const pending = applyDeArrowBrandingToItems([item]);
     await started;
 
     bodyClasses.add('WEB_PAGE_TYPE_SHORTS');
@@ -946,7 +946,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
       thumbnails: [{ timestamp: 2, votes: 5 }],
     });
 
-    await applyDeArrowBranding(null as unknown as FeedItem[]);
+    await applyDeArrowBrandingToItems(null as unknown as FeedItem[]);
     let resolveAbortedFetch!: (r: Response) => void;
     let resolveAbortedJson!: (v: unknown) => void;
     let fetchStep = 0;
@@ -977,7 +977,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
       globals.fetch = prevFetch;
     });
 
-    const abortedTask = applyDeArrowBranding([createTileFeedItem({ contentId: 'abortDe0001' }).entry]);
+    const abortedTask = applyDeArrowBrandingToItems([createTileFeedItem({ contentId: 'abortDe0001' }).entry]);
     await new Promise((r) => setTimeout(r, 10));
     abortPendingDeArrowRequests();
     resolveAbortedFetch(
@@ -985,13 +985,13 @@ describe('installDeArrow lifecycle and edge cases', () => {
     );
     await abortedTask;
 
-    const abortedJsonTask = applyDeArrowBranding([createTileFeedItem({ contentId: 'abortJson01' }).entry]);
+    const abortedJsonTask = applyDeArrowBrandingToItems([createTileFeedItem({ contentId: 'abortJson01' }).entry]);
     await new Promise((r) => setTimeout(r, 10));
     abortPendingDeArrowRequests();
     resolveAbortedJson({ abortJson01: { titles: [{ title: 'LateJson', votes: 1 }] } });
     await abortedJsonTask;
 
-    await applyDeArrowBranding([createTileFeedItem({ contentId: 'nullDe00001' }).entry]);
+    await applyDeArrowBrandingToItems([createTileFeedItem({ contentId: 'nullDe00001' }).entry]);
   });
 
   test('batches mounted DOM writes into one requestAnimationFrame and one document scan, and clears them on abort', async (t) => {
@@ -1128,7 +1128,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
     const items = ids.map(
       (id) => createTileFeedItem({ contentId: id, onSelectCommand: { watchEndpoint: { videoId: id } } }).entry
     );
-    await applyDeArrowBranding(items);
+    await applyDeArrowBrandingToItems(items);
 
     // The first 12 are branded immediately; the 13th waits for idle time.
     assert.equal(typeof idleCallback, 'function');

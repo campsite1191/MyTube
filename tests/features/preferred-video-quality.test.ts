@@ -4,7 +4,7 @@ import type { QualityControllablePlayer } from '../../mods/features/preferred-vi
 import {
   applyPreferredQualityToPlayer,
   attachPreferredQualityController,
-  extractShortsVideoId,
+  extractShortsVideoIdFromRoute,
   getActiveShortsVideoId,
   installPreferredVideoQuality,
   parseResolutionHeight,
@@ -12,12 +12,12 @@ import {
   seedPreferredQualityStorage,
   selectPlaybackQuality,
 } from '../../mods/features/preferred-video-quality.ts';
-import type { YtPlayerStateObject, YtQualityData } from '../../mods/types/yttv.ts';
+import type { YtPlayerState, YtQualityData } from '../../mods/types/yttv.ts';
 
 interface MockPlayerOptions {
   availableQualities?: YtQualityData[];
   currentQuality?: string;
-  playerState?: YtPlayerStateObject;
+  playerState?: YtPlayerState;
   videoId?: string;
   throwOnSet?: boolean;
   /**
@@ -32,13 +32,13 @@ interface MockPlayerOptions {
 function createMockMedia(options: MockPlayerOptions = {}): {
   player: QualityControllablePlayer;
   appliedRanges: Array<[string, string]>;
-  setState: (state: YtPlayerStateObject) => void;
+  setState: (state: YtPlayerState) => void;
   setAvailableQualities: (qualities: YtQualityData[]) => void;
   setCurrentQuality: (quality: string) => void;
   setVideoId: (videoId: string) => void;
   playerListenerCount: () => number;
 } {
-  let currentState: YtPlayerStateObject = options.playerState ?? {};
+  let currentState: YtPlayerState = options.playerState ?? {};
   let currentQuality = options.currentQuality ?? 'unknown';
   let currentVideoId = options.videoId;
   let availableQualities = options.availableQualities ?? [
@@ -115,19 +115,19 @@ function createMockMedia(options: MockPlayerOptions = {}): {
   };
 }
 
-describe('extractShortsVideoId', () => {
+describe('extractShortsVideoIdFromRoute', () => {
   test('extracts Shorts ids from hash and pathname routes and rejects non-Shorts routes', () => {
-    assert.equal(extractShortsVideoId('#/shorts/abc123'), 'abc123');
-    assert.equal(extractShortsVideoId('#/shorts/abc123?x=1'), 'abc123');
-    assert.equal(extractShortsVideoId('/shorts/abc123'), 'abc123');
-    assert.equal(extractShortsVideoId('/shorts/abc123/'), 'abc123');
-    assert.equal(extractShortsVideoId('#/watch?v=abc123'), null);
-    assert.equal(extractShortsVideoId('#/shorts/'), null);
-    assert.equal(extractShortsVideoId('#/'), null);
-    assert.equal(extractShortsVideoId(''), null);
-    assert.equal(extractShortsVideoId(null), null);
-    assert.equal(extractShortsVideoId(undefined), null);
-    assert.equal(extractShortsVideoId(42 as unknown as string), null);
+    assert.equal(extractShortsVideoIdFromRoute('#/shorts/abc123'), 'abc123');
+    assert.equal(extractShortsVideoIdFromRoute('#/shorts/abc123?x=1'), 'abc123');
+    assert.equal(extractShortsVideoIdFromRoute('/shorts/abc123'), 'abc123');
+    assert.equal(extractShortsVideoIdFromRoute('/shorts/abc123/'), 'abc123');
+    assert.equal(extractShortsVideoIdFromRoute('#/watch?v=abc123'), null);
+    assert.equal(extractShortsVideoIdFromRoute('#/shorts/'), null);
+    assert.equal(extractShortsVideoIdFromRoute('#/'), null);
+    assert.equal(extractShortsVideoIdFromRoute(''), null);
+    assert.equal(extractShortsVideoIdFromRoute(null), null);
+    assert.equal(extractShortsVideoIdFromRoute(undefined), null);
+    assert.equal(extractShortsVideoIdFromRoute(42 as unknown as string), null);
   });
 });
 
@@ -244,6 +244,27 @@ describe('seedPreferredQualityStorage', () => {
     assert.equal(seedPreferredQualityStorage(), true);
     const upgraded = JSON.parse(store.get('yt-player-quality') ?? '{}') as { data: string };
     assert.deepEqual(JSON.parse(upgraded.data), { quality: 2160, previousQuality: 2160 });
+
+    // An entry with a valid expiration but no creation is malformed and re-seeded.
+    store.set(
+      'yt-player-quality',
+      JSON.stringify({
+        data: JSON.stringify({ quality: 2160, previousQuality: 2160 }),
+        expiration: Date.now() + 100_000,
+      })
+    );
+    assert.equal(seedPreferredQualityStorage(), true);
+
+    // An entry with a valid envelope but a malformed JSON-string payload is re-seeded.
+    store.set(
+      'yt-player-quality',
+      JSON.stringify({
+        data: '{"quality":',
+        expiration: Date.now() + 100_000,
+        creation: Date.now(),
+      })
+    );
+    assert.equal(seedPreferredQualityStorage(), true);
 
     // Corrupted JSON & throwing localStorage paths fail gracefully.
     store.set('yt-player-quality', '{broken-json');

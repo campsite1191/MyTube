@@ -1354,6 +1354,8 @@ describe('shorts-metadata', () => {
       null
     );
     assert.equal(extractShortsVideoId({ tileRenderer: { style: 'TILE_STYLE_YTLR_SHORTS' } }), null);
+    // No recognised card form at all.
+    assert.equal(extractShortsVideoId({ otherRenderer: {} }), null);
     assert.equal(extractShortsVideoId(null), null);
     assert.equal(extractShortsVideoId(undefined), null);
   });
@@ -1498,6 +1500,12 @@ describe('shorts-metadata', () => {
     const thumbNoGetter = {
       closest: () => null,
     };
+    // A thumb whose style carries a videoId that is NOT pending: the flush must
+    // skip it (no pending label matches), not crash or mislabel it.
+    const thumbOtherId = {
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/otherVid001/oar2.jpg")' },
+      closest: () => null,
+    };
     // Valid style text but no closest(): the per-element apply must no-op,
     // not crash, when the tile cannot be found.
     const thumbNoClosest = {
@@ -1509,7 +1517,7 @@ describe('shorts-metadata', () => {
         const found: unknown[] = [];
         if (sel.includes('/domTileA001/')) found.push(thumbA, thumbRawStyle, thumbNoClosest);
         if (sel.includes('/domTileB001/')) found.push(thumbB);
-        if (found.length > 0) found.push(thumbNoStyle, thumbNoGetter);
+        if (found.length > 0) found.push(thumbNoStyle, thumbNoGetter, thumbOtherId);
         return found;
       },
     };

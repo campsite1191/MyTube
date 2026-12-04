@@ -7,7 +7,7 @@
 import type { InnertubeCommand } from './innertube.ts';
 
 /** The subset of the player's state the mods read (play/pause/ended). */
-export interface YtPlayerStateObject {
+export interface YtPlayerState {
   isPlaying?: boolean;
   isPaused?: boolean;
   isEnded?: boolean;
@@ -33,7 +33,7 @@ export interface YtQualityData {
  * `<video>` element directly; `setPlaybackQualityRange` is the quality lock.
  */
 export interface YtPlayerElement extends HTMLElement {
-  getPlayerStateObject?: () => YtPlayerStateObject;
+  getPlayerStateObject?: () => YtPlayerState;
   getVideoData?: () => YtVideoData;
   getVideoStats?: () => Record<string, unknown>;
   getPlaybackQuality?: () => string;

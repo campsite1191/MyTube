@@ -78,7 +78,7 @@ export function overlayPanelItemListRenderer(items: unknown[], selectedIndex = 0
  * Builds a `compactLinkRenderer` menu row that runs the given commands in
  * order when activated (typically POPUP_BACK first, then a `customAction`).
  */
-export function buttonItem(title: string, commands: unknown[]) {
+export function compactLinkItem(title: string, commands: unknown[]) {
   return {
     compactLinkRenderer: {
       title: { simpleText: title },
@@ -97,17 +97,7 @@ export function buttonItem(title: string, commands: unknown[]) {
 export function timelyAction(text: string, icon: string, command: unknown, triggerTimeMs: number, timeoutMs: number) {
   return {
     timelyActionRenderer: {
-      actionButtons: [
-        {
-          buttonRenderer: {
-            isDisabled: false,
-            text: { runs: [{ text }] },
-            icon: { iconType: icon },
-            trackingParams: null,
-            command,
-          },
-        },
-      ],
+      actionButtons: [{ buttonRenderer: buttonRenderer(text, icon, command) }],
       triggerTimeMs,
       timeoutMs,
       type: '',
@@ -120,7 +110,7 @@ export function timelyAction(text: string, icon: string, command: unknown, trigg
  * Play, save to / remove from Watch Later, and Go to channel. The Watch Later
  * row toggles based on whether the item already lives in the `WL` playlist.
  */
-export function longPressData(data: LongPressDataInput) {
+export function buildLongPressMenu(data: LongPressDataInput) {
   const isWatchLaterItem = data.watchEndpointData.playlistId === 'WL';
   const watchLaterAction = isWatchLaterItem
     ? {

@@ -3,9 +3,9 @@ import { describe, test } from 'node:test';
 
 import {
   computeRemainingText,
-  formatClockTime,
   formatDurationLabel,
   formatRemainingLabel,
+  formatSecondsAsClockTime,
   parseClockSeconds,
   parseVideoStatsCodecs,
   readActiveCodecsLabel,
@@ -20,10 +20,10 @@ describe('player-bar-format helpers', () => {
     assert.equal(parseClockSeconds(null), null);
   });
 
-  test('formatClockTime formats short and hour-long durations', () => {
-    assert.equal(formatClockTime(65), '1:05');
-    assert.equal(formatClockTime(3723), '1:02:03');
-    assert.equal(formatClockTime(-5), '0:00');
+  test('formatSecondsAsClockTime formats short and hour-long durations', () => {
+    assert.equal(formatSecondsAsClockTime(65), '1:05');
+    assert.equal(formatSecondsAsClockTime(3723), '1:02:03');
+    assert.equal(formatSecondsAsClockTime(-5), '0:00');
   });
 
   test('computeRemainingText and formatRemainingLabel format • -remaining cleanly', () => {

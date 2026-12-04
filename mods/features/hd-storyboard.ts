@@ -14,7 +14,7 @@ type AnyFn = (...args: unknown[]) => unknown;
 
 /** Setters already wrapped, keyed by the original function so a second install never double-wraps. */
 const wrappedSetFns = new WeakSet<AnyFn>();
-let installed = false;
+let hdStoryboardInstalled = false;
 
 /** Forces the L3 storyboard flag on in an EXPERIMENT_FLAGS map (creating nothing — caller owns the map). */
 function patchExperimentFlags(flags: AnyRecord): void {
@@ -35,6 +35,18 @@ function patchYtConfigData(configData: unknown): void {
   patchExperimentFlags(flags);
 }
 
+/** Re-patches `data_` (and `d()`) — the app may replace the config object underneath us. */
+function refreshYtcfgConfig(ytcfgObj: AnyRecord): void {
+  patchYtConfigData(ytcfgObj.data_);
+  if (typeof ytcfgObj.d === 'function') {
+    try {
+      patchYtConfigData((ytcfgObj.d as () => unknown)());
+    } catch {
+      // Ignore pre-init config reader errors.
+    }
+  }
+}
+
 /**
  * Patches a ytcfg object in place and wraps its `set` so later writes can't turn the flag
  * off. Handles all three `set` shapes YouTube uses: the object form (`set({...})`), the
@@ -45,14 +57,7 @@ function patchYtConfigData(configData: unknown): void {
 function wrapYtcfg(ytcfgObj: unknown): unknown {
   if (!isRecord(ytcfgObj)) return ytcfgObj;
 
-  patchYtConfigData(ytcfgObj.data_);
-  if (typeof ytcfgObj.d === 'function') {
-    try {
-      patchYtConfigData((ytcfgObj.d as () => unknown)());
-    } catch {
-      // Ignore pre-init config reader errors.
-    }
-  }
+  refreshYtcfgConfig(ytcfgObj);
 
   if (typeof ytcfgObj.set === 'function' && !wrappedSetFns.has(ytcfgObj.set as AnyFn)) {
     const origSet = ytcfgObj.set as AnyFn;
@@ -61,7 +66,7 @@ function wrapYtcfg(ytcfgObj: unknown): unknown {
         if (isRecord(args[0].EXPERIMENT_FLAGS)) {
           patchExperimentFlags(args[0].EXPERIMENT_FLAGS);
         }
-        if ('web_l3_storyboard' in args[0]) args[0].web_l3_storyboard = true;
+        if (Object.hasOwn(args[0], 'web_l3_storyboard')) args[0].web_l3_storyboard = true;
       } else if (args[0] === 'EXPERIMENT_FLAGS' && isRecord(args[1])) {
         patchExperimentFlags(args[1]);
       } else if (args[0] === 'web_l3_storyboard') {
@@ -70,14 +75,7 @@ function wrapYtcfg(ytcfgObj: unknown): unknown {
       }
 
       const result = origSet.apply(this, args);
-      patchYtConfigData(ytcfgObj.data_);
-      if (typeof ytcfgObj.d === 'function') {
-        try {
-          patchYtConfigData((ytcfgObj.d as () => unknown)());
-        } catch {
-          // Ignore config reader errors.
-        }
-      }
+      refreshYtcfgConfig(ytcfgObj);
       return result;
     };
     wrappedSetFns.add(origSet);
@@ -142,8 +140,8 @@ export function installHdStoryboard(targetWindow?: AnyRecord): void {
   const win = targetWindow ?? defaultWindow;
   if (!win) return;
   if (win === defaultWindow) {
-    if (installed) return;
-    installed = true;
+    if (hdStoryboardInstalled) return;
+    hdStoryboardInstalled = true;
   }
 
   installPropertyTrap(win, 'ytcfg', wrapYtcfg);

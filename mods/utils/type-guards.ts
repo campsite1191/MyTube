@@ -1,12 +1,11 @@
 /**
- * Narrows an unknown value to a plain non-array object record.
- */
-/**
  * Runtime type guards for untyped InnerTube JSON. The response payloads are
  * `unknown` by the time they reach the mods, so every read goes through these
  * narrows instead of trusting a cast — a shape change on YouTube's side then
  * degrades to a missing value rather than a thrown TypeError mid-render.
  */
+
+/** Narrows an unknown value to a plain non-array object record. */
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }

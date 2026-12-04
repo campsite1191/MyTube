@@ -24,7 +24,7 @@ import { installTransportControlsStyles } from './features/transport-controls.ts
 import { transformInnertubeResponseSync } from './transforms/innertube-response.ts';
 import { installThumbnailErrorFallback } from './transforms/thumbnails.ts';
 import { initClock } from './ui/clock.ts';
-import { installUiHooks } from './ui/ui.ts';
+import { installUiHooks } from './ui/install-hooks.ts';
 
 /** One named install step; `name` is only used in the failure log. */
 interface BootstrapInstall {
