@@ -7,6 +7,7 @@
 import type { YtPlayerElement } from '../types/yttv.ts';
 import { formatPlaybackSpeedLabel } from '../ui/speed-ui.ts';
 import { META_SEPARATOR } from '../utils/innertube-ast.ts';
+import type { StoredStreamingFormat } from '../utils/streaming-formats.ts';
 
 /** Matches our own previously-appended remaining-time suffix, so it is stripped before re-parsing the label. */
 const APPENDED_REMAINING_SUFFIX_RE = /\s*(?:\(-\d+:\d{2}(?::\d{2})?\)|•\s*-\d+:\d{2}(?::\d{2})?)/g;
@@ -155,12 +156,72 @@ export function parseVideoStatsCodecs(stats: unknown): { video: string | null; a
   };
 }
 
-/** Resolves the active video/audio codec labels from the player's stats (`getVideoStats`), or null when unavailable. */
-export function readActiveCodecsLabel(player?: Pick<YtPlayerElement, 'getVideoStats'> | null): string | null {
+/** Extracts the first codec token out of a format mimeType (`codecs="av01…, opus"`), or null when absent. */
+function mimeTypeCodecToken(mimeType: string | null | undefined): string | null {
+  const match = typeof mimeType === 'string' ? mimeType.match(/codecs="([^"]+)"/i) : null;
+  const raw = match?.[1] ?? null;
+  if (!raw) return null;
+  const comma = raw.indexOf(',');
+  return (comma === -1 ? raw : raw.slice(0, comma)).trim() || null;
+}
+
+/** Short display name for a video codec from a format mimeType (`video/mp4; codecs="av01…"`) or null. */
+function classifyMimeTypeVideoCodec(mimeType: string | null | undefined): string | null {
+  const token = mimeTypeCodecToken(mimeType);
+  return token ? classifyStatsVideoCodec(firstStatsToken(token)) : null;
+}
+
+/** Short display name for an audio codec from a format mimeType (`audio/webm; codecs="opus"`) or null. */
+function classifyMimeTypeAudioCodec(mimeType: string | null | undefined): string | null {
+  const token = mimeTypeCodecToken(mimeType);
+  return token ? classifyStatsAudioCodec(firstStatsToken(token)) : null;
+}
+
+/**
+ * Resolves the video/audio codec labels from a player response's adaptive
+ * formats (already ordered by codec preference: AV1 > VP9 > H.264, best
+ * audio first): the first video format at `qualityLabel` — or, when the
+ * label matches nothing, the first at `videoHeight` — is the one the player
+ * is using, and the first audio format is the selected track's best one.
+ * Returns null when the formats carry no recognizable codecs, so a wrong
+ * label is never shown in place of none.
+ */
+export function resolveCodecsFromFormats(
+  formats: readonly StoredStreamingFormat[] | null | undefined,
+  qualityLabel: string | null,
+  videoHeight: number
+): string | null {
+  if (!formats || formats.length === 0) return null;
+  const cleanQuality = typeof qualityLabel === 'string' ? qualityLabel.trim() : '';
+  const videoFormats = formats.filter((fmt) => !fmt.isAudio);
+  const video =
+    (cleanQuality ? videoFormats.find((fmt) => fmt.qualityLabel === cleanQuality) : undefined) ??
+    (videoHeight > 0 ? videoFormats.find((fmt) => fmt.height === videoHeight) : undefined) ??
+    null;
+  const audio = formats.find((fmt) => fmt.isAudio) ?? null;
+  const parts = [classifyMimeTypeVideoCodec(video?.mimeType), classifyMimeTypeAudioCodec(audio?.mimeType)].filter(
+    (part): part is string => part !== null
+  );
+  return parts.length > 0 ? parts.join(META_SEPARATOR) : null;
+}
+
+/**
+ * Resolves the active video/audio codec labels from the player's stats
+ * (`getVideoStats`), falling back to `fallbackLabel` (codecs derived from
+ * the player response's formats) when the player exposes no stats —
+ * Cobalt's player element has no `getVideoStats`, so on the TV the fallback
+ * is the only source. Returns null when neither source yields a label.
+ */
+export function readActiveCodecsLabel(
+  player?: Pick<YtPlayerElement, 'getVideoStats'> | null,
+  fallbackLabel?: string | null
+): string | null {
   const stats = typeof player?.getVideoStats === 'function' ? player.getVideoStats() : null;
   const { video, audio } = parseVideoStatsCodecs(stats);
   const parts = [video, audio].filter((part): part is string => part !== null);
-  return parts.length > 0 ? parts.join(META_SEPARATOR) : null;
+  if (parts.length > 0) return parts.join(META_SEPARATOR);
+  const cleanFallback = typeof fallbackLabel === 'string' ? fallbackLabel.trim() : '';
+  return cleanFallback || null;
 }
 
 /** Formats the right-side player bar duration label with non-default playback speed and picture quality. */

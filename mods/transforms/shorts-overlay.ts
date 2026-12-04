@@ -67,9 +67,24 @@ function readShortsLikeButton(buttonViewModel: Record<string, unknown>): ShortsL
 }
 
 /**
+ * Whether an action-bar button is the Gemini "Ask" button: its label is
+ * "Ask" (the string the web player exposes as aria-label="Ask") or mentions
+ * Ask Gemini, or its icon is a Gemini icon. Matched on the view-model
+ * fields, never on position, so no other button can be removed by mistake.
+ */
+function isAskGeminiButton(inner: Record<string, unknown> | null | undefined): boolean {
+  if (!inner) return false;
+  const label = typeof inner.accessibilityText === 'string' ? inner.accessibilityText.trim().toLowerCase() : '';
+  if (label === 'ask' || label.includes('ask gemini')) return true;
+  const icon = typeof inner.iconName === 'string' ? inner.iconName.toUpperCase() : '';
+  return icon.includes('GEMINI') || icon === 'ASK';
+}
+
+/**
  * Adds a Dislike button after Like (when YouTube ships none), lifts the like
  * count out of the Like button's title and hands it to Return YouTube
- * Dislike, and reads the reel videoId from the Like button's endpoint.
+ * Dislike, reads the reel videoId from the Like button's endpoint, and
+ * removes the Gemini "Ask" button from the bar entirely.
  * Returns true when the action bar was changed.
  */
 function enrichShortsActionBar(payload: Record<string, unknown>): { updated: boolean; videoId: string | null } {
@@ -80,6 +95,7 @@ function enrichShortsActionBar(payload: Record<string, unknown>): { updated: boo
   let likeCount: string | null = null;
   let likeIndex = -1;
   let hasDislike = false;
+  const askIndices: number[] = [];
 
   for (let i = 0; i < buttons.length; i++) {
     const btn = readRecordPath(buttons[i], 'reelActionBarButtonViewModel', 'buttonViewModel');
@@ -87,6 +103,9 @@ function enrichShortsActionBar(payload: Record<string, unknown>): { updated: boo
     const inner = readRecordPath(btn, 'buttonViewModel');
     if (inner?.accessibilityText === 'Dislike' || inner?.iconName === 'DISLIKE') {
       hasDislike = true;
+    }
+    if (isAskGeminiButton(inner)) {
+      askIndices.push(i);
     }
     const like = readShortsLikeButton(btn);
     if (like) {
@@ -113,7 +132,16 @@ function enrichShortsActionBar(payload: Record<string, unknown>): { updated: boo
     }
   }
 
+  // The Gemini "Ask" button is removed from the bar entirely: spliced in
+  // reverse index order so earlier indices — the Dislike insert position
+  // below — stay valid.
   let updated = false;
+  for (const askIndex of [...askIndices].reverse()) {
+    buttons.splice(askIndex, 1);
+    if (askIndex < likeIndex) likeIndex--;
+    updated = true;
+  }
+
   if (!hasDislike && likeIndex >= 0) {
     buttons.splice(likeIndex + 1, 0, {
       reelActionBarButtonViewModel: {

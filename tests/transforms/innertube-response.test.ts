@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { transformInnertubeResponseSync } from '../../mods/transforms/innertube-response.ts';
+import { clearStoredStreamingFormats, readStoredStreamingFormats } from '../../mods/utils/streaming-formats.ts';
 
 describe('innertube-response synchronous transforms', () => {
   test('transforms tvBrowseRenderer home feed shelves synchronously', () => {
@@ -554,6 +555,50 @@ describe('innertube-response synchronous transforms', () => {
     } finally {
       console.error = origError;
     }
+  });
+
+  test('records the preference-ordered adaptive formats for the player bar codec labels', (t) => {
+    t.after(() => clearStoredStreamingFormats());
+    clearStoredStreamingFormats();
+
+    // A /player payload: top-level streamingData + videoDetails.
+    transformInnertubeResponseSync({
+      videoDetails: { videoId: 'vidA' },
+      streamingData: {
+        adaptiveFormats: [
+          { itag: 399, mimeType: 'video/mp4; codecs="av01.0.08M.08"', qualityLabel: '1080p', height: 1080 },
+          { itag: 251, mimeType: 'audio/webm; codecs="opus"' },
+        ],
+      },
+    });
+    assert.deepEqual(readStoredStreamingFormats('vidA'), [
+      { qualityLabel: '1080p', height: 1080, mimeType: 'video/mp4; codecs="av01.0.08M.08"', isAudio: false },
+      { qualityLabel: null, height: 0, mimeType: 'audio/webm; codecs="opus"', isAudio: true },
+    ]);
+
+    // A /next payload: nested playerResponse streamingData + videoDetails.
+    transformInnertubeResponseSync({
+      playerResponse: {
+        videoDetails: { videoId: 'vidB' },
+        streamingData: {
+          adaptiveFormats: [{ itag: 140, mimeType: 'audio/mp4; codecs="mp4a.40.2"' }],
+        },
+      },
+    });
+    assert.deepEqual(readStoredStreamingFormats('vidB'), [
+      { qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs="mp4a.40.2"', isAudio: true },
+    ]);
+    assert.equal(readStoredStreamingFormats('vidA'), null);
+
+    // No video id: nothing is recorded, and the previous snapshot survives.
+    transformInnertubeResponseSync({
+      streamingData: {
+        adaptiveFormats: [{ itag: 140, mimeType: 'audio/mp4; codecs="mp4a.40.2"' }],
+      },
+    });
+    assert.deepEqual(readStoredStreamingFormats('vidB'), [
+      { qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs="mp4a.40.2"', isAudio: true },
+    ]);
   });
 
   test('gates inline preview injection off during active Watch/Shorts playback and on Watch/next continuations', (t) => {

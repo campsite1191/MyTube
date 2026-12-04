@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
 import { installPlayerBarInfo } from '../../mods/features/player-bar-info.ts';
+import { clearStoredStreamingFormats, recordStreamingFormats } from '../../mods/utils/streaming-formats.ts';
 
 describe('installPlayerBarInfo guards', () => {
   test('installPlayerBarInfo no-ops safely when window or document is missing', (t) => {
@@ -188,6 +189,140 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       assert.equal(videoListeners.get('timeupdate')?.size ?? 0, 0);
       assert.equal(playerListeners.get('onPlaybackQualityChange')?.size ?? 0, 0);
       assert.equal(disconnectedCount >= 1, true);
+    } finally {
+      uninstallPlayerBar();
+      delete globals.window;
+      if (prevWindow !== undefined) globals.window = prevWindow;
+      delete globals.document;
+      if (prevDocument !== undefined) globals.document = prevDocument;
+      globals.requestAnimationFrame = prevRaf;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
+      else globals.CSSStyleSheet = prevCssStyleSheet;
+    }
+  });
+
+  test('shows codecs from the recorded player-response formats when the player has no getVideoStats', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevRaf = globals.requestAnimationFrame;
+    const prevMutationObserver = globals.MutationObserver;
+    const prevCssStyleSheet = globals.CSSStyleSheet;
+
+    t.after(() => clearStoredStreamingFormats());
+    clearStoredStreamingFormats();
+
+    const winListeners = new Map<string, Set<() => void>>();
+    const observerCbs: Array<() => void> = [];
+
+    globals.requestAnimationFrame = (cb: () => void) => {
+      cb();
+      return 1;
+    };
+    globals.CSSStyleSheet = class {
+      cssText = '';
+      replaceSync(text: string): void {
+        this.cssText = text;
+      }
+    };
+    globals.MutationObserver = class {
+      constructor(cb: () => void) {
+        observerCbs.push(cb);
+      }
+      observe(): void {}
+      disconnect(): void {}
+    };
+
+    const elapsedEl = {
+      nodeType: 1,
+      isConnected: true,
+      textContent: '0:30 / 2:00',
+      dataset: {} as Record<string, string>,
+      childNodes: [] as Node[],
+      parentElement: null,
+      closest: () => null,
+    };
+    const durationEl = {
+      nodeType: 1,
+      isConnected: true,
+      textContent: '2:00',
+      childNodes: [] as Node[],
+      parentElement: null,
+      closest: () => null,
+    };
+    // Cobalt's player element: quality label yes, getVideoStats no.
+    const playerEl = {
+      getPlaybackQualityLabel: () => '720p',
+      addEventListener: () => {},
+    };
+    let barFocusable = 'false';
+    const progressBar = {
+      isConnected: true,
+      getAttribute: (name: string) => (name === 'hybridnavfocusable' ? barFocusable : null),
+      classList: { contains: () => false },
+      querySelectorAll: (selector: string) => {
+        if (selector.includes('elapsedTime')) return [elapsedEl];
+        if (selector.includes('duration')) return [durationEl];
+        return [];
+      },
+    };
+    const videoEl = {
+      duration: 120,
+      currentTime: 30,
+      playbackRate: 1,
+      videoWidth: 1280,
+      videoHeight: 720,
+      addEventListener: () => {},
+    };
+
+    const fakeLocation = { hash: '#/', search: '' };
+    globals.window = {
+      location: fakeLocation,
+      addEventListener: (type: string, fn: () => void) => {
+        let set = winListeners.get(type);
+        if (!set) {
+          set = new Set();
+          winListeners.set(type, set);
+        }
+        set.add(fn);
+      },
+    };
+    globals.document = {
+      body: {},
+      documentElement: {},
+      adoptedStyleSheets: [],
+      querySelector: (selector: string) => {
+        if (selector === 'video') return videoEl;
+        if (selector === 'ytlr-progress-bar') return progressBar;
+        if (selector === '.html5-video-player') return playerEl;
+        return null;
+      },
+    };
+
+    // The player response's formats were recorded for this video before playback.
+    recordStreamingFormats('remVid1', [
+      { mimeType: 'video/webm; codecs="vp09.00.51.08"', qualityLabel: '720p', height: 720 },
+      { mimeType: 'audio/webm; codecs="opus"' },
+    ]);
+
+    const uninstallPlayerBar = installPlayerBarInfo();
+    try {
+      fakeLocation.hash = '#/watch?v=remVid1';
+      for (const fn of winListeners.get('hashchange') ?? []) fn();
+
+      barFocusable = 'true';
+      for (const cb of [...observerCbs]) cb();
+      assert.equal(durationEl.textContent, '720p • VP9 • Opus • 2:00');
+
+      // A stale snapshot recorded for another video must not leak in.
+      durationEl.textContent = '2:00';
+      recordStreamingFormats('otherVid', [
+        { mimeType: 'video/mp4; codecs="av01.0.12M.08"', qualityLabel: '720p', height: 720 },
+      ]);
+      for (const cb of [...observerCbs]) cb();
+      assert.equal(durationEl.textContent, '720p • 2:00');
     } finally {
       uninstallPlayerBar();
       delete globals.window;

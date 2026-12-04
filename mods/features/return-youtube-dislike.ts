@@ -68,13 +68,23 @@ function installVoteLabelStyles(): void {
         pointer-events: none !important;
       }
       ytlr-watch-default ${VOTE_TARGET}:has([data-tt-count]),
-      ytlr-watch-default ${VOTE_TARGET}[data-tt-count],
-      ${SHORTS_COUNT_TARGET} {
+      ytlr-watch-default ${VOTE_TARGET}[data-tt-count] {
         width: auto !important;
         min-width: fit-content !important;
         max-width: none !important;
         vertical-align: top !important;
         overflow: visible !important;
+      }
+      /* The Shorts count target sits in the right-edge action bar, so it
+       * gets no overflow:visible (the count label would paint past the
+       * screen edge) and is right-aligned, so the count grows leftward
+       * into the screen instead of rightward out of it. */
+      ${SHORTS_COUNT_TARGET} {
+        width: auto !important;
+        min-width: fit-content !important;
+        max-width: none !important;
+        vertical-align: top !important;
+        margin-left: auto !important;
       }
       ytlr-watch-default ${VOTE_TARGET}[data-tt-count],
       ${SHORTS_COUNT_TARGET} {
@@ -250,71 +260,54 @@ export function setWatchLikeCount(videoId: string | null, count: string | null):
   }
 }
 
-function patchShortsActionBarFocusSkip(): void {
-  const barEl = document.querySelector('ytlr-reel-action-bar-view-model') as
-    | (Element & { __instance?: Record<string, unknown> })
-    | null;
-  if (!barEl) return;
-  const barInst = barEl.__instance;
-  const fcEl = barEl.querySelector?.('yt-focus-container') as
-    | (Element & { __instance?: { props?: Record<string, unknown> } })
-    | null;
-  const fcProps = fcEl?.__instance?.props;
-  if (!barInst || !fcProps || patchedFocusSkipInstances.has(barInst)) return;
-
-  const fcEntries = Object.entries(fcProps);
-  let matchedHandler: { barKey: string; fcKey: string } | null = null;
-  for (const key of Object.getOwnPropertyNames(barInst)) {
-    const fn = barInst[key];
-    if (typeof fn !== 'function') continue;
-    const fcMatch = fcEntries.find(([, value]) => value === fn);
-    if (fcMatch) {
-      matchedHandler = { barKey: key, fcKey: fcMatch[0] };
-      break;
-    }
-  }
-  if (!matchedHandler) return;
-
-  patchedFocusSkipInstances.add(barInst);
-  const origSelect = barInst[matchedHandler.barKey] as (idx: number) => void;
-  const wrappedSelect = (nextIdx: number): void => {
-    const liveFc = barEl.querySelector('yt-focus-container') as
-      | (Element & { __instance?: { props?: { selectedIndex?: unknown } } })
-      | null;
-    const liveIdx = liveFc?.__instance?.props?.selectedIndex;
-    const prevIdx = typeof liveIdx === 'number' ? liveIdx : 0;
-    const step = nextIdx >= prevIdx ? 1 : -1;
-    const items = Array.from(barEl.querySelectorAll<HTMLElement>('ytlr-reel-action-bar-button-view-model'));
-    let targetIdx = nextIdx;
-    while (targetIdx >= 0 && targetIdx < items.length) {
-      const item = items[targetIdx] as HTMLElement;
-      if (!item.inert && item.getAttribute?.('hybridnavfocusable') !== 'false') {
-        break;
-      }
-      targetIdx += step;
-    }
-    origSelect.call(barInst, targetIdx >= 0 && targetIdx < items.length ? targetIdx : prevIdx);
-  };
-  barInst[matchedHandler.barKey] = wrappedSelect;
-  fcProps[matchedHandler.fcKey] = wrappedSelect;
-}
-
 function clearShortsOverlayState(): void {
   activeShortsAbort?.abort();
   activeShortsAbort = null;
   currentShorts = null;
 }
 
+let shortsVoteClickBlockInstalled = false;
+
+/**
+ * Blocks activation of the Shorts Like/Dislike buttons with one document-level
+ * capture listener: the buttons stay focusable — D-pad navigation is left
+ * entirely to YouTube's own focus container, whose indices our old
+ * selection-skipping wrapper could misalign, stranding focus on Like — but
+ * a press on them does nothing, so they remain display-only counts. Other
+ * action-bar buttons are untouched. Installed once; a no-op without a
+ * document.
+ */
+function installShortsVoteClickBlock(): void {
+  if (shortsVoteClickBlockInstalled || typeof document === 'undefined') return;
+  if (typeof document.addEventListener !== 'function') return;
+  shortsVoteClickBlockInstalled = true;
+  document.addEventListener(
+    'click',
+    (event) => {
+      const target = event.target as Element | null;
+      const button = target?.closest?.('ytlr-reel-action-bar-button-view-model') ?? null;
+      if (button && (button.matches(SHORTS_LIKE_SELECTOR) || button.matches(SHORTS_DISLIKE_SELECTOR))) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    },
+    true
+  );
+}
+
 function applyShortsOverlayLabels(shorts: ShortsOverlayCounts): void {
   if (typeof document === 'undefined') return;
-  applyButtonLabels(SHORTS_LIKE_SELECTOR, shorts.likeCount, true);
-  applyButtonLabels(SHORTS_DISLIKE_SELECTOR, shorts.dislikeCount, true);
-  patchShortsActionBarFocusSkip();
+  // Labels only — no focus changes. The Like/Dislike buttons stay focusable
+  // so D-pad navigation keeps working; activation is blocked by the click
+  // blocker installed in setShortsOverlayStats instead.
+  applyButtonLabels(SHORTS_LIKE_SELECTOR, shorts.likeCount, false);
+  applyButtonLabels(SHORTS_DISLIKE_SELECTOR, shorts.dislikeCount, false);
 }
 
 /** Displays like counts from `reel_item_watch` and RYD dislike counts on the Shorts action bar. */
 export function setShortsOverlayStats(videoId: string | null, likeCount: string | null): void {
   if (!videoId) return;
+  installShortsVoteClickBlock();
   const compactLikes = normalizeVoteCount(likeCount);
 
   if (currentShorts?.videoId === videoId) {

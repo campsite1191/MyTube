@@ -10,6 +10,7 @@ import { applyDeArrowBrandingToItems } from '../features/dearrow.ts';
 import { applyShortsFeedMetadata } from '../features/shorts-metadata.ts';
 import { transformTransportControls } from '../features/transport-controls.ts';
 import type { FeedItem } from '../types/innertube.ts';
+import { recordPlayerResponseFormats } from '../utils/streaming-formats.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 import { filterFeedItemsSync, filterShelvesInPlaceSync, isHiddenShelf, isStandaloneHeaderNode } from './feed-filter.ts';
 import { transformGuideResponse } from './guide.ts';
@@ -374,6 +375,7 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
           streamingData.adaptiveFormats = filterStreamingFormats(
             streamingData.adaptiveFormats as StreamingFormatEntry[]
           );
+          recordPlayerResponseFormats(r, playerResponse, streamingData.adaptiveFormats as StreamingFormatEntry[]);
         }
       });
     }

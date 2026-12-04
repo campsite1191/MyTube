@@ -12,6 +12,7 @@ import { NOOP, onAbort, onWatchSession, scheduleAbortableTimeout } from '../core
 import { isPlayerBarVisible, observePlayerBar, onVideo, PLAYER_SELECTOR } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
 import type { YtPlayerElement } from '../types/yttv.ts';
+import { readStoredStreamingFormats } from '../utils/streaming-formats.ts';
 import type { ClockTarget } from './player-bar-format.ts';
 import {
   CLOCK_RE,
@@ -21,6 +22,7 @@ import {
   parseClockSeconds,
   readActiveCodecsLabel,
   readActiveQualityLabel,
+  resolveCodecsFromFormats,
   TRAILING_CLOCK_RE,
 } from './player-bar-format.ts';
 
@@ -151,7 +153,7 @@ export function installPlayerBarInfo(): () => void {
       }
     `);
 
-  const unsub = onWatchSession((_videoId, signal) => {
+  const unsub = onWatchSession((videoId, signal) => {
     let cachedElapsed: ClockTarget | null = null;
     let cachedDuration: ClockTarget | null = null;
     let desiredElapsed: string | null = null;
@@ -211,6 +213,22 @@ export function installPlayerBarInfo(): () => void {
       }
       return player ?? boundPlayer;
     };
+
+    /**
+     * Codec label for the duration line: the player's stats first, falling
+     * back to the formats recorded from this video's player response —
+     * Cobalt exposes no `getVideoStats`, so without the fallback the label
+     * never appears on the TV.
+     */
+    const getCodecsLabel = (
+      player: YtPlayerElement | null,
+      video: HTMLVideoElement,
+      qualityLabel: string | null
+    ): string | null =>
+      readActiveCodecsLabel(
+        player,
+        resolveCodecsFromFormats(readStoredStreamingFormats(videoId), qualityLabel, video.videoHeight)
+      );
 
     const render = (
       bar: Element,
@@ -284,7 +302,7 @@ export function installPlayerBarInfo(): () => void {
       if (durTarget) {
         const player = resolvePlayer();
         const qualityLabel = labels?.qualityLabel ?? readActiveQualityLabel(player, video);
-        const codecsLabel = labels?.codecsLabel ?? readActiveCodecsLabel(player);
+        const codecsLabel = labels?.codecsLabel ?? getCodecsLabel(player, video, qualityLabel);
         const nextDuration = formatDurationLabel(readTarget(durTarget), video.playbackRate, qualityLabel, codecsLabel);
         if (nextDuration !== null) {
           desiredDuration = nextDuration;
@@ -339,7 +357,7 @@ export function installPlayerBarInfo(): () => void {
         const rawElapsed = elapsedTarget ? readTarget(elapsedTarget) : null;
         const player = durTarget ? resolvePlayer() : null;
         const qualityLabel = durTarget ? readActiveQualityLabel(player, video) : null;
-        const codecsLabel = durTarget ? readActiveCodecsLabel(player) : null;
+        const codecsLabel = durTarget ? getCodecsLabel(player, video, qualityLabel) : null;
         const durKey = durTarget ? `${video.playbackRate}|${qualityLabel ?? ''}|${codecsLabel ?? ''}` : null;
         const elapsedReady =
           !elapsedTarget ||

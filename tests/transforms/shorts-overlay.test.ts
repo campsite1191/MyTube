@@ -393,6 +393,80 @@ describe('shorts-overlay', () => {
     assert.deepEqual(simpleHdr.reelTitleText.runs, [{ text: 'Simple Title' }, { text: '\n4.5K views • 3 hours ago' }]);
   });
 
+  test('enrichShortsPlayerOverlay removes the Gemini Ask button from the action bar', () => {
+    const payload = makeReelPayload('askVid1', '1,000 views', '1 day ago');
+    type BarButton = {
+      reelActionBarButtonViewModel?: {
+        buttonViewModel?: { buttonViewModel?: { iconName?: string; accessibilityText?: string } };
+      };
+    };
+    const bar = (
+      payload.overlay as {
+        reelPlayerOverlayRenderer: { buttonBar: { reelActionBarViewModel: { buttonViewModels: BarButton[] } } };
+      }
+    ).reelPlayerOverlayRenderer.buttonBar.reelActionBarViewModel;
+    // Ask by label, Ask by icon, and lookalikes that must stay — including
+    // one with no icon at all, which must not match on its label alone.
+    bar.buttonViewModels.push(
+      {
+        reelActionBarButtonViewModel: {
+          buttonViewModel: { buttonViewModel: { iconName: 'SPARKLE', accessibilityText: 'Ask' } },
+        },
+      },
+      {
+        reelActionBarButtonViewModel: {
+          buttonViewModel: { buttonViewModel: { iconName: 'GEMINI_SPARKLE', accessibilityText: 'Ask Gemini' } },
+        },
+      },
+      {
+        reelActionBarButtonViewModel: {
+          buttonViewModel: { buttonViewModel: { iconName: 'COMMENT', accessibilityText: 'Ask the creator' } },
+        },
+      },
+      {
+        reelActionBarButtonViewModel: {
+          buttonViewModel: { buttonViewModel: { accessibilityText: 'Share' } },
+        },
+      }
+    );
+
+    assert.equal(enrichShortsPlayerOverlay(payload), true);
+    const labels = bar.buttonViewModels.map(
+      (btn) =>
+        btn.reelActionBarButtonViewModel?.buttonViewModel?.buttonViewModel?.accessibilityText ??
+        btn.reelActionBarButtonViewModel?.buttonViewModel?.buttonViewModel?.iconName
+    );
+    // Both Ask buttons are gone, the Dislike button is still spliced after
+    // Like, and the lookalike buttons survive.
+    assert.deepEqual(labels, [undefined, 'Dislike', 'COMMENT', 'Ask the creator', 'Share']);
+    assert.equal(bar.buttonViewModels.length, 5);
+
+    // Second call is idempotent: nothing left to remove, no duplicate Dislike.
+    assert.equal(enrichShortsPlayerOverlay(payload), false);
+    assert.equal(bar.buttonViewModels.length, 5);
+
+    // An Ask button before Like shifts the Dislike insert position back.
+    const beforePayload = makeReelPayload('askVid2', '2,000 views', '2 days ago');
+    const beforeBar = (
+      beforePayload.overlay as {
+        reelPlayerOverlayRenderer: { buttonBar: { reelActionBarViewModel: { buttonViewModels: BarButton[] } } };
+      }
+    ).reelPlayerOverlayRenderer.buttonBar.reelActionBarViewModel;
+    beforeBar.buttonViewModels.unshift({
+      reelActionBarButtonViewModel: {
+        buttonViewModel: { buttonViewModel: { iconName: 'SPARKLE', accessibilityText: 'Ask' } },
+      },
+    });
+    assert.equal(enrichShortsPlayerOverlay(beforePayload), true);
+    const beforeLabels = beforeBar.buttonViewModels.map(
+      (btn) =>
+        btn.reelActionBarButtonViewModel?.buttonViewModel?.buttonViewModel?.accessibilityText ??
+        btn.reelActionBarButtonViewModel?.buttonViewModel?.buttonViewModel?.iconName
+    );
+    assert.deepEqual(beforeLabels, [undefined, 'Dislike', 'COMMENT']);
+    assert.equal(beforeBar.buttonViewModels.length, 3);
+  });
+
   test('covers helper fallbacks, engagementPanel/action-bar edge cases, and suppression guard', () => {
     assert.equal(extractShortsMetadataFromReel(null), null);
     assert.equal(

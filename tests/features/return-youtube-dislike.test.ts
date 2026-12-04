@@ -368,14 +368,117 @@ describe('return-youtube-dislike', () => {
     await new Promise((resolve) => setTimeout(resolve, 15));
 
     assert.equal(shortLikeBtn.dataset.ttCount, '385K');
-    // Shorts matches Watch: both buttons are display-only, focus disabled.
-    assert.equal(shortLikeBtn.inert, true);
-    assert.equal(shortLikeBtn.attrs.hybridnavfocusable, 'false');
-    assert.equal(shortLikeBtn.attrs.tabindex, '-1');
+    // Shorts buttons keep their counts and stay focusable — D-pad
+    // navigation is left to YouTube's own focus container; activation is
+    // blocked by the click blocker instead of by making them inert.
+    assert.equal(shortLikeBtn.inert, false);
+    assert.equal(shortLikeBtn.attrs.hybridnavfocusable, 'true');
+    assert.equal(shortLikeBtn.attrs.tabindex, '0');
     assert.equal(shortDislikeBtn.dataset.ttCount, '3.2K');
-    assert.equal(shortDislikeBtn.inert, true);
-    assert.equal(shortDislikeBtn.attrs.hybridnavfocusable, 'false');
-    assert.equal(shortDislikeBtn.attrs.tabindex, '-1');
+    assert.equal(shortDislikeBtn.inert, false);
+    assert.equal(shortDislikeBtn.attrs.hybridnavfocusable, 'true');
+    assert.equal(shortDislikeBtn.attrs.tabindex, '0');
+  });
+
+  test('Shorts Like/Dislike clicks are blocked while other action-bar buttons still receive them', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevDocument = globals.document;
+    const prevMutationObserver = globals.MutationObserver;
+    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevRaf = globals.requestAnimationFrame;
+
+    t.after(() => {
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+      if (prevMutationObserver === undefined) delete globals.MutationObserver;
+      else globals.MutationObserver = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
+      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevRaf === undefined) delete globals.requestAnimationFrame;
+      else globals.requestAnimationFrame = prevRaf;
+    });
+
+    globals.CSSStyleSheet = class {
+      replaceSync(): void {}
+    };
+    globals.requestAnimationFrame = (cb: () => void) => {
+      cb();
+      return 1;
+    };
+    globals.MutationObserver = class {
+      observe(): void {}
+      disconnect(): void {}
+    };
+
+    const makeShortsBtn = (matchesLike: boolean, matchesDislike: boolean) => {
+      const attrs: Record<string, string> = { hybridnavfocusable: 'true', tabindex: '0' };
+      const btn = {
+        dataset: {} as Record<string, string>,
+        inert: false,
+        getAttribute: (name: string) => attrs[name] ?? null,
+        hasAttribute: (name: string) => Object.hasOwn(attrs, name),
+        setAttribute: (name: string, value: string) => {
+          attrs[name] = value;
+        },
+        closest: (selector: string) => (selector === 'ytlr-reel-action-bar-button-view-model' ? btn : null),
+        matches: (selector: string) =>
+          (matchesLike && selector.includes('ytlr-toggle-button-view-model')) ||
+          (matchesDislike && selector.includes('aria-label="Dislike"')),
+        querySelectorAll: () => [],
+        attrs,
+      };
+      return btn;
+    };
+
+    const shortLikeBtn = makeShortsBtn(true, false);
+    const shortDislikeBtn = makeShortsBtn(false, true);
+    const shortCommentBtn = makeShortsBtn(false, false);
+    const overlayEl = { nodeName: 'YTLR-REEL-PLAYER-OVERLAY-RENDERER', isConnected: true };
+
+    let clickHandler: ((event: Event) => void) | null = null;
+    globals.document = {
+      body: { isConnected: true },
+      documentElement: { isConnected: true },
+      adoptedStyleSheets: [] as Array<{ cssText: string }>,
+      addEventListener: (type: string, fn: (event: Event) => void, capture?: boolean) => {
+        if (type === 'click' && capture) clickHandler = fn;
+      },
+      querySelector: (selector: string) => {
+        if (selector === 'ytlr-reel-player-overlay-renderer') return overlayEl;
+        return null;
+      },
+      querySelectorAll: (selector: string) => {
+        if (selector.includes('aria-label="Dislike"')) return [shortDislikeBtn];
+        if (selector.includes('ytlr-toggle-button-view-model')) return [shortLikeBtn];
+        return [];
+      },
+    };
+
+    setShortsOverlayStats('shortBlock1', '10K');
+    assert.ok(clickHandler, 'click blocker installed');
+
+    const dispatchClick = (target: unknown): { prevented: boolean; stopped: boolean } => {
+      let prevented = false;
+      let stopped = false;
+      clickHandler?.({
+        target,
+        preventDefault: () => {
+          prevented = true;
+        },
+        stopPropagation: () => {
+          stopped = true;
+        },
+      } as unknown as Event);
+      return { prevented, stopped };
+    };
+
+    // Pressing Like or Dislike does nothing.
+    assert.deepEqual(dispatchClick(shortLikeBtn), { prevented: true, stopped: true });
+    assert.deepEqual(dispatchClick(shortDislikeBtn), { prevented: true, stopped: true });
+    // Pressing Comment passes through untouched.
+    assert.deepEqual(dispatchClick(shortCommentBtn), { prevented: false, stopped: false });
+    // Clicks outside the action bar pass through too.
+    assert.deepEqual(dispatchClick({ closest: () => null }), { prevented: false, stopped: false });
   });
 
   test('patchTransportFocusSkip wraps prototype-based and own-property transport focus predicates', (t) => {
@@ -1009,112 +1112,6 @@ describe('return-youtube-dislike', () => {
     delete globals.document;
     setShortsOverlayStats('ssrShort', '7');
     setShortsOverlayStats('ssrShort', '8');
-  });
-
-  test('patchShortsActionBarFocusSkip skips inert synthetic Dislike button in both D-pad directions and clamps at boundaries', (t) => {
-    const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevRaf = globals.requestAnimationFrame;
-
-    t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
-    });
-
-    globals.CSSStyleSheet = class {
-      replaceSync(): void {}
-    };
-    globals.requestAnimationFrame = (cb: () => void) => {
-      cb();
-      return 1;
-    };
-
-    const makeBarItem = (inert: boolean, focusable: string) => ({
-      inert,
-      dataset: {} as Record<string, string>,
-      getAttribute: (name: string) => (name === 'hybridnavfocusable' ? focusable : null),
-      hasAttribute: (name: string) => name === 'hybridnavfocusable' || name === 'tabindex',
-      setAttribute: () => {},
-      querySelectorAll: () => [],
-    });
-
-    let barItems = [makeBarItem(false, 'true'), makeBarItem(true, 'false'), makeBarItem(false, 'true')];
-    let currentFc: { __instance: { props: { selectedIndex?: unknown; ga?: (idx: number) => void } } } | null = null;
-    const initialFcProps: { selectedIndex?: unknown; ga?: (idx: number) => void } = {};
-    const barInst: Record<string, unknown> = {
-      state: { qQ: 0 },
-      unrelated: 42,
-      onSelect(idx: number) {
-        if (currentFc) {
-          currentFc.__instance.props = { selectedIndex: idx, ga: barInst.onSelect as (i: number) => void };
-        }
-      },
-    };
-    const origFn = barInst.onSelect as (idx: number) => void;
-    initialFcProps.selectedIndex = 0;
-    initialFcProps.ga = origFn;
-
-    let currentBar: Record<string, unknown> | null = null;
-
-    globals.document = {
-      body: { isConnected: true },
-      documentElement: { isConnected: true },
-      adoptedStyleSheets: [],
-      querySelector: (sel: string) => (sel === 'ytlr-reel-action-bar-view-model' ? currentBar : null),
-      querySelectorAll: () => [],
-    };
-
-    // 1. Missing bar, missing __instance, missing yt-focus-container, and missing handler match all return cleanly.
-    setShortsOverlayStats('shortSkip1', '10K');
-    currentBar = { querySelector: () => currentFc, querySelectorAll: () => barItems };
-    setShortsOverlayStats('shortSkip1', '11K');
-    currentBar.__instance = {};
-    setShortsOverlayStats('shortSkip1', '12K');
-    currentFc = { __instance: { props: { selectedIndex: 0 } } };
-    setShortsOverlayStats('shortSkip1', '13K');
-
-    // 2. Matching barInst handler wraps both barInst and mounted fcProps in place, and tracks replaced props objects across re-renders.
-    barInst.onSelect = origFn;
-    currentBar.__instance = barInst;
-    currentFc = { __instance: { props: initialFcProps } };
-    setShortsOverlayStats('shortSkip1', '14K');
-
-    const wrappedHandler = barInst.onSelect as (idx: number) => void;
-    assert.notEqual(wrappedHandler, origFn);
-    assert.equal(initialFcProps.ga, wrappedHandler);
-
-    // Stepping right from Like (0 -> 1) via initial fcProps skips inert Dislike (1), lands on Comments (2), and replaces fcProps.
-    initialFcProps.ga?.(1);
-    assert.equal(currentFc.__instance.props.selectedIndex, 2);
-    assert.notEqual(currentFc.__instance.props, initialFcProps);
-
-    // Stepping left from Comments (2 -> 1) reads the NEW live fcProps (selectedIndex: 2), skips inert Dislike (1), and returns to Like (0).
-    currentFc.__instance.props.ga?.(1);
-    assert.equal(currentFc.__instance.props.selectedIndex, 0);
-
-    // Missing numeric selectedIndex (and null liveFc) defaults prevIdx to 0; out-of-bounds inert ends clamp cleanly back to prevIdx.
-    currentFc.__instance.props = { selectedIndex: undefined, ga: wrappedHandler };
-    barItems = [makeBarItem(false, 'false'), makeBarItem(true, 'true'), makeBarItem(false, 'false')];
-    wrappedHandler(1); // steps +1 past end -> clamps back to prevIdx 0
-    assert.equal(currentFc.__instance.props.selectedIndex, 0);
-
-    currentFc.__instance.props = { selectedIndex: 2, ga: wrappedHandler };
-    wrappedHandler(1); // steps -1 past index 0 -> clamps back to prevIdx 2
-    assert.equal(currentFc.__instance.props.selectedIndex, 2);
-
-    const savedFc = currentFc;
-    currentFc = null;
-    wrappedHandler(1); // liveFc is null -> prevIdx defaults to 0
-    currentFc = savedFc;
-
-    // Re-running applyShortsOverlayLabels skips already-patched barInst without double-wrapping.
-    setShortsOverlayStats('shortSkip1', '15K');
-    assert.equal(barInst.onSelect, wrappedHandler);
   });
 
   test('installReturnYouTubeDislike uninstall runs teardowns in order and clears Shorts overlay state', (t) => {

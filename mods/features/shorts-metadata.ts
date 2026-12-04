@@ -6,7 +6,11 @@
  * into each card's metadata line — first the visible row, then near-visible tiles at idle
  * time, then anything else on focus. A non-breaking-space placeholder reserves the line
  * while the fetch is in flight so the card layout doesn't jump when the label lands.
- * All fetches abort on navigation.
+ * Cards whose payload carries no metadata line at all (homepage Shorts tiles ship
+ * without one) are still prefetched: the mounted-tile DOM flush writes the label
+ * into the tile directly. A DOM label whose tile isn't mounted yet is retried
+ * briefly instead of being dropped, so a slow mount doesn't leave the tile blank
+ * until it is focused. All fetches abort on navigation.
  */
 import { scheduleIdleWork } from '../core/idle-scheduler.ts';
 import { NOOP, observeShortsPage, onNavigation } from '../core/lifecycle.ts';
@@ -15,15 +19,19 @@ import { unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { readFormattedText, VIDEO_ID_RE } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 import { fetchShortsMetadata, inFlightShortsMeta, readYtcfgContext } from './shorts-data.ts';
+import {
+  abortPendingTileDomLabels,
+  getTileStyleText,
+  SHORT_CARD_SELECTOR,
+  SHORT_META_TEXT_SELECTOR,
+  updateMountedTileDom,
+} from './shorts-tile-dom.ts';
 
 const PLACEHOLDER_TEXT = '\u00A0';
 const INITIAL_SHELF_PREFETCH_LIMIT = 6;
 /** Additional tiles (past the first 6) prefetched at idle time, so near-visible tiles are ready before focus. */
 const IDLE_SHELF_PREFETCH_LIMIT = 6;
 const THUMB_VIDEO_ID_RE = /\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\//;
-const SHORT_CARD_SELECTOR = 'ytlr-tile-renderer, yt-lockup-view-model, ytm-shorts-lockup-view-model';
-const SHORT_META_TEXT_SELECTOR =
-  'ytlr-tile-metadata-renderer ytlr-line yt-formatted-string, yt-content-metadata-view-model yt-core-attributed-string, .shortsLockupViewModelHostOutsideMetadataSubhead yt-core-attributed-string';
 
 const pendingTileTextTargets = new Map<string, Set<Record<string, unknown>>>();
 
@@ -154,6 +162,12 @@ function ensureShortsLockupOverlayText(
 
 type ShortCardTarget = {
   videoId: string;
+  /**
+   * True when the payload carries a metadata line the label can be written
+   * into. Cards without one still get fetched: the DOM flush writes the
+   * label into the mounted tile (see `applyShortsFeedMetadata`).
+   */
+  hasPayloadMetaLine: boolean;
   ensureTextTarget: (initialText: string) => Record<string, unknown> | undefined;
 };
 
@@ -177,23 +191,36 @@ function resolveShortCardTarget(content: Record<string, unknown>): ShortCardTarg
       const tr = form.record;
       if (!isShortsTileRenderer(tr)) return null;
       const videoId = extractShortTileVideoId(tr);
-      const meta = videoId ? readRecordPath(tr, 'metadata', 'tileMetadataRenderer') : null;
-      return videoId && meta ? { videoId, ensureTextTarget: (text) => ensureTileMetaLine(meta, text) } : null;
+      if (!videoId) return null;
+      const meta = readRecordPath(tr, 'metadata', 'tileMetadataRenderer');
+      return {
+        videoId,
+        hasPayloadMetaLine: meta !== null,
+        ensureTextTarget: (text) => (meta ? ensureTileMetaLine(meta, text) : undefined),
+      };
     }
     case 'lockup': {
       const lv = form.record;
       if (!isShortsLockupViewModel(lv)) return null;
       const videoId = extractShortLockupVideoId(lv);
-      const meta = videoId ? readRecordPath(lv, 'metadata', 'lockupMetadataViewModel') : null;
-      return videoId && meta ? { videoId, ensureTextTarget: (text) => ensureLockupMetaLine(meta, text) } : null;
+      if (!videoId) return null;
+      const meta = readRecordPath(lv, 'metadata', 'lockupMetadataViewModel');
+      return {
+        videoId,
+        hasPayloadMetaLine: meta !== null,
+        ensureTextTarget: (text) => (meta ? ensureLockupMetaLine(meta, text) : undefined),
+      };
     }
     case 'shortsLockup': {
       const slv = form.record;
       const videoId = extractShortsLockupViewModelVideoId(slv);
-      const overlayMeta = videoId ? readRecordPath(slv, 'overlayMetadata') : null;
-      return videoId && overlayMeta
-        ? { videoId, ensureTextTarget: (text) => ensureShortsLockupOverlayText(overlayMeta, text) }
-        : null;
+      if (!videoId) return null;
+      const overlayMeta = readRecordPath(slv, 'overlayMetadata');
+      return {
+        videoId,
+        hasPayloadMetaLine: overlayMeta !== null,
+        ensureTextTarget: (text) => (overlayMeta ? ensureShortsLockupOverlayText(overlayMeta, text) : undefined),
+      };
     }
   }
 }
@@ -232,83 +259,6 @@ function setTargetText(target: Record<string, unknown>, value: string): void {
   } else {
     target.simpleText = value;
   }
-}
-
-/**
- * Applies one pending label to a single mounted tile element: writes the
- * label into the card's metadata line. The card lookup is scoped to the
- * tile, so this is cheap — the expensive part is finding the tile, which the
- * flush does once per batch (see below).
- */
-function applyLabelToContainingTile(thumb: HTMLElement, label: string): void {
-  const tile = thumb.closest?.(SHORT_CARD_SELECTOR) ?? null;
-  const lineTextEl = tile?.querySelector(SHORT_META_TEXT_SELECTOR);
-  if (lineTextEl && lineTextEl.textContent !== label) {
-    lineTextEl.textContent = label;
-  }
-}
-
-/** The style text a mounted tile element carries its videoId in: the parsed background-image first, the raw style attribute otherwise. */
-function getTileStyleText(thumb: HTMLElement): string {
-  return (
-    thumb.style?.backgroundImage ||
-    (typeof thumb.getAttribute === 'function' ? (thumb.getAttribute('style') ?? '') : '') ||
-    ''
-  );
-}
-
-const pendingTileDomLabels = new Map<string, string>();
-let tileDomFlushScheduled = false;
-
-function flushPendingTileDom(): void {
-  tileDomFlushScheduled = false;
-  if (pendingTileDomLabels.size === 0) return;
-  const updates = [...pendingTileDomLabels.entries()];
-  pendingTileDomLabels.clear();
-  if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
-
-  // One document scan for the whole batch: a single selector matching any
-  // pending videoId, instead of one full-document querySelectorAll per video
-  // (up to 6 scans in one frame when a feed batch lands). Each matched tile
-  // is then dispatched to its label by the videoId in its style URL — the
-  // same join key the per-video selector used. VideoIds reaching this point
-  // are already VIDEO_ID_RE-validated upstream, so the selector cannot break.
-  const selector = updates
-    .map(
-      ([videoId]) =>
-        `ytlr-tile-renderer ytlr-thumbnail-details[style*="/${videoId}/"], yt-lockup-view-model image[style*="/${videoId}/"], ytm-shorts-lockup-view-model image[style*="/${videoId}/"]`
-    )
-    .join(', ');
-  const updatesById = new Map(updates);
-  // VideoIds are already validated by VIDEO_ID_RE ([A-Za-z0-9_-]{11}), so they are safe to interpolate.
-  const videoIdInStyle = new RegExp(`/(${updates.map(([videoId]) => videoId).join('|')})/`);
-  for (const thumb of document.querySelectorAll<HTMLElement>(selector)) {
-    const styleText = getTileStyleText(thumb);
-    const match = styleText ? videoIdInStyle.exec(styleText) : null;
-    const label = match?.[1] ? updatesById.get(match[1]) : undefined;
-    if (label !== undefined) applyLabelToContainingTile(thumb, label);
-  }
-}
-
-function scheduleTileDomFlush(): void {
-  if (tileDomFlushScheduled) return;
-  tileDomFlushScheduled = true;
-  if (typeof requestAnimationFrame === 'function') {
-    requestAnimationFrame(flushPendingTileDom);
-  } else {
-    flushPendingTileDom();
-  }
-}
-
-/**
- * Queues a mounted-tile DOM update for `videoId`; all updates queued in the
- * same tick flush together in one requestAnimationFrame, so a batch of
- * resolved metadata does one DOM pass instead of one per item. The latest
- * label for a videoId wins.
- */
-function updateMountedTileDom(videoId: string, label: string): void {
-  pendingTileDomLabels.set(videoId, label);
-  scheduleTileDomFlush();
 }
 
 /**
@@ -352,7 +302,7 @@ export function abortPendingShortsMetadataRequests(): void {
   activeNavigationController = new AbortController();
   inFlightShortsMeta.clear();
   pendingTileTextTargets.clear();
-  pendingTileDomLabels.clear();
+  abortPendingTileDomLabels();
 }
 
 /**
@@ -372,15 +322,20 @@ export async function applyShortsFeedMetadata(items: FeedItem[]): Promise<void> 
     if (!content) continue;
     const cardTarget = resolveShortCardTarget(content as Record<string, unknown>);
     if (!cardTarget) continue;
-    const { videoId, ensureTextTarget } = cardTarget;
+    const { videoId, hasPayloadMetaLine, ensureTextTarget } = cardTarget;
 
     if (!canFetch) continue;
     const placeholderTarget = ensureTextTarget(PLACEHOLDER_TEXT);
-    if (!placeholderTarget) continue;
+    // A card whose payload line already carries real text keeps it (never
+    // clobbered). But a card with NO payload metadata line at all — homepage
+    // Shorts tiles ship without one — still gets fetched: the DOM flush
+    // writes the label into the mounted tile, which is the only delivery
+    // path for those cards. Skipping them is why the shelf showed nothing
+    // until a tile was focused (the focusin path fetches from the DOM alone).
+    if (!placeholderTarget && hasPayloadMetaLine) continue;
 
     // Queue the first 6 for the immediate batch and the next 6 for idle
-    // prefetch; register the placeholder target for both so either batch can
-    // update the payload text. Tiles past 12 keep focusin-only behavior.
+    // prefetch. Tiles past 12 keep focusin-only behavior.
     if (!toFetch.has(videoId) && !idleFetch.has(videoId)) {
       if (toFetch.size < INITIAL_SHELF_PREFETCH_LIMIT) {
         toFetch.add(videoId);
@@ -390,13 +345,17 @@ export async function applyShortsFeedMetadata(items: FeedItem[]): Promise<void> 
         continue;
       }
     }
-    // Already-queued ids fall through and just register the target below.
-    let targetSet = pendingTileTextTargets.get(videoId);
-    if (!targetSet) {
-      targetSet = new Set();
-      pendingTileTextTargets.set(videoId, targetSet);
+    // Register the placeholder target (when the card has one) so either
+    // batch can update the payload text. Already-queued ids fall through
+    // and just register the target.
+    if (placeholderTarget) {
+      let targetSet = pendingTileTextTargets.get(videoId);
+      if (!targetSet) {
+        targetSet = new Set();
+        pendingTileTextTargets.set(videoId, targetSet);
+      }
+      targetSet.add(placeholderTarget);
     }
-    targetSet.add(placeholderTarget);
   }
 
   if (toFetch.size === 0) return;
