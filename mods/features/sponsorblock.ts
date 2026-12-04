@@ -87,7 +87,7 @@ export async function computeSha256HexPrefix(input: string, prefixLength = 4): P
     .slice(0, prefixLength);
 }
 
-/** Computes a segment's bar position/size as percentages of the video duration, clamped to `[0, duration]`. A POI highlight has no end, so its bar runs from its start to the end of the track (min 1% wide when the duration is unknown). */
+/** Computes a segment's bar position/size as percentages of the video duration, clamped to `[0, duration]`. A POI highlight has no end, so it renders as a thin 1%-wide point marker (shrinking near the end of the track so it stays in bounds; 1% when the duration is unknown). */
 export function computeSegmentBarGeometry(segment: SponsorBlockSegment, videoDuration: number) {
   const [start, end] = segment.segment;
   const { color, opacity } = BAR_TYPES[segment.category] ?? { color: 'blue', opacity: '0.7' };
@@ -482,7 +482,9 @@ export function appendSponsorBlockHighlightButton(
 export function handleSponsorBlockSkipAction(params: Record<string, unknown> | undefined): void {
   document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', keyCode: 27, which: 27, bubbles: true }));
   const video = document.querySelector('video');
-  if (video && typeof params?.time === 'number') {
+  // Guard against malformed segment times: assigning a non-finite value to
+  // currentTime throws in the browser, so only finite numbers seek.
+  if (video && typeof params?.time === 'number' && Number.isFinite(params.time)) {
     video.currentTime = params.time;
   }
 }
