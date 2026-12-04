@@ -1,3 +1,9 @@
+/**
+ * Always-on overlay clock (24h `HH:MM`, top-right) with a projected
+ * `Ends HH:MM` line while a VOD plays. The clock re-renders on video events
+ * and on each minute boundary, and pauses its timer while the tab is hidden
+ * so it costs nothing when YouTube isn't visible.
+ */
 import { NOOP, onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
 import { onVideo } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
@@ -5,6 +11,8 @@ import type { YtPlayerElement } from '../types/yttv.ts';
 import { PLAYER_SELECTOR } from '../utils/innertube-ast.ts';
 
 const CLOCK_ID = 'custom-clock';
+// Streams longer than a week report absurd durations (or Infinity for live);
+// treat those as "no end time" rather than projecting a nonsense date.
 const MAX_VOD_DURATION_SEC = 86400 * 7;
 
 let tickAbort: AbortController | null = null;
@@ -38,11 +46,15 @@ export function computeEndTimeLabel(
 
 /**
  * Computes milliseconds until the next exact minute boundary.
+ * The 50 ms floor keeps a just-missed boundary from scheduling a zero-delay
+ * (effectively immediate) re-render loop.
  */
 export function getNextClockDelayMs(now: Date): number {
   return Math.max(50, (60 - now.getSeconds()) * 1000 - now.getMilliseconds());
 }
 
+// Max int32 z-index keeps the clock above every YouTube overlay, and
+// pointer-events: none means it can never steal remote focus or clicks.
 function installClockStyles(): void {
   if (stylesInstalled || typeof document === 'undefined') return;
   stylesInstalled = true;
@@ -76,6 +88,8 @@ function installClockStyles(): void {
     `);
 }
 
+// Video events that can change the projected end time: play/pause/seek/rate
+// shifts, plus metadata/duration changes when the video (or its stream) swaps.
 const VIDEO_SYNC_EVENTS = [
   'loadedmetadata',
   'play',
@@ -136,6 +150,8 @@ export function initClock(): () => void {
     const nextClock = formatClockTime(now);
     if (clockTimeEl.textContent !== nextClock) clockTimeEl.textContent = nextClock;
 
+    // End-time line only while a watch session is active and the video hasn't
+    // ended; live streams are excluded inside computeEndTimeLabel.
     const nextEnd =
       inWatchSession && activeVideo && !activeVideo.ended
         ? computeEndTimeLabel(
@@ -151,6 +167,8 @@ export function initClock(): () => void {
     if (endTimeEl.style.display !== nextEndDisplay) endTimeEl.style.display = nextEndDisplay;
     if (endTimeEl.textContent !== nextEnd) endTimeEl.textContent = nextEnd;
 
+    // No timer while hidden: the visibilitychange listener re-renders (and
+    // re-arms the timer) when the tab comes back, so nothing drifts.
     if (!targetDoc.hidden) {
       tickAbort = new AbortController();
       scheduleAbortableTimeout(renderAndSchedule, getNextClockDelayMs(now), tickAbort.signal);

@@ -1,3 +1,9 @@
+/**
+ * Feed filtering: drops ads, sign-in nudges, surveys, paid/members-only
+ * offers and unwanted shelves from InnerTube feed payloads before the TV app
+ * renders them. Fail-safe by design: anything unrecognised is kept, never
+ * hidden, so a YouTube rename can only un-hide, never blank the feed.
+ */
 import type { FeedItem } from '../types/innertube.ts';
 import { compactInPlace, unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { readFormattedText, walkCommands } from '../utils/innertube-ast.ts';
@@ -5,6 +11,8 @@ import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
 const BADGE_KEY_RE = /badge/i;
 const SURVEY_KEY_RE = /survey|questionnaire/i;
+// Shelves whose only purpose is discovery/promotion ("Top channels you
+// watch", "Explore more topics") rather than videos the user asked for.
 const HIDDEN_SHELF_TITLE_RE = /^(?:(?:top\s+)?channels you watch|explore more topics)\b/i;
 const SHELF_HEADER_KEYS = [
   'shelfRenderer',
@@ -45,8 +53,12 @@ const HEADER_CONTAINER_KEYS = new Set<string>([
   'headerRenderer',
   'header',
 ]);
+// Subtrees that hold items or telemetry, never a shelf title — skipped by the header walk.
 const HEADER_SKIP_KEYS = new Set<string>(['items', 'contents', 'buttons', 'trackingParams', 'loggingDirectives']);
 const TITLE_FIELD_KEYS = ['title', 'headline', 'headerText', 'superlabel', 'text'] as const;
+// Subtrees that can't hold a badge (params, thumbnails, commands, menus):
+// skipping them avoids false positives from e.g. a thumbnail URL that
+// happens to contain the word "badge".
 const BADGE_SKIP_KEYS = new Set([
   'parameters',
   'trackingParams',
@@ -62,6 +74,7 @@ const BADGE_SKIP_KEYS = new Set([
   'loggingDirectives',
 ]);
 const PAID_BADGE_STYLES = ['BADGE_STYLE_TYPE_YPC', 'BADGE_STYLE_TYPE_PAID', 'PAID_CONTENT'] as const;
+// "Promotion" labels are marketing, not a paywall — excluded in isBlockedBadge below.
 const PAID_BADGE_LABEL_RE = /\b(buy or rent|rent or buy|paid content)\b|^(paid|rent|buy)\b/i;
 
 function isDirectMediaCard(node: Record<string, unknown>): boolean {
@@ -119,6 +132,10 @@ function isSurveyTitle(titleText: unknown): boolean {
   return normalized.includes('help us improve') || normalized.includes('help us make youtube');
 }
 
+/**
+ * True when the item is a feedback survey — detected by renderer key names
+ * (`*survey*`, `*questionnaire*`) or by a "help us improve YouTube" title.
+ */
 export function isSurveyItem(item: FeedItem | null | undefined): boolean {
   if (!isRecord(item)) return false;
 
@@ -133,10 +150,18 @@ export function isSurveyItem(item: FeedItem | null | undefined): boolean {
   return false;
 }
 
+/**
+ * True when the entry is a bare shelf header with no items of its own (used
+ * to spot a hidden shelf's header sitting ahead of its untitled shelf).
+ */
 export function isStandaloneHeaderNode(entry: Record<string, unknown>): boolean {
   return STANDALONE_HEADER_KEYS.some((key) => Boolean(entry[key]));
 }
 
+/**
+ * True when the item is a shelf whose title matches the hidden-shelf list.
+ * Direct media cards are never shelves, so they are excluded up front.
+ */
 export function isHiddenShelf(item: FeedItem | null | undefined): boolean {
   if (!isRecord(item) || isDirectMediaCard(item)) return false;
 
@@ -161,6 +186,11 @@ function readBadgeNodeText(node: Record<string, unknown>): string {
   return '';
 }
 
+/**
+ * True for badges that gate the video behind payment or membership
+ * (members-only, sponsors-only, paid/rent/buy). A "Promotion" label is
+ * marketing, not a paywall, and is explicitly allowed through.
+ */
 export function isBlockedBadge(style: string, label: string): boolean {
   const normalizedStyle = style.toUpperCase();
   const trimmedLabel = label.trim();
@@ -207,6 +237,10 @@ function matchBadgeNode(node: unknown, depth = 0): boolean {
   return false;
 }
 
+/**
+ * True when any badge in the item (outside the skipped subtrees) is a
+ * blocked paid/members-only badge. Walks at most 10 levels deep.
+ */
 export function hasBlockedBadge(item: FeedItem | null | undefined): boolean {
   const target = unwrapFeedItem(item);
   if (!target) return false;
@@ -237,6 +271,10 @@ export function hasBlockedBadge(item: FeedItem | null | undefined): boolean {
   return checkBlocked(target);
 }
 
+/**
+ * True when selecting the item would open a YouTube paid-offer flow
+ * (`ypcGetOffersEndpoint`) instead of playing the video.
+ */
 export function hasPaidOfferEndpoint(item: FeedItem | null | undefined): boolean {
   const target = unwrapFeedItem(item);
   if (!target) return false;
@@ -274,6 +312,8 @@ export function shouldHideFeedItem(item: FeedItem | null | undefined): boolean {
   if (isSurveyItem(item) || (target !== item && isSurveyItem(target))) return true;
   if (isHiddenShelf(item) || (target !== item && isHiddenShelf(target))) return true;
 
+  // A shelf container is never hidden wholesale for one bad badge — its
+  // entries are filtered individually by the shelf processing instead.
   if (isShelfContainer(target)) {
     return false;
   }

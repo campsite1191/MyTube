@@ -1,12 +1,24 @@
+/**
+ * Suppresses YouTube TV's "Who's watching?" startup screen.
+ *
+ * YouTube decides whether to show the account picker from `lastFired` timestamps in the
+ * `yt.leanback.default::recurring_actions` localStorage entry. This module pushes those
+ * timestamps 7 days into the future at startup — before YouTube's scripts boot and read
+ * them — so the picker never triggers. It must run synchronously at install time; a
+ * deferred write would race the app's own read.
+ */
 import { isRecord } from '../utils/type-guards.ts';
 
 const RECURRING_ACTIONS_KEY = 'yt.leanback.default::recurring_actions';
+/** Known recurring-action keys that gate startup screens; the prefix scan below catches future ones. */
 const ACTION_KEYS = [
   'startup-screen-account-selector-with-guest',
   'whos_watching_fullscreen_zero_accounts',
   'startup-screen-signed-out-welcome-back',
 ] as const;
+/** How far ahead `lastFired` is pushed: long enough that the picker never fires between boots. */
 const SEVEN_DAYS_MS = 7 * 24 * 60 * 60 * 1000;
+/** Expiry for a freshly created recurring-actions entry, so it survives until the next boot rewrites it. */
 const ONE_YEAR_MS = 365 * 24 * 60 * 60 * 1000;
 
 let whosWatchingInstalled = false;
@@ -19,6 +31,11 @@ function getStorage(): Storage | null {
   }
 }
 
+/**
+ * Collects the action keys to suppress: the known list plus any stored key matching the
+ * startup-screen / who's-watching prefixes, so a renamed or added YouTube action is
+ * suppressed too instead of silently re-enabling the picker.
+ */
 function collectTargetActionKeys(innerData: Record<string, unknown>): string[] {
   const keys = new Set<string>(ACTION_KEYS);
   for (const key of Object.keys(innerData)) {
@@ -29,6 +46,12 @@ function collectTargetActionKeys(innerData: Record<string, unknown>): string[] {
   return [...keys];
 }
 
+/**
+ * Pushes every startup-screen recurring action's `lastFired` 7 days ahead in localStorage.
+ * Builds the nested `{ data: { data: {...} } }` entry from scratch when absent, and
+ * preserves any existing entry's shape (only `lastFired` is touched). Silently no-ops on
+ * unreadable storage or malformed JSON — a corrupt entry must not break startup.
+ */
 export function suppressWhosWatching(): void {
   const storage = getStorage();
   if (!storage) return;

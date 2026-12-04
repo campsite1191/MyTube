@@ -1,3 +1,10 @@
+/**
+ * Shorts player overlay enrichment: adds a Dislike button and like/dislike
+ * counts to the reel action bar, appends "views • uploaded" to the reel
+ * title, and swaps the title for the DeArrow crowd-sourced one when
+ * available. Every lookup is best-effort — a renamed YouTube field just
+ * skips that enrichment.
+ */
 import { observeDom } from '../core/lifecycle.ts';
 import { fetchDeArrowBranding } from '../features/dearrow.ts';
 import { setShortsOverlayStats } from '../features/return-youtube-dislike.ts';
@@ -19,6 +26,12 @@ export {
   formatShortsViewCount,
 };
 
+/**
+ * Adds a Dislike button after Like (when YouTube ships none), lifts the like
+ * count out of the Like button's title and hands it to Return YouTube
+ * Dislike, and reads the reel videoId from the Like button's endpoint.
+ * Returns true when the action bar was changed.
+ */
 function enrichShortsActionBar(payload: Record<string, unknown>): boolean {
   const bar = readRecordPath(payload, 'overlay', 'reelPlayerOverlayRenderer', 'buttonBar', 'reelActionBarViewModel');
   const buttons = bar && Array.isArray(bar.buttonViewModels) ? bar.buttonViewModels : undefined;
@@ -142,6 +155,7 @@ let activeReelTitleObserverAbort: AbortController | null = null;
  * How many DOM mutations the reel-title observer tolerates before giving up.
  * Without a cap it runs querySelector on every DOM mutation for the whole
  * session when the title element never matches.
+ * A mutation count, not a timeout, so no timer is left pending in tests.
  */
 const REEL_TITLE_OBSERVER_MAX_ATTEMPTS = 100;
 
@@ -185,6 +199,7 @@ function updateMountedReelTitle(videoId: string, replacementTitle: string, origi
   const currentText = titleEl.textContent ?? '';
   const newlineIndex = currentText.indexOf('\n');
   const firstLine = newlineIndex === -1 ? currentText : currentText.slice(0, newlineIndex);
+  // Only rewrite when the first line is still the original title; otherwise this isn't our reel's title anymore.
   if (firstLine !== originalTitle) return false;
   const newText = replacementTitle + currentText.slice(firstLine.length);
   if (titleEl.textContent === newText) return true;

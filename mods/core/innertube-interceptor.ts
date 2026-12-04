@@ -1,13 +1,33 @@
+/**
+ * Intercepts YouTube TV's InnerTube traffic so payloads can be transformed
+ * in place: incoming JSON is rewritten synchronously (via `JSON.parse`,
+ * `Response.json()`, and `_yttv`-scoped parsers), and outgoing playback
+ * requests get `isInlinePlaybackNoAd` forced on. Install is one-shot and
+ * uninstall restores every patched global. External addon APIs
+ * (SponsorBlock, Return YouTube Dislike) are never transformed.
+ */
 import { isObjectLike, readRecordPath } from '../utils/type-guards.ts';
 import { NOOP } from './lifecycle.ts';
 import { whenYttvReady } from './yttv-bridge.ts';
 
+// Hosts whose JSON must pass through untouched: their payloads are not
+// InnerTube responses, so transforming them would corrupt addon data.
 const EXTERNAL_JSON_HOSTS = ['sponsor.ajay.app', 'returnyoutubedislikeapi.com'] as const;
 
+// Tracks parsers already wrapped so a double install (or a re-wrapped
+// `_yttv` parser) never stacks transforms on the same function.
 const wrappedJsonParsers = new WeakSet<typeof JSON.parse>();
 const rawJsonParse: typeof JSON.parse = JSON.parse;
 let interceptorInstalled = false;
 
+/**
+ * Forces `isInlinePlaybackNoAd` on an outgoing playback request body so
+ * inline playback skips ads. Returns the patched body, or `null` when the
+ * body has no playback context, is already patched, or is not JSON.
+ *
+ * @param rawBody - The request body string to inspect.
+ * @returns Patched body JSON, or `null` to leave the body untouched.
+ */
 export function patchPlaybackContextBody(rawBody: string): string | null {
   if (!rawBody.includes('contentPlaybackContext')) return null;
   try {
@@ -22,6 +42,12 @@ export function patchPlaybackContextBody(rawBody: string): string | null {
   }
 }
 
+/**
+ * Wraps `JSON.parse` so every parsed object (not arrays or primitives) runs
+ * through `transformPayload`. The original parser is used for the actual
+ * parse, so revivers and error behaviour are unchanged. Idempotent per
+ * parser via `wrappedJsonParsers`.
+ */
 function wrapJsonParseFn(
   origParse: typeof JSON.parse,
   transformPayload: (payload: unknown) => unknown
@@ -43,6 +69,14 @@ function wrapJsonParseFn(
   return wrappedParse;
 }
 
+/**
+ * Applies the payload transform to YouTube TV's own JSON parsers and turns
+ * on previews-with-sound once `_yttv` exists. Safe to call before `_yttv`
+ * initializes (no-op); `installInnertubeInterceptor` re-runs it via
+ * `whenYttvReady`.
+ *
+ * @param transformPayload - Applied to each parsed InnerTube payload object.
+ */
 export function syncYttvPreviewAndJson(transformPayload: (payload: unknown) => unknown): void {
   if (typeof window === 'undefined' || !window._yttv) return;
   for (const entry of Object.values(window._yttv)) {
@@ -55,6 +89,14 @@ export function syncYttvPreviewAndJson(transformPayload: (payload: unknown) => u
   }
 }
 
+/**
+ * Installs the full interceptor (global `JSON.parse`, `Response.json()`,
+ * `fetch()`/`XMLHttpRequest` outgoing bodies, and `_yttv` parsers once the
+ * runtime is ready). One-shot: a second call returns `NOOP` while installed.
+ *
+ * @param transformPayload - Applied to each parsed InnerTube payload object.
+ * @returns Uninstall function restoring every patched global; idempotent.
+ */
 export function installInnertubeInterceptor(transformPayload: (payload: unknown) => unknown): () => void {
   if (interceptorInstalled) return NOOP;
   interceptorInstalled = true;
@@ -68,6 +110,8 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
   });
 
   // 2. Intercept Response.json() (native V8 JSON path that bypasses JSON.parse).
+  // External addon hosts are exempted: their responses are not InnerTube
+  // payloads and must not be transformed.
   if (typeof Response !== 'undefined' && typeof Response.prototype?.json === 'function') {
     const origResponseJson = Response.prototype.json;
     Response.prototype.json = async function (this: Response) {
@@ -84,6 +128,8 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
   }
 
   // 3. Intercept fetch() & XMLHttpRequest.send() for outgoing playbackContext modifications.
+  // Only string bodies are inspected; the body is re-serialized only when
+  // patchPlaybackContextBody actually changed it.
   if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
     const targetWindow = window;
     const origFetch = targetWindow.fetch;

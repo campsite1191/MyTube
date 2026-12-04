@@ -1,3 +1,8 @@
+/**
+ * SponsorBlock for TV: crowd-sourced skip segments on the Watch progress bar, fetched from
+ * sponsor.ajay.app by SHA-256 hash prefix (privacy: the server never learns the exact
+ * videoId), drawn as colored bars over the progress track and fed to the transport overlay.
+ */
 import { t } from '../core/i18n.ts';
 import {
   isPlayerBarVisible,
@@ -35,17 +40,20 @@ const ENABLED_CATEGORIES: readonly SponsorBlockCategory[] = [
   'poi_highlight',
 ];
 
+/** Segment category enabled by default. `poi_highlight` is a point-of-interest marker, not a skippable range. */
 export type SponsorBlockCategory = keyof typeof CATEGORY_SPECS;
 
 type CategorySpec = { color: string; opacity?: string };
 const CATEGORY_ENTRIES = Object.entries(CATEGORY_SPECS) as Array<[SponsorBlockCategory, CategorySpec]>;
 
+/** Display style (color/opacity/localized name) for one segment category on the progress bar. */
 export interface SponsorBlockBarType {
   color: string;
   opacity: string;
   name: string;
 }
 
+/** One SponsorBlock segment: a time range in seconds plus its category and action type. */
 export interface SponsorBlockSegment {
   UUID: string;
   category: SponsorBlockCategory | string;
@@ -58,6 +66,7 @@ const SPONSORBLOCK_ACTION_TYPES = ['skip', 'poi'] as const;
 const PROGRESS_TRACK_SELECTOR = 'div[idomkey="slider"], ytlr-progress-bar div[idomkey="progress-bar"]';
 const PROGRESS_HOST_SELECTOR = 'ytlr-redux-connect-ytlr-progress-bar';
 
+/** Per-category bar styles, derived from `CATEGORY_SPECS` with localized names (default opacity 0.7). */
 export const BAR_TYPES: Readonly<Record<string, SponsorBlockBarType>> = Object.fromEntries(
   CATEGORY_ENTRIES.map(([category, { color, opacity = '0.7' }]) => [
     category,
@@ -69,6 +78,7 @@ function resolveSegmentActionType(segment: Pick<SponsorBlockSegment, 'actionType
   return segment.actionType ?? (segment.category === 'poi_highlight' ? 'poi' : 'skip');
 }
 
+/** Hashes `input` with SHA-256 and returns the first `prefixLength` hex chars, for privacy-preserving API lookups: the server gets only the prefix and returns a bucket the caller matches locally. */
 export async function computeSha256HexPrefix(input: string, prefixLength = 4): Promise<string> {
   const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(input));
   const bytes = new Uint8Array(digest, 0, Math.ceil(prefixLength / 2));
@@ -77,6 +87,7 @@ export async function computeSha256HexPrefix(input: string, prefixLength = 4): P
     .slice(0, prefixLength);
 }
 
+/** Computes a segment's bar position/size as percentages of the video duration, clamped to `[0, duration]`. A POI highlight has no end, so its bar runs from its start to the end of the track (min 1% wide when the duration is unknown). */
 export function computeSegmentBarGeometry(segment: SponsorBlockSegment, videoDuration: number) {
   const [start, end] = segment.segment;
   const { color, opacity } = BAR_TYPES[segment.category] ?? { color: 'blue', opacity: '0.7' };
@@ -128,6 +139,7 @@ export async function fetchSponsorBlockSegments(
     .toSorted((a, b) => a.segment[0] - b.segment[0]);
 }
 
+/** Per-video owner of the segment overlay: fetches segments, mounts the bar overlay on the progress track, and keeps it aligned/visible as the bar shows, hides, resizes, or gets remounted. One instance per Watch session. */
 class SponsorBlockHandler {
   readonly videoId: string;
   private readonly signal: AbortSignal;
@@ -266,6 +278,8 @@ class SponsorBlockHandler {
       host,
       (mutations) => {
         if (mountSignal.aborted) return;
+        // YouTube remounts the progress bar host on navigation; if our overlay was removed
+        // with it, re-append it instead of rebuilding — the bars and layout are still valid.
         for (const mutation of mutations) {
           for (const removed of mutation.removedNodes) {
             if (removed === overlay) {
@@ -317,11 +331,7 @@ class SponsorBlockHandler {
 let activeVideoId: string | null = null;
 let activeSegments: readonly SponsorBlockSegment[] = [];
 type PendingSegmentListener = (segments: readonly SponsorBlockSegment[], isLateAsync: boolean) => void;
-/**
- * Listeners queued by `/next` before `sponsor.ajay.app` responded, bucketed by
- * videoId. A completion only consumes its own video's bucket, so a slow fetch for
- * video A can never swallow video B's listener when navigating A→B quickly.
- */
+/** Listeners queued by `/next` before `sponsor.ajay.app` responded, bucketed by videoId. A completion only consumes its own video's bucket, so a slow fetch for video A can never swallow video B's listener when navigating A→B quickly. */
 const pendingSegmentListeners = new Map<string, PendingSegmentListener[]>();
 let sponsorBlockInstalled = false;
 let sponsorBlockStylesInstalled = false;
@@ -336,15 +346,13 @@ function installSponsorBlockStyles(): void {
     `);
 }
 
+/** Returns the loaded segments for `videoId`, or an empty array when nothing is loaded (or the id isn't the active video). */
 export function getActiveSponsorBlockSegments(videoId?: string | null): readonly SponsorBlockSegment[] {
   if (!videoId || activeVideoId !== videoId) return [];
   return activeSegments;
 }
 
-/**
- * Invokes `callback` immediately if SponsorBlock segments are already loaded for `videoId`,
- * or queues it for the active Watch session if `/next` parsed before `sponsor.ajay.app` responded.
- */
+/** Invokes `callback` immediately if segments are already loaded for `videoId`, or queues it for the active Watch session if `/next` parsed before `sponsor.ajay.app` responded. */
 export function onSponsorBlockSegmentsReady(
   videoId: string | null | undefined,
   callback: (segments: readonly SponsorBlockSegment[], isLateAsync: boolean) => void
@@ -363,9 +371,7 @@ export function onSponsorBlockSegmentsReady(
   bucket.push(callback);
 }
 
-/**
- * Installs SponsorBlock segment fetching, progress-bar markers, highlight jump, and manual-skip overlay data.
- */
+/** Installs SponsorBlock segment fetching, progress-bar markers, highlight jump, and manual-skip overlay data. */
 export function installSponsorBlock(): () => void {
   if (sponsorBlockInstalled || typeof window === 'undefined' || typeof document === 'undefined') return NOOP;
   sponsorBlockInstalled = true;
@@ -409,6 +415,11 @@ export function installSponsorBlock(): () => void {
 }
 
 // ---- SponsorBlock overlay actions (moved verbatim from transforms/player-overlays.ts) ----
+/**
+ * Appends one manual-skip timely action per `skip` segment to `target` (the player
+ * overlay's timely-actions list), so the viewer can jump past a segment from the
+ * on-screen prompt. POI segments are excluded — they get the highlight button instead.
+ */
 export function appendSponsorBlockTimelyActions(target: unknown[], segments: readonly SponsorBlockSegment[]): void {
   for (const segment of segments) {
     if (resolveSegmentActionType(segment) !== 'skip') continue;
@@ -432,6 +443,10 @@ export function appendSponsorBlockTimelyActions(target: unknown[], segments: rea
   }
 }
 
+/**
+ * Appends the "skip to highlight" transport button for the first POI segment, unless one
+ * is already present. No-op when there is no POI segment — most videos have none.
+ */
 export function appendSponsorBlockHighlightButton(
   promotedActions: unknown[],
   segments: readonly SponsorBlockSegment[]

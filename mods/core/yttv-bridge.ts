@@ -1,7 +1,19 @@
+/**
+ * Bridge to YouTube TV's internal runtime (`window._yttv`): looks up the
+ * Kabuki InnerTube client and identity service from its service map, finds
+ * the command host, waits for the runtime to initialize, and dispatches
+ * InnerTube commands / toasts through it. Every lookup is defensive —
+ * `_yttv` is an unversioned internal object — so a missing service yields
+ * `null`/`false`, never a throw.
+ */
 import type { CurrentIdentityService, KabukiInnerTubeClient, YttvResolveCommandHost } from '../types/yttv.ts';
 import { isObjectLike } from '../utils/type-guards.ts';
 import { onAbort, scheduleAbortableTimeout } from './lifecycle.ts';
 
+/**
+ * Returns the `_yttv` service map (the `mappings` Map of whichever entry
+ * carries one), or `null` when `_yttv` is absent or has no such entry.
+ */
 function getYttvServicesMap(): Map<string, unknown> | null {
   const yttv = typeof window !== 'undefined' ? window._yttv : undefined;
   if (!yttv) return null;
@@ -15,6 +27,10 @@ function getYttvServicesMap(): Map<string, unknown> | null {
   return null;
 }
 
+/**
+ * Returns the Kabuki InnerTube client (for raw `/youtubei/v1/*` calls), or
+ * `null` when the runtime or the service is unavailable.
+ */
 export function getKabukiInnerTubeClient(): KabukiInnerTubeClient | null {
   const client = getYttvServicesMap()?.get('KabukiInnerTubeClient');
   if (isObjectLike(client) && typeof client.fetch === 'function') {
@@ -23,6 +39,10 @@ export function getKabukiInnerTubeClient(): KabukiInnerTubeClient | null {
   return null;
 }
 
+/**
+ * Returns the current identity service (for the signed-in account's
+ * identity token), or `null` when the runtime or the service is unavailable.
+ */
 export function getCurrentIdentityService(): CurrentIdentityService | null {
   const service = getYttvServicesMap()?.get('CurrentIdentityService');
   if (isObjectLike(service) && typeof service.get === 'function') {
@@ -31,6 +51,10 @@ export function getCurrentIdentityService(): CurrentIdentityService | null {
   return null;
 }
 
+/**
+ * Returns the `_yttv` entry whose `instance` can resolve commands
+ * (`resolveCommand`), or `null` when none exists yet.
+ */
 export function findResolveCommandHost(): YttvResolveCommandHost | null {
   const yttv = typeof window !== 'undefined' ? window._yttv : undefined;
   if (!yttv) return null;
@@ -51,6 +75,12 @@ function isYttvPopulated(): boolean {
 
 /**
  * Invokes `callback` once `window._yttv` and its command host finish initializing.
+ * Calls back immediately when already ready; no-ops outside a DOM. Polls
+ * every 200ms (also on `load`/`DOMContentLoaded`) for up to 150 attempts
+ * (~30s); if `_yttv` exists but never gains a command host, callbacks still
+ * fire (best effort) rather than being dropped silently, but if `_yttv`
+ * never appears at all the callbacks are discarded. A failing callback is
+ * logged and does not block the others.
  */
 export function whenYttvReady(callback: () => void): void {
   if (isYttvPopulated()) {
@@ -127,6 +157,14 @@ export function registerCommandDispatcher(dispatcher: (command: unknown) => unkn
   commandDispatcher = dispatcher;
 }
 
+/**
+ * Dispatches an InnerTube command through the registered dispatcher when
+ * one exists, else directly via the `_yttv` command host. Returns `false`
+ * when neither is available (command dropped).
+ *
+ * @param command - Raw InnerTube command object (e.g. navigation endpoint).
+ * @returns Whether the command was handed to a dispatcher/host.
+ */
 export function dispatchYttvCommand(command: unknown): boolean {
   if (commandDispatcher) {
     void commandDispatcher(command);
@@ -138,6 +176,11 @@ export function dispatchYttvCommand(command: unknown): boolean {
   return true;
 }
 
+/**
+ * Shows a YouTube TV toast popup with `title` and `subtitle`.
+ *
+ * @returns Whether the toast command was dispatched (see `dispatchYttvCommand`).
+ */
 export function showToast(title: string, subtitle: string): boolean {
   return dispatchYttvCommand({
     openPopupAction: {

@@ -1,3 +1,9 @@
+/**
+ * Thumbnail upgrades: prepends a 720p (`hq720.jpg`) thumbnail to feed items
+ * that only shipped low-res ones, swaps in DeArrow crowd-sourced thumbnails,
+ * and recovers failed `<img>` loads step-by-step (DeArrow → hq720 →
+ * hqdefault). The HQ entry is prepended so it is picked up first.
+ */
 import type { FeedItem, Thumbnail } from '../types/innertube.ts';
 import { unwrapFeedItem } from '../utils/feed-helpers.ts';
 
@@ -44,6 +50,7 @@ function getThumbnailListHandle(feedItem: FeedItem): ThumbnailListHandle | null 
   return null;
 }
 
+/** Builds the `hq720.jpg` URL used as the high-quality thumbnail upgrade. */
 export function buildHq720Url(videoId: string): string {
   return `https://i.ytimg.com/vi/${videoId}/hq720.jpg?v=1`;
 }
@@ -83,6 +90,11 @@ export function applyThumbnailUpgrade(thumbnails: Thumbnail[], videoId: string):
   return [highQualityThumbnail, ...thumbnails];
 }
 
+/**
+ * The videoId a feed item's thumbnail belongs to, or null when the item
+ * isn't a plain video (Shorts, channels, playlists, ads) or has no id to
+ * build a thumbnail URL from.
+ */
 export function extractVideoIdForThumbnail(entry: FeedItem | null | undefined): string | null {
   const feedItem = unwrapFeedItem(entry);
   if (!feedItem) return null;
@@ -111,6 +123,10 @@ export function extractVideoIdForThumbnail(entry: FeedItem | null | undefined): 
   return null;
 }
 
+/**
+ * Upgrades one feed item's thumbnails in place. Returns false when the item
+ * isn't a video, has no thumbnail list, or already has an HD/custom one.
+ */
 export function upgradeFeedItemThumbnails(entry: FeedItem | null | undefined): boolean {
   const videoId = extractVideoIdForThumbnail(entry);
   if (!videoId) return false;
@@ -166,6 +182,8 @@ export function applyDeArrowThumbnailToItem(
     let redirectUrl: string | null = null;
     let width = DEARROW_THUMBNAIL_WIDTH;
     let height = DEARROW_THUMBNAIL_HEIGHT;
+    // Shorts keep a vertical thumbnail: fall back to the original ytimg URL
+    // (not hq720) and to the first thumbnail's portrait dimensions.
     if (isShorts) {
       const originalThumbnail = fallbackThumbnails.find(
         (thumbnail) => typeof thumbnail?.url === 'string' && thumbnail.url.startsWith('https://i.ytimg.com/')
@@ -190,6 +208,7 @@ export function applyDeArrowThumbnailToItem(
       : `https://dearrow-thumb.ajay.app/api/v1/getThumbnail?videoID=${encodeURIComponent(videoId)}&time=${timestamp}`;
     resolvedThumbnailUrl = url;
     if (thumbnailHandle) {
+      // Don't prepend the same DeArrow URL twice on a re-processed item.
       if (fallbackThumbnails[0]?.url !== url) {
         fallbackThumbnails.unshift({ url, width, height });
         if (!Array.isArray(existingThumbnails)) {
@@ -235,6 +254,8 @@ export function installThumbnailErrorFallback(): void {
   if (typeof document === 'undefined' || installedFallbackDocs.has(document)) return;
   installedFallbackDocs.add(document);
 
+  // Capture phase: <img> error events don't bubble, so a bubble-phase
+  // listener would never see them.
   document.addEventListener(
     'error',
     (event: Event) => {

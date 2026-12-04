@@ -1,9 +1,22 @@
+/**
+ * UI hook installer: keeps YouTube TV's `resolveCommand` patched across the
+ * app's lifetime. YouTube rebuilds its modules on navigation and lazily on
+ * interaction, so a single patch at bootstrap would silently stop working —
+ * this re-patches on navigation, on any click, and on remote-control action
+ * keys, which are the moments a fresh resolver can appear.
+ */
 import { NOOP, onNavigation } from '../core/lifecycle.ts';
 import { registerCommandDispatcher, whenYttvReady } from '../core/yttv-bridge.ts';
 import resolveCommand, { patchResolveCommand } from './resolve-command.ts';
 
 let uiHooksInstalled = false;
 
+/**
+ * Keydown handler that re-patches `resolveCommand` when the user presses an
+ * action key. TV remotes report activation as Enter/Space, but the keyCode
+ * variants matter: 23 is the Android TV "DPAD_CENTER" key, which some remotes
+ * send instead of Enter (13).
+ */
 export function ensureResolveHooksOnActionKey(event: KeyboardEvent): void {
   if (
     event.key === 'Enter' ||
@@ -16,6 +29,12 @@ export function ensureResolveHooksOnActionKey(event: KeyboardEvent): void {
   }
 }
 
+/**
+ * Installs the UI hooks (idempotent — a second call is a no-op) and returns a
+ * teardown that removes the listeners and navigation subscription. Capture
+ * phase is deliberate: the patch must be in place before YouTube's own
+ * handlers run the command for the click/keypress.
+ */
 export function installUiHooks(): () => void {
   if (uiHooksInstalled || typeof document === 'undefined') return NOOP;
   uiHooksInstalled = true;

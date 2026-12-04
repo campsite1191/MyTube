@@ -97,6 +97,7 @@ function readViewsFromDescription(descHeader: Record<string, unknown> | undefine
   return null;
 }
 
+/** Reads the reel header renderer (title/timestamp) out of a `reel_item_watch` payload. */
 export function readHeaderRenderer(payload: unknown): Record<string, unknown> | null {
   return readRecordPath(
     payload,
@@ -120,10 +121,18 @@ export function extractShortsMetadataFromReel(payload: unknown): string | null {
   return combined || null;
 }
 
+/** Max concurrent `reel_item_watch` metadata fetches, so shelf prefetch never floods the TV's network. */
 const MAX_SHORTS_META_CONCURRENCY = 2;
 const shortsMetaLimit = pLimit(MAX_SHORTS_META_CONCURRENCY);
+/** In-flight metadata fetches by videoId, so concurrent callers share one request per Short. */
 export const inFlightShortsMeta = new Map<string, Promise<string | null>>();
 
+/**
+ * Reads the InnerTube request context out of the page's `ytcfg` (via `data_` or the `d()`
+ * reader), with the TV client name/version and visitor data needed to call
+ * `/youtubei/v1/reel/reel_item_watch`. Returns null when there is no usable config yet.
+ * The client version falls back to a pinned recent TV build when `ytcfg` omits it.
+ */
 export function readYtcfgContext(): {
   context: Record<string, unknown>;
   clientName: string;
@@ -149,6 +158,13 @@ export function readYtcfgContext(): {
   };
 }
 
+/**
+ * Fetches the `"views • uploaded"` label for one Short via `reel_item_watch`
+ * (`disablePlayerResponse` keeps the response metadata-only). Deduped through
+ * `inFlightShortsMeta`, concurrency-limited, and abort-aware. The parse runs under the
+ * overlay-enrichment suppression counter so the overlay transform doesn't re-enrich its
+ * own prefetch response. Returns null when the fetch can't run or fails.
+ */
 export function fetchShortsMetadata(videoId: string, controller: AbortController): Promise<string | null> {
   const pending = inFlightShortsMeta.get(videoId);
   if (pending) return pending;

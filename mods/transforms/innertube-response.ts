@@ -1,3 +1,10 @@
+/**
+ * Central dispatcher for InnerTube response transforms: walks each parsed
+ * `/youtubei/v1/*` payload once, running the stages (guide, ads, formats,
+ * captions, feeds, chapters, overlays) in isolation so one stage failing
+ * can't take down the rest, and marking the payload processed so a re-parse
+ * never double-applies a mutation.
+ */
 import { isPlaybackPageActive } from '../core/lifecycle.ts';
 import { applyDeArrowBranding } from '../features/dearrow.ts';
 import { applyShortsFeedMetadata } from '../features/shorts-metadata.ts';
@@ -19,15 +26,14 @@ import { addPreviews } from './previews.ts';
 import { enrichShortsPlayerOverlay } from './shorts-overlay.ts';
 import { upgradeFeedThumbnails } from './thumbnails.ts';
 
+// Renderer keys whose `items` arrays hold feed items to filter/enrich.
 const ITEM_LIST_KEYS = ['horizontalListRenderer', 'gridRenderer', 'shelfListRenderer', 'verticalListRenderer'] as const;
 
 const processedPayloads = new WeakSet<object>();
 
-/**
- * Feed items already enriched in this pass. The same object can be reached via
- * several paths (shelf + continuation); fresh JSON always brings new objects,
- * and the set is weak, so old entries are collected with their payloads.
- */
+/** Feed items already enriched in this pass; the same object can be reached
+ * via several paths (shelf + continuation), and the weak set lets old
+ * entries be collected with their payloads. */
 const processedFeedItems = new WeakSet<object>();
 
 function processShelfContentSync(content: unknown, shouldAddPreviews = true): void {
@@ -65,10 +71,8 @@ function processItemsListSync(items: FeedItem[], shouldAddPreviews = true): Feed
   return enrichFeedItemsSync(filterFeedItemsSync(items), shouldAddPreviews);
 }
 
-/**
- * Unifies processing of feed content, ensuring each node is processed exactly once
- * to avoid duplicacy and conflicting in-place mutations.
- */
+/** Processes each feed node exactly once, avoiding duplicate/conflicting
+ * in-place mutations. */
 function processContentNodeSync(node: Record<string, unknown>, shouldAddPreviews = true): void {
   if (isRecord(node.shelfRenderer)) {
     processShelfContentSync(node.shelfRenderer.content, shouldAddPreviews);
@@ -107,6 +111,7 @@ function isUntitledShelfRenderer(entry: FeedItem): boolean {
 
 function processShelvesSync(shelves: FeedItem[], shouldAddPreviews = true): void {
   // Drop paired untitled shelves immediately following a hidden standalone header item.
+  // The shelf is swapped for an ad-slot placeholder so the filter below removes it.
   let skipNextShelf = false;
   for (let i = 0; i < shelves.length; i++) {
     const entry = shelves[i];
@@ -273,6 +278,8 @@ function processBrowseContentSync(node: unknown, shouldAddPreviews = true): void
   }
 }
 
+/** Cheap gate: payloads without any of these keys can't contain anything a
+ * stage would touch, so they skip the whole pipeline. */
 function hasRelevantInnertubeKey(r: Record<string, unknown>): boolean {
   return Boolean(
     r.items ||
@@ -312,20 +319,14 @@ function stripPlayerNoise(target: Record<string, unknown>): void {
   }
 }
 
-/**
- * Stages slower than one frame (16ms) are worth a look: the warning names the
- * stage so a slow transform can be found in production logs without logging
- * every response.
- */
+/** Stages slower than one frame (16ms) are worth a look: the warning names
+ * the stage so a slow transform can be found in production logs. */
 const SLOW_STAGE_MS = 16;
 
-/**
- * Runs one transform stage, logging (with the stage name) and continuing on
- * failure instead of aborting the rest of the pipeline.
- */
+/** Runs one transform stage, logging (with the stage name) and continuing on
+ * failure instead of aborting the rest of the pipeline. */
 function runStage(name: string, fn: () => void): void {
-  // performance.now exists in Cobalt/Chromium and Node but not every host
-  // (e.g. the e2e vm sandbox); without it the stage runs without timing.
+  // performance.now exists in Cobalt/Chromium and Node but not every host (e.g. the e2e vm sandbox); without it the stage runs untimed.
   const canTime = typeof performance !== 'undefined' && typeof performance.now === 'function';
   const start = canTime ? performance.now() : 0;
   try {
@@ -386,6 +387,8 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
     const isWatchNextPayload = Boolean(
       contents?.singleColumnWatchNextResults || r.playerOverlays || r.transportControls || r.overlay
     );
+    // Previews are browse-only: on a watch page they'd fight the player, and
+    // on the playback page the video is already playing.
     const allowPreviews = !isWatchNextPayload && !isPlaybackPageActive();
 
     if (contents) {
@@ -459,10 +462,12 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
     const pivotSectionList = readRecordPath(contents, 'singleColumnWatchNextResults', 'pivot', 'sectionListRenderer');
     if (pivotSectionList && Array.isArray(pivotSectionList.contents)) {
       runStage('pivot', () => {
+        // Alert banners in the up-next pivot are dropped; the shelf items stay.
         const pivotContents = (pivotSectionList.contents as unknown[]).filter(
           (elm) => !isRecord(elm) || !elm.alertWithActionsRenderer
         );
         pivotSectionList.contents = pivotContents;
+        // No previews in the up-next pivot: it renders on the watch page.
         processShelvesSync(pivotContents as FeedItem[], false);
       });
     }

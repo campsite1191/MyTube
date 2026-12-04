@@ -1,3 +1,10 @@
+/**
+ * Long-press menus for feed tiles/lockups: strips queue/playlist clutter,
+ * restores the Not Interested / Don't Recommend Channel feedback actions when
+ * the menu lacks them, normalises menu labels to sentence case, and builds a
+ * `showMenuCommand` menu for items that have none — so every video tile
+ * offers the same long-press actions.
+ */
 import { t } from '../core/i18n.ts';
 import { findFeedbackToken } from '../core/innertube-calls.ts';
 import type { FeedItem, InnertubeCommand, Thumbnail, WatchEndpoint } from '../types/innertube.ts';
@@ -12,6 +19,9 @@ import {
 } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
+// YouTube ships some menu labels in Title Case / ALL CAPS; these map them to
+// sentence-case i18n strings (the curly apostrophe in "don't" is folded to a
+// straight one before lookup — see normalizeMenuItemText).
 const MENU_SENTENCE_CASE_KEYS: Readonly<Record<string, string>> = {
   'save to watch later': 'videoMenu.saveToWatchLater',
   'remove from watch later': 'videoMenu.removeFromWatchLater',
@@ -24,6 +34,10 @@ function getCustomActionName(serviceEndpoint: unknown): string {
   return extractCustomAction(serviceEndpoint)?.action ?? '';
 }
 
+/**
+ * Only plain video tiles/lockups get a long-press menu — Shorts, channels,
+ * playlists and video ads are excluded.
+ */
 function isLongPressVideoItem(item: FeedItem): boolean {
   if (item?.lockupViewModel?.contentType === 'LOCKUP_CONTENT_TYPE_VIDEO') return true;
   const tr = item?.tileRenderer;
@@ -40,6 +54,7 @@ function isLongPressVideoItem(item: FeedItem): boolean {
   return tr.style === 'TILE_STYLE_YTLR_DEFAULT' || tr.contentType === 'TILE_CONTENT_TYPE_VIDEO';
 }
 
+/** First `watchEndpoint` found anywhere in the item's commands. */
 function findWatchEndpoint(node: unknown): WatchEndpoint | null {
   const result: { endpoint: WatchEndpoint | null } = { endpoint: null };
   walkCommands(node, (n) => {
@@ -92,6 +107,7 @@ function isRemovedLongPressMenuItem(menuItem: Record<string, unknown>): boolean 
   return label === 'save to playlist' || label === 'add to queue';
 }
 
+/** The feedback panel (id + params) behind the item's long-press engagement panel, if any. */
 function getFeedbackPanel(item: FeedItem): { panelId: string; params: string } | null {
   const onLongPress = item?.tileRenderer
     ? item.tileRenderer.onLongPressCommand
@@ -127,6 +143,11 @@ function menuHasFeedbackItems(menuItems: readonly Record<string, unknown>[]): bo
   });
 }
 
+/**
+ * Re-adds the feedback actions when the menu has none. The actions need the
+ * feedback panel id + params from the item's engagement-panel endpoint —
+ * without them they can't be built, so the menu is left alone.
+ */
 function restoreFeedbackMenuItems(item: FeedItem, menuItems: Record<string, unknown>[]): void {
   const panel = getFeedbackPanel(item);
   if (!panel || menuHasFeedbackItems(menuItems)) return;
@@ -159,6 +180,7 @@ export function addLongPress(items: FeedItem[]): void {
     const menuLists = getExistingMenuItemLists(item);
     if (menuLists.length > 0) {
       for (const menuItems of menuLists) {
+        // Backwards so splicing a removed item doesn't skip the next one.
         for (let i = menuItems.length - 1; i >= 0; i--) {
           const menuItem = menuItems[i];
           if (!menuItem) continue;
@@ -179,6 +201,8 @@ export function addLongPress(items: FeedItem[]): void {
         }
         return false;
       });
+      // A tile with menu items but no showMenuCommand can't open its menu on
+      // long-press; synthesise one from the contentId.
       if (item.tileRenderer && !hasShowMenuCmd && item.tileRenderer.contentId) {
         item.tileRenderer.onLongPressCommand = {
           showMenuCommand: { contentId: item.tileRenderer.contentId } as unknown as InnertubeCommand['showMenuCommand'],

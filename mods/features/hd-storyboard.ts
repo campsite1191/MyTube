@@ -1,15 +1,27 @@
+/**
+ * HD seek-preview storyboards for YouTube TV.
+ *
+ * YouTube TV gates its top storyboard level (320x180, "L3") behind the `web_l3_storyboard`
+ * experiment flag and the `enableHdStoryboardThumbnails` tectonic switch, and the app can
+ * reset them after boot. This module forces both on at document-start — patching the live
+ * config objects and wrapping `ytcfg.set` so any later write is forced back on — without
+ * touching memory-saving mode, so the higher-resolution previews cost nothing else.
+ */
 import { isRecord } from '../utils/type-guards.ts';
 
 type AnyRecord = Record<string, unknown>;
 type AnyFn = (...args: unknown[]) => unknown;
 
+/** Setters already wrapped, keyed by the original function so a second install never double-wraps. */
 const wrappedSetFns = new WeakSet<AnyFn>();
 let installed = false;
 
+/** Forces the L3 storyboard flag on in an EXPERIMENT_FLAGS map (creating nothing — caller owns the map). */
 function patchExperimentFlags(flags: AnyRecord): void {
   flags.web_l3_storyboard = true;
 }
 
+/** Forces HD storyboard thumbnails on in a tectonic `featureSwitches` object, if it is one. */
 function patchTectonicFeatureSwitches(switches: unknown): void {
   if (!isRecord(switches)) return;
   switches.enableHdStoryboardThumbnails = true;
@@ -23,6 +35,13 @@ function patchYtConfigData(configData: unknown): void {
   patchExperimentFlags(flags);
 }
 
+/**
+ * Patches a ytcfg object in place and wraps its `set` so later writes can't turn the flag
+ * off. Handles all three `set` shapes YouTube uses: the object form (`set({...})`), the
+ * two-arg EXPERIMENT_FLAGS form, and the direct `set('web_l3_storyboard', ...)` form.
+ * Re-patches `data_` (and `d()`) after every call because the app may replace the config
+ * object underneath us.
+ */
 function wrapYtcfg(ytcfgObj: unknown): unknown {
   if (!isRecord(ytcfgObj)) return ytcfgObj;
 
@@ -69,6 +88,13 @@ function wrapYtcfg(ytcfgObj: unknown): unknown {
   return ytcfgObj;
 }
 
+/**
+ * Traps assignment to `target[prop]` so `onAssign` runs both for a value already present
+ * and for every later assignment. Needed because `ytcfg`, `yt`, and `tectonicConfig` are
+ * typically created by YouTube's scripts after this module runs at document-start — a
+ * one-time patch would miss them. Bails out when the property is non-configurable rather
+ * than throwing, and preserves any pre-existing getter/setter.
+ */
 function installPropertyTrap(target: AnyRecord, prop: string, onAssign: (value: unknown) => void): void {
   const existing = target[prop];
   if (existing !== undefined) {

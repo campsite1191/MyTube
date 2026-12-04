@@ -1,11 +1,24 @@
+/**
+ * Structural queries over InnerTube JSON: walking nested command trees,
+ * reading formatted text, and pulling channel names and menu lists out of
+ * feed items. InnerTube nests the same data under several renderer shapes, so
+ * these helpers centralise the shape-sniffing instead of spreading it across
+ * features. All functions are pure and defensive — unknown or malformed nodes
+ * yield empty results, never throws.
+ */
 import type { FeedItem } from '../types/innertube.ts';
 import { unwrapFeedItem } from './feed-helpers.ts';
 import { isRecord, readRecordPath } from './type-guards.ts';
 
+/** YouTube video ids are always 11 URL-safe base64 characters. */
 export const VIDEO_ID_RE = /^[A-Za-z0-9_-]{11}$/;
+/** Separator YouTube uses between metadata parts (views • age • channel). */
 export const META_SEPARATOR = ' • ';
+/** The player element; features query this rather than a bare `video` tag. */
 export const PLAYER_SELECTOR = '.html5-video-player';
 
+// `BUG_REPORT` contains "REPORT" but is a diagnostics entry, not a user-facing
+// report/feedback action — matching it would strip the wrong menu item.
 const NON_REPORT_ICONS = new Set(['BUG_REPORT']);
 const REPORT_OR_FEEDBACK_ICON_RE = /(?:REPORT|FLAG|FEEDBACK)/i;
 const REPORT_OR_FEEDBACK_TEXT_RE = /\b(?:report|feedback)\b/i;
@@ -64,6 +77,8 @@ export function readFormattedText(node: unknown): string {
   return typeof accessLabel === 'string' ? accessLabel : '';
 }
 
+// First non-empty text wins: metadata lines list channel first, so scanning
+// in order and stopping at the first hit yields the channel name.
 function firstNonEmptyText(nodes: unknown, pick: (entry: Record<string, unknown>) => unknown): string {
   if (!Array.isArray(nodes)) return '';
   for (const entry of nodes) {
@@ -125,9 +140,19 @@ export function getExistingMenuItemLists(item: FeedItem | null | undefined): Arr
     collectMenuItems(target.lockupViewModel.rendererContext?.commandContext?.onLongPress);
   }
 
+  // De-duplicated by reference: the same menu array is often reachable via
+  // both the tile menu and the long-press command, and mutating it twice
+  // would double-apply the transform.
   return Array.from(new Set(lists));
 }
 
+/**
+ * Extracts our `customAction` from a command, wherever YouTube nested it.
+ * The direct `customAction` key is checked first, then the three wrapper
+ * shapes commands arrive in (`signalAction`, `showEngagementPanelEndpoint`,
+ * `playlistEditEndpoint`) — our own menus emit actions through all of them.
+ * Returns `null` when the command carries no custom action.
+ */
 export function extractCustomAction(cmd: unknown): { action: string; parameters?: unknown } | null {
   if (!isRecord(cmd)) return null;
   const direct = isRecord(cmd.customAction) ? cmd.customAction : undefined;
@@ -140,14 +165,28 @@ export function extractCustomAction(cmd: unknown): { action: string; parameters?
   return null;
 }
 
+/**
+ * True when an icon type names a report/feedback action (`REPORT_*`,
+ * `FLAG_*`, `FEEDBACK_*`). Icon matching is by substring because YouTube
+ * varies the exact icon name; `BUG_REPORT` is excluded above.
+ */
 export function isReportOrFeedbackIcon(iconType: unknown): boolean {
   return typeof iconType === 'string' && !NON_REPORT_ICONS.has(iconType) && REPORT_OR_FEEDBACK_ICON_RE.test(iconType);
 }
 
+/**
+ * True when a label is a report/feedback menu entry. Word-boundaried so
+ * substrings like "reported" don't match — only the standalone words count.
+ */
 export function isReportOrFeedbackText(text: unknown): boolean {
   return typeof text === 'string' && text.length > 0 && REPORT_OR_FEEDBACK_TEXT_RE.test(text);
 }
 
+/**
+ * True when a command node carries any of the report/feedback endpoints
+ * YouTube attaches to menu items (`getReportVideoFormEndpoint`,
+ * `getReportFormEndpoint`, `flagVideoEndpoint`, `sendFeedbackEndpoint`).
+ */
 export function hasReportOrFeedbackEndpointNode(node: Record<string, unknown>): boolean {
   return Boolean(
     node.getReportVideoFormEndpoint || node.getReportFormEndpoint || node.flagVideoEndpoint || node.sendFeedbackEndpoint

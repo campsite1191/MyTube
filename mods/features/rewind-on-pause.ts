@@ -1,9 +1,22 @@
+/**
+ * Rewind-on-pause: after a long pause, resume a few seconds earlier.
+ *
+ * Pausing for 30s or more usually means the viewer stepped away and lost the thread, so
+ * pressing play rewinds 5 seconds for context. A manual seek while paused cancels the
+ * pending rewind, and the post-play verify only re-applies the rewind when YouTube/Cobalt
+ * snapped the playhead back to the resume point — a deliberate small seek after pressing
+ * play is the user's choice and is respected.
+ */
 import { NOOP, onAbort, onWatchSession } from '../core/lifecycle.ts';
 import { onVideo } from '../core/player-observer.ts';
 
+/** A pause counts as "stepped away" at 30s; shorter pauses resume exactly where they left off. */
 const LONG_PAUSE_MS = 30 * 1000;
+/** How far back to rewind on resume after a long pause. */
 const REWIND_SECONDS = 5;
+/** A seek larger than this while paused (or while verifying) is treated as a deliberate manual seek. */
 const MANUAL_SEEK_RESET_THRESHOLD_SEC = 5;
+/** Tolerance for "the playhead snapped back to about the resume point" in the post-play verify. */
 const PLAYING_VERIFY_TOLERANCE_SEC = 1.5;
 
 /**
@@ -17,6 +30,12 @@ export function computeRewindTime(pausedAt: number, now: number, duration: numbe
 
 let rewindInstalled = false;
 
+/**
+ * Installs the rewind-on-pause behaviour for every Watch session. Per video, a `pause`
+ * listener arms a one-shot `play` listener; both are scoped to the session signal so a
+ * navigation cancels any pending rewind. No rewind when the video ended or is within
+ * the first second (nothing meaningful to rewind into).
+ */
 export function installRewindOnPause(): () => void {
   if (rewindInstalled || typeof document === 'undefined' || typeof window === 'undefined') return NOOP;
   rewindInstalled = true;

@@ -1,3 +1,8 @@
+/**
+ * TV guide (sidebar) cleanup: keeps only Search, Topics, Subscriptions,
+ * Library, News and Settings, in that fixed order, so D-pad navigation stays
+ * short and predictable. Shorts, channel rows and anything else are dropped.
+ */
 import { isRecord } from '../utils/type-guards.ts';
 
 const SIDEBAR_ORDER = ['search', 'FEtopics', 'FEsubscriptions', 'FElibrary', 'FEtopics_news', 'SETTINGS'] as const;
@@ -16,6 +21,10 @@ interface GuideEntryRendererData {
   formattedTitle?: { simpleText?: string };
 }
 
+/**
+ * Derives the sidebar id for a guide entry. Settings and Shorts have no
+ * browseId, so they are recognised by endpoint type / icon instead.
+ */
 function getGuideItemId(entry: GuideEntryRendererData | null | undefined): string | null {
   const ep = entry?.navigationEndpoint;
   if (ep?.applicationSettingsEndpoint || entry?.icon?.iconType === 'SETTINGS') return 'SETTINGS';
@@ -39,6 +48,7 @@ export function transformGuideResponse(r: unknown): unknown {
   const itemById = new Map<string, unknown>();
   for (const raw of firstSection.items) {
     const renderer = isRecord(raw) ? (raw.guideEntryRenderer as GuideEntryRendererData | undefined) : undefined;
+    // Thumbnail-bearing entries are channel rows, not navigation entries.
     if (!renderer || renderer.thumbnail) continue;
     const id = getGuideItemId(renderer);
     if (id && ALLOWED_SIDEBAR_CONTENTS.has(id) && !itemById.has(id)) {
@@ -50,6 +60,8 @@ export function transformGuideResponse(r: unknown): unknown {
     if (!isRecord(rawSection)) continue;
     const section = isRecord(rawSection.guideSectionRenderer) ? rawSection.guideSectionRenderer : undefined;
     if (!section || !Array.isArray(section.items)) continue;
+    // Only the first section is rebuilt in the configured order; the rest
+    // are filtered to allowed entries but otherwise left as YouTube sent them.
     if (section === firstSection) {
       section.items = SIDEBAR_ORDER.flatMap((id) => {
         const entry = itemById.get(id);

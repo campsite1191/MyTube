@@ -1,3 +1,8 @@
+/**
+ * Return YouTube Dislike for TV: live like + RYD dislike counts as display-only labels,
+ * rendered via `data-tt-count` + CSS (`::after`); focus is disabled and the transport focus
+ * predicate is patched so D-pad navigation skips them instead of landing on a dead button.
+ */
 import {
   getActiveWatchVideoId,
   NOOP,
@@ -39,10 +44,7 @@ const SHORTS_DISLIKE_SELECTOR =
 const SHORTS_COUNT_TARGET = 'ytlr-reel-action-bar-button-view-model[data-tt-count]';
 const VOTE_COUNT_RE = /^(\d[\d,]*(?:\.\d+)?)\s*([KMBT])?$/i;
 
-/**
- * Normalizes a formatted or raw vote count string (e.g. `"12.5 K"`, `"1,250"`) into a compact
- * display label (`"12.5K"`, `"1.3K"`), returning `null` for zero or non-numeric labels (e.g. `"Like"`).
- */
+/** Normalizes a formatted/raw vote count (e.g. `"12.5 K"`, `"1,250"`) to a compact label (`"12.5K"`, `"1.3K"`), or null for zero/non-numeric labels. */
 export function normalizeVoteCount(raw: string | null | undefined): string | null {
   if (typeof raw !== 'string') return null;
   const match = raw.trim().match(VOTE_COUNT_RE) as [string, string, string | undefined] | null;
@@ -149,6 +151,7 @@ function collectInstanceMethodKeys(inst: Record<string, unknown>): string[] {
   return [...keys];
 }
 
+/** Patches the transport focus predicate so D-pad skips inert like/dislike buttons. No public predicate exists, so it is found by sniffing minified source for `.length + 3` or a `this.buttons` check; if the shape changes it warns and leaves focus alone. */
 function patchTransportFocusSkip(): void {
   const tcEl = document.querySelector(TRANSPORT_CONTROLS_DOM_SELECTOR) as
     | (Element & { __instance?: Record<string, unknown> })
@@ -196,7 +199,6 @@ function applyButtonLabels(selector: string, count: string | null, lockFocus = t
   const matches = queryElements(selector);
   for (const el of matches) {
     if (lockFocus) {
-      // Treat Watch like/dislike strictly as display-only count labels so D-pad skips them cleanly without tooltip overlap.
       disableFocus(el);
     }
 
@@ -234,9 +236,7 @@ function findObserverTarget(
   );
 }
 
-/**
- * Records the live formatted like count from YouTube's InnerTube `/next` response.
- */
+/** Records the live formatted like count from YouTube's InnerTube `/next` response. */
 export function setWatchLikeCount(videoId: string | null, count: string | null): void {
   const compact = normalizeVoteCount(count);
   if (!videoId || !compact) return;
@@ -310,9 +310,7 @@ function applyShortsOverlayLabels(shorts: NonNullable<typeof currentShorts>): vo
   patchShortsActionBarFocusSkip();
 }
 
-/**
- * Displays like counts from `reel_item_watch` and RYD dislike counts on the Shorts action bar.
- */
+/** Displays like counts from `reel_item_watch` and RYD dislike counts on the Shorts action bar. */
 export function setShortsOverlayStats(videoId: string | null, likeCount: string | null): void {
   if (!videoId) return;
   const compactLikes = normalizeVoteCount(likeCount);
@@ -341,6 +339,7 @@ export function setShortsOverlayStats(videoId: string | null, likeCount: string 
   const attachOverlayObserver = (): void => {
     if (controller.signal.aborted || currentShorts?.videoId !== videoId) return;
     sync();
+    // The overlay renderer may not be mounted yet; watch the document until it appears, then observe it directly. The wait observer aborts as soon as the overlay mounts (or the Short changes).
     const overlayTarget = document.querySelector('ytlr-reel-player-overlay-renderer');
     if (overlayTarget) {
       observeDom(overlayTarget, sync, { childList: true, subtree: true }, controller.signal);
@@ -379,6 +378,9 @@ export function setShortsOverlayStats(videoId: string | null, likeCount: string 
   });
 }
 
+/**
+ * Fetches the crowdsourced dislike count for `videoId` from the Return YouTube Dislike API, formatted compactly (`"12.5K"`). Returns null for zero/unknown counts, aborted requests, and any network or parse failure.
+ */
 export async function fetchDislikeCount(videoId: string, signal?: AbortSignal): Promise<string | null> {
   if (!videoId || signal?.aborted || typeof fetch !== 'function') return null;
   try {
@@ -393,9 +395,7 @@ export async function fetchDislikeCount(videoId: string, signal?: AbortSignal): 
   }
 }
 
-/**
- * Displays live YouTube like counts from `/next` alongside uncached RYD dislike counts as non-interactive labels.
- */
+/** Displays live YouTube like counts from `/next` alongside uncached RYD dislike counts as non-interactive labels. */
 export function installReturnYouTubeDislike(): () => void {
   if (rydInstalled || typeof window === 'undefined' || typeof document === 'undefined') return NOOP;
   rydInstalled = true;
@@ -477,10 +477,7 @@ export function installReturnYouTubeDislike(): () => void {
     }, signal);
   });
 
-  // Teardowns are deferred in reverse execution order: dispose() runs LIFO,
-  // so uninstall still unsubscribes from navigation, stops the Shorts
-  // observer, and leaves the Watch session before clearing overlay state and
-  // counts, and keeps running every teardown even if one throws.
+  // Teardowns run in reverse order (dispose() is LIFO), so uninstall unsubscribes, stops the Shorts observer, and leaves the Watch session before clearing overlay state and counts.
   const stack = new DisposableStack();
   stack.defer(() => {
     rydInstalled = false;

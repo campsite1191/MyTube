@@ -1,3 +1,13 @@
+/**
+ * Shorts shelf metadata: views & upload time on Shorts feed cards.
+ *
+ * Shorts shelves ship without view counts or upload dates, so this module prefetches them
+ * via `reel_item_watch` (see `shorts-data.ts`) and writes the `"views • uploaded"` label
+ * into each card's metadata line — first the visible row, then near-visible tiles at idle
+ * time, then anything else on focus. A non-breaking-space placeholder reserves the line
+ * while the fetch is in flight so the card layout doesn't jump when the label lands.
+ * All fetches abort on navigation.
+ */
 import { scheduleIdleWork } from '../core/idle-scheduler.ts';
 import { NOOP, observeShortsPage, onNavigation } from '../core/lifecycle.ts';
 import type { FeedItem } from '../types/innertube.ts';
@@ -249,6 +259,10 @@ function updateMountedTileDom(videoId: string, label: string): void {
   scheduleTileDomFlush();
 }
 
+/**
+ * Yields one frame + a macrotask before the first network fetch, so background lookups
+ * never delay the feed cards' own paint.
+ */
 function yieldBeforeNetworkFetch(): Promise<void> {
   if (typeof requestAnimationFrame === 'function') {
     return new Promise((resolve) => {
@@ -280,6 +294,7 @@ function fetchAndApplyMetadata(videoId: string, controller: AbortController): Pr
   });
 }
 
+/** Aborts pending Shorts metadata fetches and drops queued DOM updates (e.g. on navigation). */
 export function abortPendingShortsMetadataRequests(): void {
   activeNavigationController.abort();
   activeNavigationController = new AbortController();
@@ -371,6 +386,8 @@ export function installShortsMetadata(): () => void {
     const rawLine = lineEl?.textContent ?? '';
     const isPlaceholder = rawLine === PLACEHOLDER_TEXT;
     const isEmptyShortsTile = rawLine.trim() === '' && Boolean(target.classList?.contains('ytLrTileRendererShorts'));
+    // Only fetch for tiles still showing the placeholder (or nothing): a tile with a real
+    // label was already enriched, and refetching on every focus would spam the API.
     if (!lineEl || (!isPlaceholder && !isEmptyShortsTile)) return;
 
     const controller = activeNavigationController;

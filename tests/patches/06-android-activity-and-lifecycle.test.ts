@@ -30,10 +30,7 @@ describe(PATCH_NAME, () => {
     // Fail closed when the build never substituted the expected SHA-256: an
     // unconfigured check must refuse to run, not silently pass.
     assert.equal(
-      hasAddedLineContaining(
-        activity,
-        'Log.e(TAG, "Signing SHA-256 not configured; APK integrity check failed.");'
-      ),
+      hasAddedLineContaining(activity, 'Log.e(TAG, "Signing SHA-256 not configured; APK integrity check failed.");'),
       true
     );
     assert.equal(hasAddedLineContaining(activity, 'skipping APK integrity check.'), false);

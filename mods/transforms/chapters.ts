@@ -1,3 +1,9 @@
+/**
+ * Synthetic video chapters: parses `m:ss` / `h:mm:ss` timestamps out of a
+ * video description and injects them as YouTube macro-marker chapters when
+ * the video has no native chapters, so the TV chapter UI works for
+ * description-chapter videos too.
+ */
 import { t } from '../core/i18n.ts';
 import { getActiveWatchVideoId } from '../core/lifecycle.ts';
 import { dispatchYttvCommand } from '../core/yttv-bridge.ts';
@@ -6,11 +12,13 @@ import { readFormattedText } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 import { buildHq720Url } from './thumbnails.ts';
 
+/** One parsed description chapter: start time in milliseconds and its label. */
 export interface ChapterTimestamp {
   time: number;
   name: string;
 }
 
+/** The `entityBatchUpdate` mutation shape YouTube expects for a macro-markers chapter list. */
 export interface ChapterMarkerEntity {
   entityKey: string;
   type: 'ENTITY_MUTATION_TYPE_REPLACE';
@@ -19,6 +27,9 @@ export interface ChapterMarkerEntity {
   };
 }
 
+// Description timestamps come in many shapes ("0:00 Intro", "[1:23] - Foo",
+// "• 12:34 Bar"): strip leading bullets/brackets, match the timestamp, then
+// trim whatever separator follows it before the chapter name.
 const LEADING_PREFIX_RE = /^(?:[-–—•*]+\s*)?[([]?/;
 const TIMESTAMP_RE = /^(?:(\d+):)?(\d{1,2}):(\d{2})[)\]]?(?:(?:\s+|[-–—:|•]+\s*)(.*))?$/;
 const LEADING_SEPARATOR_RE = /^[-–—:|•]+\s*/;
@@ -50,6 +61,11 @@ export function parseTimestamps(input: string): ChapterTimestamp[] {
   return result;
 }
 
+/**
+ * Builds one chapter marker in the shape YouTube's macro-markers panel
+ * expects. The key is derived from videoId + start + duration (no server
+ * round-trip), and `onActive` syncs the engagement panel to this chapter.
+ */
 function createMarker(title: string, start: string, duration: string, videoId: string, index: number) {
   const markerKey = `${videoId}${start}${duration}`;
   return {
@@ -93,6 +109,10 @@ function createMarker(title: string, start: string, duration: string, videoId: s
   };
 }
 
+/**
+ * Wraps the markers in the `macroMarkersListEntity` mutation the chapters
+ * panel reads, with the localised header and nudge strings.
+ */
 function createMarkerEntity(videoId: string, markers: unknown[]): ChapterMarkerEntity {
   return {
     entityKey: `${videoId}-key`,
@@ -148,6 +168,8 @@ function createMarkerEntity(videoId: string, markers: unknown[]): ChapterMarkerE
   };
 }
 
+// Native chapters already in frameworkUpdates mean YouTube supplied its own
+// markers; injecting ours would duplicate the chapter list.
 function hasNativeChapters(video: Record<string, unknown>): boolean {
   const batchUpdate = readRecordPath(video, 'frameworkUpdates', 'entityBatchUpdate');
   const mutations = Array.isArray(batchUpdate?.mutations) ? batchUpdate.mutations : undefined;
@@ -159,6 +181,8 @@ function hasNativeChapters(video: Record<string, unknown>): boolean {
   });
 }
 
+// The metadata renderer lives deep in the watch-next layout; every step is a
+// guarded lookup so a renamed YouTube field just yields "no metadata".
 function extractVideoMetadataRenderer(video: Record<string, unknown>): Record<string, unknown> | undefined {
   const innerResults = readRecordPath(video, 'contents', 'singleColumnWatchNextResults', 'results', 'results');
   const sectionList = Array.isArray(innerResults?.contents) ? innerResults.contents : undefined;
@@ -176,8 +200,14 @@ function extractVideoMetadataRenderer(video: Record<string, unknown>): Record<st
   return undefined;
 }
 
+/**
+ * Last duration seen in a `/player` response, keyed by videoId. `/next`
+ * responses don't always carry `lengthSeconds`, so this bridges the gap;
+ * keyed per video so a stale duration from a previous video is never reused.
+ */
 let lastKnownVideoDuration: { videoId: string; durationMs: number } | null = null;
 
+/** `lengthSeconds` arrives as a number or a numeric string; anything else (or <= 0) is unknown. */
 function parseLengthSecondsMs(rawLength: unknown): number {
   const lengthSeconds =
     typeof rawLength === 'number'
@@ -188,6 +218,7 @@ function parseLengthSecondsMs(rawLength: unknown): number {
   return Number.isFinite(lengthSeconds) && lengthSeconds > 0 ? lengthSeconds * 1000 : 0;
 }
 
+/** Parses a `m:ss` / `h:mm:ss` clock string (e.g. `lengthText`); anything malformed is unknown. */
 function parseClockDurationMs(clockText: string): number {
   const match = clockText.trim().match(/^(?:(\d+):)?(\d{1,2}):(\d{2})$/) as
     | [string, string | undefined, string, string]
@@ -218,6 +249,13 @@ export function recordVideoDurationFromPayload(payload: Record<string, unknown>)
   }
 }
 
+/**
+ * Resolves the video duration from the most reliable source available, in
+ * order: explicit override, `videoDetails.lengthSeconds`, the last `/player`
+ * duration for this videoId, the metadata `lengthText`, and finally the live
+ * `<video>` element — but only when this video is the active watch video, so
+ * a background element can't leak another video's duration.
+ */
 function resolveVideoDurationMs(
   videoId: string,
   videoDetails: Record<string, unknown> | undefined,
@@ -285,6 +323,8 @@ export function buildChaptersMarkerEntity(
   const videoDurationMs = resolveVideoDurationMs(videoId, videoDetails, metadata, durationMsOverride);
   if (!Number.isFinite(videoDurationMs) || videoDurationMs <= 0) return null;
 
+  // Drop chapters past the end of the video and non-monotonic ones:
+  // descriptions often repeat a timestamp or list chapters out of order.
   const chapters: ChapterTimestamp[] = [];
   for (const chapter of parsedChapters) {
     if (chapter.time >= videoDurationMs) continue;
@@ -319,6 +359,7 @@ export function injectChapters(r: Record<string, unknown>): void {
   const mutations: unknown[] = Array.isArray(batchUpdate.mutations) ? batchUpdate.mutations : [];
   batchUpdate.mutations = mutations;
   mutations.push(chapterData);
+  // Dispatched after this transform returns, so the command runs once the payload (with the new entity) reaches the app.
   queueMicrotask(() => {
     dispatchYttvCommand({
       clickTrackingParams: null,

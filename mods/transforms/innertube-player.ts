@@ -1,6 +1,17 @@
+/**
+ * Player-response shaping: orders audio tracks/formats so the TV picks the
+ * best one (original audio first, clean stereo over Voice Boost/DRC,
+ * multichannel first), turns auto-captions off, strips ads, and dedupes the
+ * subscription tabs. Unknown shapes pass through untouched.
+ */
 import type { AdaptiveFormat } from '../types/innertube.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
+/**
+ * An adaptive audio format plus the fields the tier ranking reads: channel
+ * count, bitrate, and the `xtags` / DRC / Voice Boost markers YouTube
+ * attaches to processed audio.
+ */
 export interface AudioFormatEntry extends AdaptiveFormat {
   audioChannels?: number;
   bitrate?: number;
@@ -81,8 +92,12 @@ function isAudioMimeSupported(mimeType: string | undefined): boolean {
 }
 
 function getAudioTierFromTags(fmt: AudioFormatEntry, tags: Record<string, string>): number {
+  // Unsupported mime types sort last (tier 6) rather than being dropped, so a
+  // video never ends up with no playable audio at all.
   if (!isAudioMimeSupported(fmt.mimeType)) return 6;
 
+  // Tier order (lower is better): 1 = >6 channels, 2 = surround / >2ch,
+  // 3 = clean stereo, 4 = Voice Boost, 5 = DRC, 6 = unsupported mime.
   const channels = typeof fmt.audioChannels === 'number' ? fmt.audioChannels : 0;
   if (channels > 6) return 1;
   if (channels > 2 || /ec-3|ac-3/i.test(fmt.mimeType || '')) return 2;
@@ -99,6 +114,11 @@ function getAudioTierFromTags(fmt: AudioFormatEntry, tags: Record<string, string
   return 3;
 }
 
+/**
+ * Audio quality tier for one format (1 = best, 6 = worst): multichannel >
+ * clean stereo > Voice Boost > DRC > unsupported mime. See
+ * `getAudioTierFromTags` for the exact ordering.
+ */
 export function getAudioTier(fmt: AudioFormatEntry): number {
   return getAudioTierFromTags(fmt, parseXtags(fmt.xtags));
 }
@@ -123,6 +143,11 @@ function getTrackRank(track: TrackSummary): number {
   return 1;
 }
 
+/**
+ * Track ordering: original first, then standard, auto-dubbed, descriptive.
+ * For non-original tracks YouTube's own default wins over codec tier, so a
+ * user-chosen default dub isn't demoted below a "better" codec.
+ */
 function compareTrackSummaries(a: TrackSummary, b: TrackSummary): number {
   if (a.rank !== b.rank) return a.rank - b.rank;
   if (a.rank > 0 && a.sourceDefault !== b.sourceDefault) return a.sourceDefault ? -1 : 1;
@@ -171,6 +196,8 @@ export function filterStreamingFormats(formats: AudioFormatEntry[]): AudioFormat
       Boolean(fmt.audioTrack?.isAutoDubbed) ||
       tags.acont === 'dubbed-auto' ||
       /\bauto[-\s]?dub(?:bed)?\b/i.test(displayName);
+    // YouTube's original-language track ids end in ".4"; the display-name and
+    // `acont=original` checks cover tracks where the id gives no hint.
     const isOriginal = Boolean(
       id && (tags.acont === 'original' || /\boriginal\b/i.test(displayName) || id.endsWith('.4'))
     );
@@ -265,10 +292,12 @@ export function disableAutoCaptionsInPayload(payload: Record<string, unknown>): 
     track.captionsInitialState = 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED';
     track.visibility = 'OFF';
     track.hasDefaultTrack = false;
+    // Drop the default-track pointer too, so no caption track stays pre-selected.
     delete track.defaultCaptionTrackIndex;
   }
 }
 
+/** One subscription-page tab, in the minimal shape the dedupe/sort needs. */
 export interface SubscriptionTab {
   tabRenderer?: {
     selected?: boolean;
@@ -288,6 +317,12 @@ export interface SubscriptionTab {
   };
 }
 
+/**
+ * Dedupes subscription tabs across nav sections (the same channel can appear
+ * in several sections) and sorts them with the selected tab first, then
+ * alphabetically. The dedupe key includes `params`/title because one browseId
+ * can back several different tabs.
+ */
 export function dedupeAndSortSubscriptionTabs(tabs: SubscriptionTab[], seenTabs: Set<string>): SubscriptionTab[] {
   return tabs
     .filter((tab) => {
@@ -320,6 +355,7 @@ export function stripAdsFromPayload(payload: Record<string, unknown>): void {
   if (payload.adSlots) {
     payload.adSlots = [];
   }
+  // Shorts reel entries flag ads via `adClientParams.isAd` on the reel endpoint.
   if (Array.isArray(payload.entries)) {
     payload.entries = payload.entries.filter((entry) => {
       if (!isRecord(entry)) return true;

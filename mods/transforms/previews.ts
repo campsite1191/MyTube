@@ -1,8 +1,18 @@
+/**
+ * Inline playback previews on feed focus: tunes or injects a muted
+ * `startInlinePlaybackCommand` so focusing a tile previews the video without
+ * leaving the feed. Watch/playback pages never get previews (see
+ * `innertube-response.ts`).
+ */
 import type { FeedItem } from '../types/innertube.ts';
 import { compactInPlace, unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { walkCommands } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
+// Preview behaviour: muted, 1.5s focus delay, up to 1h long, never
+// auto-advancing into Watch (`autotransitionDelayMs: -1`), never resuming a
+// half-watched preview, and restarting from the start when within the first
+// 10s — so a preview always starts near the beginning.
 const INLINE_PREVIEW_OPTIONS = {
   blockAdoption: true,
   autotransitionDelayMs: -1,
@@ -15,6 +25,10 @@ const INLINE_PREVIEW_OPTIONS = {
   resumeVideo: false,
 } as const;
 
+/**
+ * Drops a clip `endTimeSeconds` so a preview plays past the clip boundary
+ * instead of stopping where the clipped segment ends.
+ */
 function stripEndTimeSeconds(watchEndpoint: Record<string, unknown>): Record<string, unknown> {
   if (!('endTimeSeconds' in watchEndpoint)) return { ...watchEndpoint };
   const cleaned = { ...watchEndpoint };
@@ -34,6 +48,7 @@ function tunePreview(cmd: Record<string, unknown>): void {
 function isWrappedInlinePreview(node: unknown): boolean {
   let current: unknown = node;
   let depth = 0;
+  // Commands nest through `innertubeCommand` wrappers; four levels is plenty.
   while (isRecord(current) && depth <= 4) {
     if (isRecord(current.startInlinePlaybackCommand)) return true;
     current = current.innertubeCommand;
@@ -49,6 +64,7 @@ function stripInlinePreviewCommands(cmd: unknown): void {
     }
     const executor = readRecordPath(node, 'commandExecutorCommand');
     if (executor && Array.isArray(executor.commands)) {
+      // Also drop preview commands nested inside a command executor list.
       compactInPlace(executor.commands, isWrappedInlinePreview);
     }
     return false;
@@ -97,6 +113,11 @@ function findCommandExecutor(cmd: unknown): Record<string, unknown> | undefined 
   return result.executor;
 }
 
+/**
+ * Attaches a preview command to an existing focus command: appended to an
+ * existing executor, wrapped together with the original command in a new
+ * executor, or set directly when there is no existing command at all.
+ */
 function attachPreviewCmd(
   existing: unknown,
   previewCmd: Record<string, unknown>,
@@ -121,6 +142,10 @@ function makePreviewCmd(playbackEndpoint: Record<string, unknown>): Record<strin
   };
 }
 
+/**
+ * Injects a preview command built from the item's own watch/reel endpoint,
+ * but only when the focus command doesn't already trigger playback.
+ */
 function injectPreviewIfMissing(
   hasPreview: boolean,
   sourceCommand: unknown,

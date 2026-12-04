@@ -1,3 +1,12 @@
+/**
+ * Intercepts YouTube TV's `resolveCommand` dispatcher and rewrites the
+ * commands the mods care about before the app sees them: language changes are
+ * applied via the PREF cookie, playback-settings popups lose their
+ * report/feedback items and gain the custom speed row, our `customAction`s
+ * (speed, skip, feedback, go-to-channel) are handled in-process, and
+ * account-exit is turned into an app exit. Everything else passes through to
+ * YouTube's original resolver untouched.
+ */
 import { t } from '../core/i18n.ts';
 import { getFeedbackPanelTokens, requestNextAndNavigateChannel, sendFeedbackToken } from '../core/innertube-calls.ts';
 import { isPlaybackPageActive } from '../core/lifecycle.ts';
@@ -20,8 +29,20 @@ import { buttonItem, overlayPanelItemListRenderer, showModal } from './yt-ui.ts'
 
 type ResolveInstance = { resolveCommand: (cmd: InnertubeCommand, arg?: unknown) => unknown };
 
+/**
+ * The resolveCommand instance currently being patched. Cached so the default
+ * export can dispatch without re-scanning `_yttv` on every call — but only
+ * trusted while the instance is still registered there (see
+ * `isLiveResolveInstance`); YouTube rebuilds its modules on navigation, which
+ * silently orphans a cached instance.
+ */
 let activeResolveInstance: ResolveInstance | null = null;
 
+/**
+ * Guards against dispatching into a stale instance: the resolver must still
+ * be one of the live `_yttv` entries, otherwise commands would vanish into a
+ * discarded module.
+ */
 function isLiveResolveInstance(instance: ResolveInstance | null): instance is ResolveInstance {
   if (!instance || typeof instance.resolveCommand !== 'function' || typeof window === 'undefined' || !window._yttv) {
     return false;
@@ -29,6 +50,12 @@ function isLiveResolveInstance(instance: ResolveInstance | null): instance is Re
   return Object.values(window._yttv).some((entry) => isObjectLike(entry) && entry.instance === instance);
 }
 
+/**
+ * Drop-in replacement for YouTube TV's `resolveCommand`: ensures the patch is
+ * installed, then forwards the command to the live resolver instance (cached
+ * if still live, otherwise re-discovered). Returns `undefined` when no live
+ * resolver exists yet — the app isn't ready to take commands.
+ */
 export default function resolveCommand(cmd: unknown, arg?: unknown): unknown {
   patchResolveCommand();
   const target = isLiveResolveInstance(activeResolveInstance)
@@ -37,6 +64,11 @@ export default function resolveCommand(cmd: unknown, arg?: unknown): unknown {
   return target ? target.resolveCommand(cmd as InnertubeCommand, arg) : undefined;
 }
 
+/**
+ * Rebuilds the PREF cookie value with a new `hl` (interface language), keeping
+ * every other PREF entry and moving `hl` first. YouTube TV only honours the
+ * language after a reload, so the caller follows this with RELOAD_PAGE.
+ */
 function buildUpdatedPrefCookieValue(existingCookie: string, lang: string): string {
   const prefEntry = existingCookie
     .split(';')
@@ -48,6 +80,13 @@ function buildUpdatedPrefCookieValue(existingCookie: string, lang: string): stri
   return parts.join('&');
 }
 
+/**
+ * Handles a `setClientSettingEndpoint` command in-process. Only the
+ * `I18N_LANGUAGE` setting is intercepted — it is written to the PREF cookie
+ * (the TV app reads it synchronously on reload) and the page reloads. Returns
+ * `true` when the command was fully handled and must not reach YouTube's
+ * resolver; any other setting falls through to it.
+ */
 function handleSetClientSetting(endpoint: Record<string, unknown>): boolean {
   const settingDatas = Array.isArray(endpoint.settingDatas) ? endpoint.settingDatas : [];
   for (const rawSetting of settingDatas) {
@@ -72,6 +111,8 @@ function handleSetClientSetting(endpoint: Record<string, unknown>): boolean {
   return false;
 }
 
+// The renderer shapes a popup menu item can arrive in; the item itself is a
+// one-key wrapper and the useful fields live under that key.
 const POPUP_ITEM_RENDERER_KEYS = [
   'compactLinkRenderer',
   'compactToggleRenderer',
@@ -126,6 +167,12 @@ function isReportOrFeedbackPopupItem(item: unknown): boolean {
   );
 }
 
+/**
+ * Rewrites a playback/settings popup in place before YouTube renders it:
+ * strips report/feedback items, clamps `selectedIndex` back into range after
+ * the removal, and — for the primary playback-settings popup only — rewires
+ * the speed row to open our own speed modal and show the current rate.
+ */
 function patchPlaybackSettingsPopup(cmd: Record<string, unknown>, isPrimaryPlaybackSettings: boolean): void {
   const popup = readRecordPath(cmd, 'openPopupAction', 'popup');
   const itemList = readRecordPath(
@@ -145,6 +192,8 @@ function patchPlaybackSettingsPopup(cmd: Record<string, unknown>, isPrimaryPlayb
 
   compactInPlace(items, isReportOrFeedbackPopupItem);
 
+  // Removing items can leave selectedIndex pointing past the end of the list,
+  // which would break remote navigation in the popup.
   if (typeof listContainer.selectedIndex === 'number' && listContainer.selectedIndex >= items.length) {
     listContainer.selectedIndex = Math.max(0, items.length - 1);
   }
@@ -170,6 +219,8 @@ function patchPlaybackSettingsPopup(cmd: Record<string, unknown>, isPrimaryPlayb
   }
 }
 
+// Tracks original resolvers already wrapped, so a re-patch never wraps a
+// wrapper (each wrap would re-run the interception and leak the old one).
 const patchedResolveFns = new WeakSet<object>();
 
 function runCustomAction(action: string, parameters?: unknown): void {
@@ -178,6 +229,12 @@ function runCustomAction(action: string, parameters?: unknown): void {
   });
 }
 
+/**
+ * Decides whether a popup belongs to the player/settings family we rewrite.
+ * Our own modals carry `tt-` ids and are never intercepted; anything else
+ * mentioning playback, player, "more", or settings is treated as a popup to
+ * strip report/feedback items from.
+ */
 function isInterceptedPopupUniqueId(uniqueId: string): boolean {
   return (
     uniqueId === 'playback-settings' ||
@@ -186,6 +243,10 @@ function isInterceptedPopupUniqueId(uniqueId: string): boolean {
   );
 }
 
+/**
+ * Peels `innertubeCommand` wrapper layers (max 4 — YouTube nests commands a
+ * few levels deep) so interception logic always sees the real command.
+ */
 function unwrapInnertubeCommand(cmd: Record<string, unknown>): Record<string, unknown> {
   let current = cmd;
   let depth = 0;
@@ -218,6 +279,12 @@ function needsCommandInterception(cmd: unknown, depth = 0): boolean {
   return false;
 }
 
+/**
+ * Wraps every live `resolveCommand` in `_yttv` with the interceptor. Safe to
+ * call repeatedly (navigation, keydown, click all re-trigger it): instances
+ * already wrapped are skipped via `patchedResolveFns`, and newly created
+ * instances get wrapped on the next call.
+ */
 export function patchResolveCommand(): void {
   registerCommandDispatcher(resolveCommand);
   if (typeof window === 'undefined' || !window._yttv) return;
@@ -233,6 +300,8 @@ export function patchResolveCommand(): void {
       activeResolveInstance = instance as ResolveInstance;
       if (!isRecord(rawCmd)) return ogResolve.call(this, rawCmd, arg);
       const effectiveCmd = unwrapInnertubeCommand(rawCmd);
+      // Inline playback previews on the watch page would start a second video
+      // over the one already playing; swallow the command instead.
       if (isRecord(effectiveCmd.startInlinePlaybackCommand) && isPlaybackPageActive()) {
         return false;
       }
@@ -256,6 +325,9 @@ export function patchResolveCommand(): void {
         }
       }
 
+      // A commandExecutorCommand mixes our custom actions with YouTube's own:
+      // run ours in-process and forward the rest one by one, instead of
+      // letting the whole batch (including our actions) reach the app.
       const cmdExec = readRecordPath(effectiveCmd, 'commandExecutorCommand');
       if (Array.isArray(cmdExec?.commands) && cmdExec.commands.some((subCmd) => needsCommandInterception(subCmd))) {
         for (const subCmd of cmdExec.commands) {
@@ -270,6 +342,8 @@ export function patchResolveCommand(): void {
         return true;
       }
 
+      // Exiting the account selector on a TV should quit the app, not drop
+      // back to a signed-out home screen.
       const acctCtx = readRecordPath(effectiveCmd, 'requestAccountSelectorCommand', 'identityActionContext');
       if (acctCtx?.eventTrigger === 'ACCOUNT_EVENT_TRIGGER_ON_EXIT') {
         ogResolve.call(this, { signalAction: { signal: 'EXIT_APP' } });
@@ -284,6 +358,11 @@ export function patchResolveCommand(): void {
   }
 }
 
+/**
+ * Dispatches one of our `customAction`s (the actions our own menus and modals
+ * emit). Unknown actions are silently ignored — YouTube may forward commands
+ * we never defined.
+ */
 async function customAction(action: string, parameters?: unknown): Promise<void> {
   const params = isRecord(parameters) ? parameters : undefined;
   switch (action) {
@@ -320,6 +399,11 @@ async function customAction(action: string, parameters?: unknown): Promise<void>
   }
 }
 
+/**
+ * Sends a "not interested" (`tokenIndex` 0) or "don't recommend channel" (1)
+ * feedback token for the video, then — for "not interested" only — shows the
+ * follow-up reasons modal so the user can say why.
+ */
 async function markFeedback(
   params: Record<string, unknown> | undefined,
   tokenIndex: number,

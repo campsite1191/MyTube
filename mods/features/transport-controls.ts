@@ -20,6 +20,7 @@ import {
 } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
+/** Renderer keys that can hold a list of transport buttons; all are filtered for unwanted buttons. */
 export const TRANSPORT_BUTTON_LIST_KEYS = ['promotedActions', 'actions', 'buttons', 'engagementActions'] as const;
 const DIRECT_PREV_NEXT_KEYS = ['skipPreviousButton', 'skipNextButton'] as const;
 
@@ -75,6 +76,9 @@ function isUnwantedTransportButton(btn: unknown): boolean {
   if (signal === 'PLAYER_PLAY_PREVIOUS' || signal === 'PLAYER_PLAY_NEXT') {
     return true;
   }
+  // A SKIP_NEXT icon *with* a customAction is our own SponsorBlock highlight button, not
+  // YouTube's native Next — the `!nav?.customAction` guard keeps it. (Plain SKIP_NEXT with
+  // no custom action is native and is stripped.)
   if (iconType === 'SKIP_PREVIOUS' || (iconType === 'SKIP_NEXT' && !nav?.customAction)) {
     return true;
   }
@@ -87,6 +91,10 @@ function isUnwantedTransportButton(btn: unknown): boolean {
   return Boolean(nav && hasReportOrFeedbackEndpointNode(nav));
 }
 
+/**
+ * Finds the transport-controls renderer in a payload, trying the top-level location first
+ * and the player-overlays nesting second — YouTube ships both shapes across responses.
+ */
 export function getTransportControlsRenderer(r: Record<string, unknown>): Record<string, unknown> | undefined {
   return (
     readRecordPath(r, 'transportControls', 'transportControlsRenderer') ??
@@ -95,6 +103,11 @@ export function getTransportControlsRenderer(r: Record<string, unknown>): Record
   );
 }
 
+/**
+ * Resolves the video id a payload belongs to, trying the watch endpoint, then
+ * `videoDetails`, then the player response, and finally the active Watch session.
+ * Used to look up that video's SponsorBlock segments for the highlight button.
+ */
 export function extractPayloadVideoId(r: Record<string, unknown>): string | null {
   const watchEp = readRecordPath(r, 'currentVideoEndpoint', 'watchEndpoint');
   const details = readRecordPath(r, 'videoDetails');
@@ -132,6 +145,8 @@ export function transformTransportControls(r: Record<string, unknown>): void {
   onSponsorBlockSegmentsReady(extractPayloadVideoId(r), (segments, isLateAsync) => {
     const beforeCount = promotedActions.length;
     appendSponsorBlockHighlightButton(promotedActions, segments);
+    // Segments usually arrive after this transform already ran; when they do, push the
+    // updated actions to the app so the highlight button appears without a re-render.
     if (isLateAsync && promotedActions.length > beforeCount) {
       dispatchYttvCommand({ updateTransportControlsCommand: { promotedActions } });
     }

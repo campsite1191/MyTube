@@ -1,3 +1,11 @@
+/**
+ * Player-bar info: remaining time, playback speed, and picture quality on the Watch bar.
+ * YouTube TV shows elapsed time and duration only; this appends the remaining time
+ * (`• -m:ss`, via a `data-tt-remaining` attribute rendered by injected CSS so the native
+ * label text is never rewritten) and annotates the duration label with speed (when != 1x)
+ * and the active quality label. It updates only while the bar is visible, throttled to
+ * one render per animation frame per second of playback.
+ */
 import {
   isPlayerBarVisible,
   NOOP,
@@ -16,10 +24,12 @@ const TIME_LABEL_SELECTOR = '[idomkey="time-label"]';
 const ELAPSED_SELECTOR = '[idomkey="elapsedTime"]';
 const DURATION_SELECTOR = '[idomkey="duration"]';
 const TEXT_NODE_TYPE = 3; // Node.TEXT_NODE (numeric fallback avoids ReferenceError when Node is unmocked in tests)
+/** Matches our own previously-appended remaining-time suffix, so it is stripped before re-parsing the label. */
 const OURS = /\s*(?:\(-\d+:\d{2}(?::\d{2})?\)|•\s*-\d+:\d{2}(?::\d{2})?)/g;
 const CLOCK_RE = /\d+:\d{2}(?::\d{2})?/;
 const CLOCK_SPLIT_RE = /^(.*?\d+:\d{2}(?::\d{2})?)([\s\S]*)$/;
 const TRAILING_CLOCK_RE = /(\d+:\d{2}(?::\d{2})?)\s*$/;
+/** Speeds above 2x are not annotated — the label would crowd the duration text. */
 const MAX_DISPLAY_SPEED = 2;
 const VIDEO_EVENTS = [
   'timeupdate',
@@ -38,9 +48,7 @@ interface ClockTarget {
   fallbackDur: boolean;
 }
 
-/**
- * Parses a clock string (`m:ss` or `h:mm:ss`) into total seconds.
- */
+/** Parses a clock string (`m:ss` or `h:mm:ss`) into total seconds. */
 export function parseClockSeconds(str: string | null | undefined): number | null {
   const m = String(str || '').match(/(\d+):(\d{2})(?::(\d{2}))?/);
   if (!m) return null;
@@ -56,9 +64,7 @@ function matchClockSplit(rawText: string): [string, string] | null {
   return m ? [m[1], m[2]] : null;
 }
 
-/**
- * Formats a duration in seconds as `m:ss` or `h:mm:ss`.
- */
+/** Formats a duration in seconds as `m:ss` or `h:mm:ss`. */
 export function formatClockTime(totalSeconds: number): string {
   const seconds = Math.max(0, Math.floor(totalSeconds));
   const hours = Math.floor(seconds / 3600);
@@ -69,9 +75,7 @@ export function formatClockTime(totalSeconds: number): string {
   return hours > 0 ? `${hours}:${mm}:${ss}` : `${mm}:${ss}`;
 }
 
-/**
- * Computes the formatted remaining-time label (`-m:ss` or `-h:mm:ss`) for the player bar.
- */
+/** Computes the formatted remaining-time label (`-m:ss` or `-h:mm:ss`) for the player bar. */
 export function computeRemainingText(
   rawText: string,
   durationSec: number,
@@ -90,9 +94,7 @@ export function computeRemainingText(
   return `-${formatClockTime(secondsLeft)}`;
 }
 
-/**
- * Formats a combined elapsed/duration fallback label by inserting `• -remaining`.
- */
+/** Formats a combined elapsed/duration fallback label by inserting `• -remaining`. */
 export function formatRemainingLabel(
   rawText: string,
   durationSec: number,
@@ -111,9 +113,7 @@ export function formatRemainingLabel(
   return `${prefix.trim()}${META_SEPARATOR}${rem}`;
 }
 
-/**
- * Resolves the active picture quality label from the YouTube player API with a video-dimension fallback.
- */
+/** Resolves the active picture quality label from the YouTube player API with a video-dimension fallback. */
 export function readActiveQualityLabel(
   player?: Pick<YtPlayerElement, 'getPlaybackQualityLabel'> | null,
   video?: Pick<HTMLVideoElement, 'videoWidth' | 'videoHeight'> | null
@@ -129,9 +129,7 @@ export function readActiveQualityLabel(
   return shortEdge > 0 ? `${shortEdge}p` : null;
 }
 
-/**
- * Formats the right-side player bar duration label with non-default playback speed and picture quality.
- */
+/** Formats the right-side player bar duration label with non-default playback speed and picture quality. */
 export function formatDurationLabel(
   rawText: string,
   playbackRate: number,
@@ -238,9 +236,7 @@ function resolveRemainingAttrTarget(elapsedEl: HTMLElement): {
 
 let playerBarInfoInstalled = false;
 
-/**
- * Installs remaining-time (`• -m:ss`) and metadata display on the Watch player bar, updating only while visible.
- */
+/** Installs remaining-time (`• -m:ss`) and metadata display on the Watch player bar, updating only while visible. */
 export function installPlayerBarInfo(): () => void {
   if (playerBarInfoInstalled || typeof window === 'undefined' || typeof document === 'undefined') return NOOP;
   playerBarInfoInstalled = true;
@@ -334,6 +330,8 @@ export function installPlayerBarInfo(): () => void {
 
     const render = (bar: Element, video: HTMLVideoElement): boolean => {
       const elapsedTarget = getElapsedTarget(bar);
+      // Live streams have infinite duration, so there is no remaining time — clear any
+      // stale label left over from the previous VOD instead of rendering nonsense.
       if (video.duration === Number.POSITIVE_INFINITY) {
         desiredElapsed = null;
         desiredRemaining = null;
@@ -413,6 +411,7 @@ export function installPlayerBarInfo(): () => void {
     function scheduleRender(e?: Event): void {
       if (signal.aborted) return;
       if (e?.type !== 'timeupdate') {
+        // Non-timeupdate events (seek, rate change, resize) force a render even within the same second.
         pendingForceRender = true;
       }
       if (pendingApply) return;

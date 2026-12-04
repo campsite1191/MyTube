@@ -1,3 +1,10 @@
+/**
+ * Trims YouTube TV's auto-translate captions menu down to the languages the user reads.
+ *
+ * The stock menu lists every auto-translate target language; this module rewrites the
+ * menu items in the InnerTube payload to only English and Hindi, reusing the existing
+ * rows when present so the currently-checked language keeps its checked state.
+ */
 import { readRecordPath } from '../utils/type-guards.ts';
 
 export interface SubtitleLanguageDescriptor {
@@ -5,6 +12,7 @@ export interface SubtitleLanguageDescriptor {
   name: string;
 }
 
+/** The auto-translate languages kept in the menu (English + Hindi); the default for `filterAutoTranslateLanguages`. */
 export const ALLOWED_SUBTITLE_LANGUAGES: readonly SubtitleLanguageDescriptor[] = [
   { code: 'en', name: 'English' },
   { code: 'hi', name: 'Hindi' },
@@ -22,15 +30,18 @@ function extractTranslationLanguage(item: unknown): { languageCode?: string; lan
     if (!translationLanguage) continue;
 
     return {
-      languageCode:
-        typeof translationLanguage.languageCode === 'string' ? translationLanguage.languageCode : undefined,
-      languageName:
-        typeof translationLanguage.languageName === 'string' ? translationLanguage.languageName : undefined,
+      languageCode: typeof translationLanguage.languageCode === 'string' ? translationLanguage.languageCode : undefined,
+      languageName: typeof translationLanguage.languageName === 'string' ? translationLanguage.languageName : undefined,
     };
   }
   return null;
 }
 
+/**
+ * Finds the existing menu row for a language (matched by code or display name), if any.
+ * Reusing the row — instead of always building a fresh one — preserves its checked
+ * (`RADIO_BUTTON_CHECKED`) state when that language is currently active.
+ */
 function findExistingLanguageItem(
   items: readonly Record<string, unknown>[],
   languageCode: string,
@@ -42,6 +53,12 @@ function findExistingLanguageItem(
   });
 }
 
+/**
+ * Builds a fresh auto-translate menu row for `languageCode`/`languageName`, shaped exactly
+ * like YouTube's own rows: select the translation track, reopen the captions-language
+ * overlay, then pop the popup. Starts unchecked; the caller reuses an existing row when
+ * one is available so the checked state survives.
+ */
 export function createAutoTranslateLanguageOption(languageCode: string, languageName: string): Record<string, unknown> {
   return {
     compactLinkRenderer: {
@@ -96,6 +113,11 @@ function isCheckedLanguageItem(item: Record<string, unknown> | undefined): boole
   return readRecordPath(item, 'compactLinkRenderer', 'secondaryIcon')?.iconType === 'RADIO_BUTTON_CHECKED';
 }
 
+/**
+ * Finds the auto-translate menu's item list inside an `openPopupAction` command, or null
+ * when the command opens a different overlay. The list is nested deep in the overlay
+ * renderer tree, hence the long path.
+ */
 function getAutoTranslateMenuList(command: unknown): Record<string, unknown> | null {
   const openPopup = readRecordPath(command, 'openPopupAction');
   if (openPopup?.uniqueId !== 'CLIENT_OVERLAY_TYPE_CAPTIONS_AUTO_TRANSLATE') return null;
@@ -113,6 +135,11 @@ function getAutoTranslateMenuList(command: unknown): Record<string, unknown> | n
   return Array.isArray(list?.items) ? list : null;
 }
 
+/**
+ * Rewrites the auto-translate menu inside `command` to the allowed languages, then repairs
+ * `selectedIndex`: it must point at the checked row, and — since the list just shrank — it
+ * is clamped back into range when it pointed past the end. Returns true when the menu changed.
+ */
 export function patchAutoTranslateCommand(command: unknown): boolean {
   const list = getAutoTranslateMenuList(command);
   if (!list) return false;

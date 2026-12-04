@@ -1,3 +1,11 @@
+/**
+ * DeArrow (crowdsourced clickbait-free titles/thumbnails) for the TV feed and Shorts.
+ *
+ * Fetches replacement branding from sponsor.ajay.app by SHA-256 hash prefix (privacy:
+ * the server never learns the exact videoId), applies the highest-voted non-original
+ * title/thumbnail to the InnerTube payload, and patches already-mounted tiles in the DOM.
+ * Feed fetches are concurrency-limited and navigation-aware; off-screen tiles defer to idle time.
+ */
 import pLimit from 'p-limit';
 import { scheduleIdleWork } from '../core/idle-scheduler.ts';
 import { NOOP, observeShortsPage, onNavigation } from '../core/lifecycle.ts';
@@ -12,6 +20,7 @@ import { VIDEO_ID_RE } from '../utils/innertube-ast.ts';
 import { extractShortsVideoId } from './shorts-metadata.ts';
 import { computeSha256HexPrefix } from './sponsorblock.ts';
 
+/** Max concurrent branding fetches, so a feed of tiles can't flood the API. */
 const MAX_DEARROW_CONCURRENCY = 6;
 
 /**
@@ -22,6 +31,7 @@ const MAX_DEARROW_CONCURRENCY = 6;
  */
 const DEARROW_VISIBLE_BATCH = 12;
 
+/** One DeArrow entry as returned by the branding API (titles and thumbnails share the voting shape). */
 interface DeArrowTitleEntry {
   title: string;
   votes: number;
@@ -36,11 +46,13 @@ interface DeArrowThumbnailEntry {
   original?: boolean;
 }
 
+/** Raw DeArrow branding response for one video, keyed by videoId in the API's hash-prefix map. */
 export interface DeArrowBrandingResponse {
   titles?: DeArrowTitleEntry[];
   thumbnails?: DeArrowThumbnailEntry[];
 }
 
+/** The winning DeArrow title/thumbnail for a video; either field may be null when unvoted. */
 export interface ResolvedDeArrowBranding {
   title: string | null;
   timestamp: number | null;
@@ -52,6 +64,11 @@ const deArrowLimit = pLimit(MAX_DEARROW_CONCURRENCY);
 const inFlightDeArrow = new Map<string, Promise<ResolvedDeArrowBranding | null>>();
 let activeNavigationController = new AbortController();
 
+/**
+ * Picks the winning entry: locked entries always beat unlocked ones, then highest votes.
+ * Unlocked entries with negative votes are skipped (community-rejected), but a locked
+ * entry wins even with negative votes — a lock means a moderator overruled the vote.
+ */
 export function selectHighestVotedEntry<T extends { votes: number; locked?: boolean }>(
   entries: readonly T[]
 ): T | null {
@@ -69,6 +86,12 @@ export function selectHighestVotedEntry<T extends { votes: number; locked?: bool
   return highestVotedEntry;
 }
 
+/**
+ * Writes a replacement title into a FormattedText node. YouTube uses three shapes for the
+ * same field across renderers (`simpleText`, `runs`, and `content` on lockup titles), so
+ * the write targets whichever shape is present; `preferContentProperty` is for lockup
+ * titles, whose `content` field is what the renderer actually displays.
+ */
 function setFormattedTitle(
   titleContainer: FormattedText | undefined,
   replacementTitle: string,
@@ -88,6 +111,11 @@ function setFormattedTitle(
   }
 }
 
+/**
+ * Patches already-mounted tiles in the live DOM. Tiles are matched by the videoId embedded
+ * in the thumbnail's inline style URL — the mounted DOM carries no videoId attribute, so
+ * the style URL is the only reliable join key.
+ */
 function applyMountedDeArrowDom(videoId: string, title: string | null, thumbnailUrl: string | null): void {
   if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
   if (!VIDEO_ID_RE.test(videoId)) return;
@@ -225,6 +253,7 @@ export async function applyDeArrowBranding(items: FeedItem[]): Promise<void> {
   await Promise.all(immediate);
 }
 
+/** Applies resolved branding to one feed item's payload and, when asked, to its mounted tile. */
 function applyResolvedDeArrowToItem(
   entry: FeedItem,
   videoId: string,
@@ -250,6 +279,10 @@ function applyResolvedDeArrowToItem(
   }
 }
 
+/**
+ * Resolves `branding` and applies it to one feed item (payload + mounted DOM by default).
+ * No-op when the branding resolves to nothing, so callers can pass unvoted responses blindly.
+ */
 export function applyDeArrowBrandingToItem(
   entry: FeedItem,
   videoId: string,
@@ -270,6 +303,10 @@ export function abortPendingDeArrowRequests(): void {
   pendingDomUpdates.clear();
 }
 
+/**
+ * Fetches branding for one video, deduped: concurrent callers for the same videoId share
+ * one in-flight request, and the entry is removed in `finally` so a failed fetch can retry.
+ */
 function fetchBrandingForVideo(videoId: string, controller: AbortController): Promise<ResolvedDeArrowBranding | null> {
   const pending = inFlightDeArrow.get(videoId);
   if (pending) return pending;

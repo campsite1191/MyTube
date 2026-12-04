@@ -12,9 +12,8 @@ function readOptionCode(item: Record<string, unknown> | undefined): string | und
   const renderer = item?.compactLinkRenderer as Record<string, unknown> | undefined;
   const serviceEndpoint = renderer?.serviceEndpoint as Record<string, unknown> | undefined;
   const executor = serviceEndpoint?.commandExecutorCommand as { commands?: Array<Record<string, unknown>> } | undefined;
-  const selectCmd = executor?.commands?.find(
-    (command) => command.selectSubtitlesTrackCommand !== undefined
-  )?.selectSubtitlesTrackCommand as { translationLanguage?: { languageCode?: string } } | undefined;
+  const selectCmd = executor?.commands?.find((command) => command.selectSubtitlesTrackCommand !== undefined)
+    ?.selectSubtitlesTrackCommand as { translationLanguage?: { languageCode?: string } } | undefined;
   return selectCmd?.translationLanguage?.languageCode;
 }
 
@@ -103,10 +102,7 @@ describe('filterAutoTranslateLanguages', () => {
     ).commandExecutorCommand as { commands: unknown[] };
     executor.commands = [executor.commands[1], executor.commands[2], executor.commands[0]];
 
-    const items: Record<string, unknown>[] = [
-      createAutoTranslateLanguageOption('de', 'German'),
-      existingHindi,
-    ];
+    const items: Record<string, unknown>[] = [createAutoTranslateLanguageOption('de', 'German'), existingHindi];
 
     assert.equal(filterAutoTranslateLanguages(items), true);
     assert.equal(items.length, 2);

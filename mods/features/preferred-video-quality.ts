@@ -1,3 +1,13 @@
+/**
+ * Preferred video quality: seeds 2160p and locks it once per video.
+ *
+ * Seeds YouTube's `yt-player-quality` storage to 2160p (and Stable Volume / DRC to OFF)
+ * so playback starts at the target tier natively, then locks `setPlaybackQualityRange`
+ * to min=max=2160p once per Watch session and once per Short. At most one lock per
+ * session: re-applying the range triggers an MSE reload that seeks back to 0. Shorts have
+ * no Watch session, so they are tracked separately via route navigation; home inline
+ * previews are deliberately untouched (2160p decode for a thumbnail-sized preview is pure cost).
+ */
 import { NOOP, onAbort, onNavigation, onWatchSession } from '../core/lifecycle.ts';
 import { onPlayer } from '../core/player-observer.ts';
 import type { YtPlayerStateObject, YtQualityData } from '../types/yttv.ts';
@@ -13,6 +23,7 @@ const PLAYER_DRC_EXPIRY_MS = 31_536_000_000;
 const TARGET_VIDEO_HEIGHT = 2160;
 const TARGET_QUALITY_ID = 'hd2160';
 
+/** Minimal player surface the quality controller needs; structural so tests can pass fakes. */
 export interface QualityControllablePlayer {
   addEventListener: (
     type: string,
@@ -27,6 +38,7 @@ export interface QualityControllablePlayer {
   setPlaybackQualityRange?: (minQuality: string, maxQuality: string) => void;
 }
 
+/** Handle returned by `attachPreferredQualityController`: drive it from state changes, or dispose it early. */
 export interface PreferredQualityController {
   handleStateChange: () => void;
   applyQuality: () => boolean;
@@ -134,12 +146,21 @@ export function seedPreferredAudioStorage(): boolean {
   }
 }
 
+/**
+ * Parses the height (e.g. `2160`) out of a quality label such as `"2160p"` or `"2160p60"`.
+ * Returns 0 for unparseable labels (`"Auto"`, empty) so callers can treat them as "no concrete resolution".
+ */
 export function parseResolutionHeight(label: string | null | undefined): number {
   if (!label || typeof label !== 'string') return 0;
   const parsedHeight = Number.parseInt(label, 10);
   return Number.isFinite(parsedHeight) && parsedHeight > 0 ? parsedHeight : 0;
 }
 
+/**
+ * Picks the quality id to lock: exact 2160p when offered, else the highest tier at or
+ * below 2160p, else the lowest tier above it. Falls back to the 2160p id when the player
+ * reports no concrete resolutions yet — the caller retries once real data arrives.
+ */
 export function selectPlaybackQuality(availableQualities: readonly YtQualityData[] | null | undefined): string {
   if (!availableQualities || availableQualities.length === 0) return TARGET_QUALITY_ID;
 
@@ -173,6 +194,12 @@ export function selectPlaybackQuality(availableQualities: readonly YtQualityData
   return ((highestBelowTarget ?? lowestAboveTarget) as ResolutionCandidate).quality;
 }
 
+/**
+ * Locks the player to the selected quality via `setPlaybackQualityRange(min, max)` with
+ * min == max. Returns false when the player can't be ranged or the call throws; true
+ * also when the target is already active (skipping the call avoids YouTube's unconditional
+ * MSE reload on a redundant range set).
+ */
 export function applyPreferredQualityToPlayer(player: QualityControllablePlayer): boolean {
   if (!player.setPlaybackQualityRange) return false;
 
@@ -190,6 +217,14 @@ export function applyPreferredQualityToPlayer(player: QualityControllablePlayer)
   }
 }
 
+/**
+ * Attaches a one-shot quality lock to `player`: on the first state change where the
+ * player is (or will be) playing with concrete resolutions available, applies the lock
+ * and disposes itself. When `expectedVideoId` is given, state changes for a different
+ * video are ignored — `getVideoData()` can briefly return the previous Short's id on a
+ * swipe, so the controller stays armed and retries on the next state change instead of
+ * locking the wrong video. Disposes on `signal` abort.
+ */
 export function attachPreferredQualityController(
   player: QualityControllablePlayer,
   signal?: AbortSignal,
@@ -273,6 +308,10 @@ export function extractShortsVideoId(route: string | null | undefined): string |
   return id ? id : null;
 }
 
+/**
+ * Reads the active Shorts video id from the URL: the hash route (`#/shorts/<id>`) first,
+ * then the pathname (`/shorts/<id>`) when there is no hash. Returns null outside Shorts.
+ */
 export function getActiveShortsVideoId(): string | null {
   if (typeof window === 'undefined') return null;
   const hash = window.location?.hash;
