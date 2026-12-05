@@ -554,10 +554,10 @@ describe('disableAutoCaptionsInPayload', () => {
 
     disableAutoCaptionsInPayload(payload);
     const tl = (payload['captions'] as Record<string, Record<string, unknown>>)['playerCaptionsTracklistRenderer'];
-    assert.equal(tl?['captionsInitialState'], 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED');
-    const track = (tl?['audioTracks'] as Array<Record<string, unknown>> | undefined)?.[0];
-    assert.equal(track?['visibility'], 'OFF');
-    assert.equal(track?['hasDefaultTrack'], false);
+    assert.equal(tl?.['captionsInitialState'], 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED');
+    const track = (tl?.['audioTracks'] as Array<Record<string, unknown>> | undefined)?.[0];
+    assert.equal(track?.['visibility'], 'OFF');
+    assert.equal(track?.['hasDefaultTrack'], false);
     assert.equal('defaultCaptionTrackIndex' in (track ?? {}), false);
 
     // Non-array audioTracks, null track entries, playerResponse captions, and missing captions are handled safely.

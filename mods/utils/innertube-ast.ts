@@ -89,7 +89,7 @@ export function readFormattedText(node: unknown): string {
     const attributed = readFormattedText(node['attributedString']);
     if (attributed) return attributed;
   }
-  const accessLabel = readRecordPath(node, 'accessibility', 'accessibilityData')?['label'];
+  const accessLabel = readRecordPath(node, 'accessibility', 'accessibilityData')?.['label'];
   return typeof accessLabel === 'string' ? accessLabel : '';
 }
 
@@ -114,8 +114,8 @@ export function extractItemChannelName(item: FeedItem | null | undefined): strin
 
   if (target.tileRenderer) {
     const lines = target.tileRenderer.metadata?.tileMetadataRenderer?.lines;
-    const lineItems = readRecordPath(Array.isArray(lines) ? lines[0] : undefined, 'lineRenderer')?['items'];
-    return firstNonEmptyText(lineItems, (entry) => readRecordPath(entry, 'lineItemRenderer')?['text']);
+    const lineItems = readRecordPath(Array.isArray(lines) ? lines[0] : undefined, 'lineRenderer')?.['items'];
+    return firstNonEmptyText(lineItems, (entry) => readRecordPath(entry, 'lineItemRenderer')?.['text']);
   }
 
   const contentMeta = readRecordPath(
@@ -123,7 +123,7 @@ export function extractItemChannelName(item: FeedItem | null | undefined): strin
     'metadata',
     'contentMetadataViewModel'
   );
-  const rows = Array.isArray(contentMeta?['metadataRows']) ? contentMeta['metadataRows'] : undefined;
+  const rows = Array.isArray(contentMeta?.['metadataRows']) ? contentMeta['metadataRows'] : undefined;
   const parts = isRecord(rows?.[0]) ? rows[0]['metadataParts'] : undefined;
   return firstNonEmptyText(parts, (entry) => entry['text']);
 }
@@ -139,7 +139,7 @@ export function getExistingMenuItemLists(item: FeedItem | null | undefined): Arr
   const collectMenuItems = (command: unknown): void => {
     walkCommands(command, (cmd) => {
       const menuRenderer = readRecordPath(cmd, 'showMenuCommand', 'menu', 'menuRenderer');
-      if (Array.isArray(menuRenderer?['items'])) {
+      if (Array.isArray(menuRenderer?.['items'])) {
         lists.push(menuRenderer['items'] as Array<Record<string, unknown>>);
       }
       return false;
@@ -148,7 +148,7 @@ export function getExistingMenuItemLists(item: FeedItem | null | undefined): Arr
 
   if (target.tileRenderer) {
     const tileMenuRenderer = readRecordPath(target.tileRenderer.menu, 'menuRenderer');
-    if (Array.isArray(tileMenuRenderer?['items'])) {
+    if (Array.isArray(tileMenuRenderer?.['items'])) {
       lists.push(tileMenuRenderer['items'] as Array<Record<string, unknown>>);
     }
     collectMenuItems(target.tileRenderer.onLongPressCommand);
@@ -157,7 +157,7 @@ export function getExistingMenuItemLists(item: FeedItem | null | undefined): Arr
     // from the long-press command — collect it too, so the menu is cleaned
     // and a missing showMenuCommand can be synthesised for it.
     const lockupMenuRenderer = readRecordPath(target.lockupViewModel['menu'], 'menuRenderer');
-    if (Array.isArray(lockupMenuRenderer?['items'])) {
+    if (Array.isArray(lockupMenuRenderer?.['items'])) {
       lists.push(lockupMenuRenderer['items'] as Array<Record<string, unknown>>);
     }
     collectMenuItems(target.lockupViewModel.rendererContext?.commandContext?.onLongPress);
@@ -179,11 +179,11 @@ export function getExistingMenuItemLists(item: FeedItem | null | undefined): Arr
 export function extractCustomAction(cmd: unknown): CustomActionPayload | null {
   if (!isRecord(cmd)) return null;
   const direct = isRecord(cmd['customAction']) ? cmd['customAction'] : undefined;
-  if (typeof direct?['action'] === 'string') return { action: direct['action'], parameters: direct['parameters'] };
+  if (typeof direct?.['action'] === 'string') return { action: direct['action'], parameters: direct['parameters'] };
 
   for (const wrapperKey of ['signalAction', 'showEngagementPanelEndpoint', 'playlistEditEndpoint'] as const) {
     const nested = readRecordPath(cmd, wrapperKey, 'customAction');
-    if (typeof nested?['action'] === 'string') return { action: nested['action'], parameters: nested['parameters'] };
+    if (typeof nested?.['action'] === 'string') return { action: nested['action'], parameters: nested['parameters'] };
   }
   return null;
 }
@@ -212,6 +212,9 @@ export function isReportOrFeedbackText(text: unknown): boolean {
  */
 export function hasReportOrFeedbackEndpointNode(node: Record<string, unknown>): boolean {
   return Boolean(
-    node['getReportVideoFormEndpoint'] || node['getReportFormEndpoint'] || node['flagVideoEndpoint'] || node['sendFeedbackEndpoint']
+    node['getReportVideoFormEndpoint'] ||
+      node['getReportFormEndpoint'] ||
+      node['flagVideoEndpoint'] ||
+      node['sendFeedbackEndpoint']
   );
 }

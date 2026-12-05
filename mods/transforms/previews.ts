@@ -90,12 +90,12 @@ function extractWatchOrReelEndpoint(cmd: unknown): Record<string, unknown> | nul
   const found = findCommand(cmd, (node) => {
     const reelEp = readRecordPath(node, 'reelWatchEndpoint');
     const watchEp = readRecordPath(node, 'watchEndpoint');
-    return typeof reelEp?['videoId'] === 'string' || typeof watchEp?['videoId'] === 'string';
+    return typeof reelEp?.['videoId'] === 'string' || typeof watchEp?.['videoId'] === 'string';
   });
   if (!found) return null;
   const reelEp = readRecordPath(found, 'reelWatchEndpoint');
   const watchEp = readRecordPath(found, 'watchEndpoint');
-  if (typeof reelEp?['videoId'] === 'string') {
+  if (typeof reelEp?.['videoId'] === 'string') {
     return { watchEndpoint: { videoId: reelEp['videoId'] } };
   }
   // The findCommand predicate above guarantees watchEp carries a string videoId here,
@@ -170,7 +170,7 @@ export function addPreviews(items: FeedItem[], shouldInject = true): void {
     if (!item) continue;
 
     const masthead = readRecordPath(item, 'tvMastheadRenderer');
-    if (Array.isArray(masthead?['companionVideos'])) {
+    if (Array.isArray(masthead?.['companionVideos'])) {
       addPreviews(masthead['companionVideos'] as FeedItem[], allowInject);
     }
 
@@ -180,9 +180,14 @@ export function addPreviews(items: FeedItem[], shouldInject = true): void {
         stripInlinePreviewCommands(slv['onFocusCommand']);
         continue;
       }
-      injectPreviewIfMissing(findAndTuneFocusPlayback(slv['onFocusCommand']), slv['onTap'], slv['onFocusCommand'], (cmd) => {
-        slv['onFocusCommand'] = cmd;
-      });
+      injectPreviewIfMissing(
+        findAndTuneFocusPlayback(slv['onFocusCommand']),
+        slv['onTap'],
+        slv['onFocusCommand'],
+        (cmd) => {
+          slv['onFocusCommand'] = cmd;
+        }
+      );
       continue;
     }
 
@@ -191,18 +196,23 @@ export function addPreviews(items: FeedItem[], shouldInject = true): void {
       const lvCmdCtx = readRecordPath(lv, 'rendererContext', 'commandContext');
       const itemPlayback = readRecordPath(lv, 'itemPlayback');
       if (!allowInject) {
-        stripInlinePreviewCommands(itemPlayback?['playbackCommand']);
-        stripInlinePreviewCommands(lvCmdCtx?['onFocus']);
+        stripInlinePreviewCommands(itemPlayback?.['playbackCommand']);
+        stripInlinePreviewCommands(lvCmdCtx?.['onFocus']);
         continue;
       }
-      const hasPlayback = findAndTuneFocusPlayback(itemPlayback?['playbackCommand']);
-      const hasOnFocus = findAndTuneFocusPlayback(lvCmdCtx?['onFocus']);
-      injectPreviewIfMissing(hasPlayback || hasOnFocus, lvCmdCtx?['onTap'], itemPlayback?['playbackCommand'], (cmd) => {
-        if (!isRecord(lv['itemPlayback'])) {
-          lv['itemPlayback'] = {};
+      const hasPlayback = findAndTuneFocusPlayback(itemPlayback?.['playbackCommand']);
+      const hasOnFocus = findAndTuneFocusPlayback(lvCmdCtx?.['onFocus']);
+      injectPreviewIfMissing(
+        hasPlayback || hasOnFocus,
+        lvCmdCtx?.['onTap'],
+        itemPlayback?.['playbackCommand'],
+        (cmd) => {
+          if (!isRecord(lv['itemPlayback'])) {
+            lv['itemPlayback'] = {};
+          }
+          (lv['itemPlayback'] as Record<string, unknown>)['playbackCommand'] = cmd;
         }
-        (lv['itemPlayback'] as Record<string, unknown>)['playbackCommand'] = cmd;
-      });
+      );
       continue;
     }
 

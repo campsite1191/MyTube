@@ -395,7 +395,7 @@ describe('Repository, CI workflow & module invariants', () => {
       scripts?: Record<string, string>;
     };
     assert.ok(pkg.scripts?.['lint:coverage'], 'package.json must define lint:coverage');
-    assert.ok(pkg.scripts?['lint']?.includes('lint:coverage'), 'package.json lint script must invoke lint:coverage');
+    assert.ok(pkg.scripts?.['lint']?.includes('lint:coverage'), 'package.json lint script must invoke lint:coverage');
 
     for (const wf of ['lint_js.yml', 'build_apk.yml', 'hotswap_js.yml']) {
       const yml = fs.readFileSync(path.join(ROOT_DIR, '.github', 'workflows', wf), 'utf8');

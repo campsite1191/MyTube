@@ -42,7 +42,7 @@ function getGuideItemId(entry: GuideEntryRendererData | null | undefined): strin
 export function transformGuideResponse(r: unknown): unknown {
   if (!isRecord(r) || !Array.isArray(r['items'])) return r;
   const firstEntry = isRecord(r['items'][0]) ? r['items'][0] : undefined;
-  const firstSection = isRecord(firstEntry?['guideSectionRenderer']) ? firstEntry['guideSectionRenderer'] : undefined;
+  const firstSection = isRecord(firstEntry?.['guideSectionRenderer']) ? firstEntry['guideSectionRenderer'] : undefined;
   if (!firstSection || !Array.isArray(firstSection['items'])) return r;
 
   const itemById = new Map<string, unknown>();

@@ -1222,13 +1222,16 @@ describe('shorts-metadata', () => {
       '420K views • 3 days ago'
     );
     assert.equal(
-      (shortsLockupCold.shortsLockupViewModel?['overlayMetadata'] as { secondaryText: { content: string } } | undefined)
-        ?.secondaryText.content,
+      (
+        shortsLockupCold.shortsLockupViewModel?.['overlayMetadata'] as
+          | { secondaryText: { content: string } }
+          | undefined
+      )?.secondaryText.content,
       '420K views • 3 days ago'
     );
     assert.equal(
       (
-        shortsLockupDirectTap.shortsLockupViewModel?['overlayMetadata'] as
+        shortsLockupDirectTap.shortsLockupViewModel?.['overlayMetadata'] as
           | {
               secondaryText: { content: string };
             }
@@ -1237,8 +1240,11 @@ describe('shorts-metadata', () => {
       '420K views • 3 days ago'
     );
     assert.equal(
-      (shortsLockupThumb.shortsLockupViewModel?['overlayMetadata'] as { secondaryText: { content: string } } | undefined)
-        ?.secondaryText.content,
+      (
+        shortsLockupThumb.shortsLockupViewModel?.['overlayMetadata'] as
+          | { secondaryText: { content: string } }
+          | undefined
+      )?.secondaryText.content,
       'Existing subtitle'
     );
 

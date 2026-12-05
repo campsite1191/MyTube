@@ -302,8 +302,9 @@ describe('fetchSponsorBlockSegments', () => {
     transformPlayerOverlays(nextPayload);
     transformTransportControls(nextPayload);
 
-    const timelyList = (nextPayload['playerOverlays'] as { playerOverlayRenderer: { timelyActionRenderers: unknown[] } })
-      .playerOverlayRenderer.timelyActionRenderers;
+    const timelyList = (
+      nextPayload['playerOverlays'] as { playerOverlayRenderer: { timelyActionRenderers: unknown[] } }
+    ).playerOverlayRenderer.timelyActionRenderers;
     const promotedList = (
       nextPayload['transportControls'] as { transportControlsRenderer: { promotedActions: unknown[] } }
     ).transportControlsRenderer.promotedActions;
@@ -880,7 +881,8 @@ describe('fetchSponsorBlockSegments', () => {
     mountTrack = true;
     for (const obs of observers.filter(
       (o) =>
-        o.target === globals['document'] || o.target === (globals['document'] as { documentElement: unknown }).documentElement
+        o.target === globals['document'] ||
+        o.target === (globals['document'] as { documentElement: unknown }).documentElement
     )) {
       obs.cb([]);
     }
@@ -1128,7 +1130,7 @@ describe('fetchSponsorBlockSegments', () => {
     const winListeners = new Map<string, Set<() => void>>();
     const observers: Array<{
       target: unknown;
-      options?: MutationObserverInit;
+      options?: MutationObserverInit | undefined;
       cb: (m: unknown[]) => void;
       disconnected: boolean;
     }> = [];
@@ -1174,7 +1176,7 @@ describe('fetchSponsorBlockSegments', () => {
     globals['MutationObserver'] = class {
       private readonly rec: {
         target: unknown;
-        options?: MutationObserverInit;
+        options?: MutationObserverInit | undefined;
         cb: (m: unknown[]) => void;
         disconnected: boolean;
       };

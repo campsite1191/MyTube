@@ -408,7 +408,7 @@ describe('addLongPress', () => {
     const noContentIdCmd = menuLockupNoContentId.lockupViewModel?.rendererContext?.commandContext?.onLongPress as
       | Record<string, unknown>
       | undefined;
-    assert.equal(noContentIdCmd?['showMenuCommand'], undefined);
+    assert.equal(noContentIdCmd?.['showMenuCommand'], undefined);
 
     // An existing showMenuCommand is left alone.
     assert.deepEqual(menuLockupHasShow.lockupViewModel?.rendererContext?.commandContext?.onLongPress, {

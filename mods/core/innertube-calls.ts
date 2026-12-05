@@ -130,17 +130,19 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
             'results',
             'results'
           );
-          const items = Array.isArray(innerResults?['contents']) ? innerResults['contents'] : undefined;
+          const items = Array.isArray(innerResults?.['contents']) ? innerResults['contents'] : undefined;
           if (!items) return;
 
           for (const section of items) {
             const sectionRenderer = readRecordPath(section, 'itemSectionRenderer');
-            const sectionContents = Array.isArray(sectionRenderer?['contents']) ? sectionRenderer['contents'] : undefined;
+            const sectionContents = Array.isArray(sectionRenderer?.['contents'])
+              ? sectionRenderer['contents']
+              : undefined;
             const metadataEntry = sectionContents?.find(
               (item) => isRecord(item) && isRecord(item['videoMetadataRenderer'])
             );
             const ownerRenderer = readRecordPath(metadataEntry, 'videoMetadataRenderer', 'owner', 'videoOwnerRenderer');
-            if (ownerRenderer?['navigationEndpoint']) {
+            if (ownerRenderer?.['navigationEndpoint']) {
               dispatchYttvCommand(ownerRenderer['navigationEndpoint']);
               return;
             }
@@ -205,7 +207,7 @@ async function fetchInnertube(path: string, payload: Record<string, unknown>): P
 export async function getFeedbackPanelTokens(panelId: string, params: string): Promise<string[]> {
   const response = await fetchInnertube('/youtubei/v1/get_panel', { panelId, params });
   const listVm = readRecordPath(response, 'content', 'engagementPanelSectionListRenderer', 'content', 'listViewModel');
-  const listItems = listVm?['listItems'];
+  const listItems = listVm?.['listItems'];
   if (!Array.isArray(listItems)) return [];
   const tokens: string[] = [];
   for (const item of listItems) {

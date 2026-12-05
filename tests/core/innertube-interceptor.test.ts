@@ -16,7 +16,7 @@ describe('innertube-interceptor hooks', () => {
     const prevJsonParse = JSON.parse;
     const prevResponseJson = Response.prototype.json;
 
-    const sentFetchRequests: Array<{ url: string; body?: string }> = [];
+    const sentFetchRequests: Array<{ url: string; body?: string | undefined }> = [];
     const sentXhrBodies: unknown[] = [];
     const transformedInputs: unknown[] = [];
 

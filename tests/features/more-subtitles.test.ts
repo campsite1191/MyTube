@@ -9,11 +9,14 @@ import {
 } from '../../mods/features/more-subtitles.ts';
 
 function readOptionCode(item: Record<string, unknown> | undefined): string | undefined {
-  const renderer = item?['compactLinkRenderer'] as Record<string, unknown> | undefined;
-  const serviceEndpoint = renderer?['serviceEndpoint'] as Record<string, unknown> | undefined;
-  const executor = serviceEndpoint?['commandExecutorCommand'] as { commands?: Array<Record<string, unknown>> } | undefined;
-  const selectCmd = executor?.commands?.find((command) => command['selectSubtitlesTrackCommand'] !== undefined)
-    ?['selectSubtitlesTrackCommand'] as { translationLanguage?: { languageCode?: string } } | undefined;
+  const renderer = item?.['compactLinkRenderer'] as Record<string, unknown> | undefined;
+  const serviceEndpoint = renderer?.['serviceEndpoint'] as Record<string, unknown> | undefined;
+  const executor = serviceEndpoint?.['commandExecutorCommand'] as
+    | { commands?: Array<Record<string, unknown>> }
+    | undefined;
+  const selectCmd = executor?.commands?.find((command) => command['selectSubtitlesTrackCommand'] !== undefined)?.[
+    'selectSubtitlesTrackCommand'
+  ] as { translationLanguage?: { languageCode?: string } } | undefined;
   return selectCmd?.translationLanguage?.languageCode;
 }
 

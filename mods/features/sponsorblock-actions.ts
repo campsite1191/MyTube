@@ -89,7 +89,7 @@ export function handleSponsorBlockSkipAction(params: Record<string, unknown> | u
   const video = document.querySelector('video');
   // Guard against malformed segment times: assigning a non-finite value to
   // currentTime throws in the browser, so only finite numbers seek.
-  if (video && typeof params?['time'] === 'number' && Number.isFinite(params['time'])) {
+  if (video && typeof params?.['time'] === 'number' && Number.isFinite(params['time'])) {
     video.currentTime = params['time'];
   }
 }

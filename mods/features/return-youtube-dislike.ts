@@ -364,7 +364,7 @@ export async function fetchDislikeCount(videoId: string, signal?: AbortSignal): 
   if (!videoId || signal?.aborted || typeof fetch !== 'function') return null;
   try {
     const resp = await fetch(`https://returnyoutubedislikeapi.com/Votes?videoId=${encodeURIComponent(videoId)}`, {
-      signal,
+      signal: signal ?? null,
     });
     if (!resp.ok || signal?.aborted) return null;
     const data = (await resp.json()) as { dislikes?: unknown } | null;

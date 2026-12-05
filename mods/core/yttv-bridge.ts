@@ -59,7 +59,11 @@ export function findResolveCommandHost(): YttvResolveCommandHost | null {
   const yttv = typeof window !== 'undefined' ? window._yttv : undefined;
   if (!yttv) return null;
   for (const entry of Object.values(yttv)) {
-    if (isObjectLike(entry) && isObjectLike(entry['instance']) && typeof entry['instance']['resolveCommand'] === 'function') {
+    if (
+      isObjectLike(entry) &&
+      isObjectLike(entry['instance']) &&
+      typeof entry['instance']['resolveCommand'] === 'function'
+    ) {
       return entry as unknown as YttvResolveCommandHost;
     }
   }

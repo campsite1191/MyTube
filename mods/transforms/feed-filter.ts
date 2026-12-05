@@ -136,7 +136,11 @@ function matchBadgeNode(node: unknown, depth = 0): boolean {
 
   const record = node as Record<string, unknown>;
   const rawStyle =
-    typeof record['style'] === 'string' ? record['style'] : typeof record['badgeStyle'] === 'string' ? record['badgeStyle'] : '';
+    typeof record['style'] === 'string'
+      ? record['style']
+      : typeof record['badgeStyle'] === 'string'
+        ? record['badgeStyle']
+        : '';
 
   if (isBlockedBadge(rawStyle, readBadgeNodeText(record))) {
     return true;
@@ -240,7 +244,7 @@ function collectFeedItemSignals(target: FeedItem): FeedItemSignals {
         visit(richContent, depth + 1, insideHeader, true, badgeRelevant);
       }
       const itemSection = readRecordPath(record, 'itemSectionRenderer');
-      if (Array.isArray(itemSection?['contents'])) {
+      if (Array.isArray(itemSection?.['contents'])) {
         for (const child of itemSection['contents']) {
           if (isRecord(child) && !isDirectMediaCard(child)) {
             visit(child, depth + 1, false, true, badgeRelevant);

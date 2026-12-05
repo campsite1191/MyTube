@@ -107,7 +107,7 @@ describe('DeArrow branding helpers', () => {
     const runsTile = createTileFeedItem({
       metadata: { tileMetadataRenderer: { title: { runs: [{ text: 'Clickbait!' }] } } },
     });
-    applyDeArrowBrandingToItem(runsTile.entry, 'vid1', { titles: branding.titles });
+    applyDeArrowBrandingToItem(runsTile.entry, 'vid1', branding.titles ? { titles: branding.titles } : {});
     assert.deepEqual(runsTile.tile.metadata?.tileMetadataRenderer?.title?.runs, [{ text: 'Clean Title' }]);
     assert.equal(runsTile.tile.header?.tileHeaderRenderer?.thumbnail?.thumbnails?.length, 1);
 

@@ -33,7 +33,7 @@ export interface QualityControllablePlayer {
   ) => void;
   removeEventListener?: (type: string, listener: EventListenerOrEventListenerObject) => void;
   getPlayerStateObject?: () => YtPlayerState | null | undefined;
-  getVideoData?: () => { video_id?: string } | null | undefined;
+  getVideoData?: (() => { video_id?: string | undefined }) | null | undefined;
   getPlaybackQuality?: () => string | null | undefined;
   getAvailableQualityData?: () => readonly YtQualityData[] | null | undefined;
   setPlaybackQualityRange?: (minQuality: string, maxQuality: string) => void;

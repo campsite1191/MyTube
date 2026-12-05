@@ -141,14 +141,14 @@ export async function fetchSponsorBlockSegments(
     categories: JSON.stringify(categories),
     actionTypes: JSON.stringify(SPONSORBLOCK_ACTION_TYPES),
   });
-  const resp = await fetch(`${SPONSORBLOCK_API_URL}/skipSegments/${videoHash}?${query}`, { signal });
+  const resp = await fetch(`${SPONSORBLOCK_API_URL}/skipSegments/${videoHash}?${query}`, { signal: signal ?? null });
   if (!resp.ok) return [];
 
   const results: unknown = await resp.json();
   const entry = Array.isArray(results)
     ? results.find((item): item is Record<string, unknown> => isRecord(item) && item['videoID'] === videoId)
     : undefined;
-  const rawSegments = entry?['segments'];
+  const rawSegments = entry?.['segments'];
   const segments = Array.isArray(rawSegments) ? rawSegments.filter(isValidSegment) : [];
   return segments
     .map((seg) => ({ ...seg, actionType: resolveSegmentActionType(seg) }))

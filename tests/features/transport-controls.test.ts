@@ -161,7 +161,8 @@ describe('transport-controls', () => {
     };
     transformTransportControls(payload);
     assert.deepEqual(
-      (payload['transportControls'] as { transportControlsRenderer: Record<string, unknown> }).transportControlsRenderer,
+      (payload['transportControls'] as { transportControlsRenderer: Record<string, unknown> })
+        .transportControlsRenderer,
       {
         actions: [],
         buttons: 'not-an-array',

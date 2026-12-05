@@ -135,7 +135,7 @@ function processShelvesSync(shelves: FeedItem[], shouldAddPreviews = true): void
 
     if (entry.shelfRenderer || entry['itemSectionRenderer'] || entry['richSectionRenderer']) {
       const isr = readRecordPath(entry, 'itemSectionRenderer');
-      const isrContents = Array.isArray(isr?['contents']) ? isr['contents'] : undefined;
+      const isrContents = Array.isArray(isr?.['contents']) ? isr['contents'] : undefined;
       const prevLen = isrContents ? isrContents.length : 0;
       processContentNodeSync(entry, shouldAddPreviews);
       if (isrContents && prevLen > 0 && isrContents.length === 0) {
@@ -175,12 +175,12 @@ function processContinuationItemsListSync(items: FeedItem[], shouldAddPreviews =
     if (!isRecord(entry)) continue;
     for (const key of ['sectionListContinuation', 'itemSectionContinuation', 'richGridContinuation'] as const) {
       const cont = readRecordPath(entry, key);
-      if (Array.isArray(cont?['contents'])) {
+      if (Array.isArray(cont?.['contents'])) {
         processShelvesSync(cont['contents'] as FeedItem[], shouldAddPreviews);
       }
     }
     const surfaceCont = readRecordPath(entry, 'tvSurfaceContentContinuation');
-    if (surfaceCont?['content']) {
+    if (surfaceCont?.['content']) {
       processBrowseContentSync(surfaceCont['content'], shouldAddPreviews);
     }
   }
@@ -190,18 +190,18 @@ function processBrowseActionsSync(actions: readonly unknown[], shouldAddPreviews
   for (const action of actions) {
     if (!isRecord(action)) continue;
     const reload = readRecordPath(action, 'reloadContinuationItemsCommand');
-    if (Array.isArray(reload?['continuationItems'])) {
+    if (Array.isArray(reload?.['continuationItems'])) {
       processContinuationItemsListSync(reload['continuationItems'] as FeedItem[], shouldAddPreviews);
     }
     const append = readRecordPath(action, 'appendContinuationItemsAction');
-    if (Array.isArray(append?['continuationItems'])) {
+    if (Array.isArray(append?.['continuationItems'])) {
       processContinuationItemsListSync(append['continuationItems'] as FeedItem[], shouldAddPreviews);
     }
     const operationsWrapper = readRecordPath(action, 'listMutationCommand', 'operations');
-    if (Array.isArray(operationsWrapper?['operations'])) {
+    if (Array.isArray(operationsWrapper?.['operations'])) {
       for (const op of operationsWrapper['operations']) {
         const insertSection = readRecordPath(op, 'insertItemSectionContent');
-        if (Array.isArray(insertSection?['contents'])) {
+        if (Array.isArray(insertSection?.['contents'])) {
           processShelvesSync(insertSection['contents'] as FeedItem[], shouldAddPreviews);
         }
       }
@@ -238,7 +238,7 @@ function isSubscriptionNavSection(tabs: readonly SubscriptionTab[]): boolean {
 }
 
 function processSecondaryNavSync(secondaryNav: Record<string, unknown> | undefined, shouldAddPreviews = true): void {
-  if (!Array.isArray(secondaryNav?['sections'])) return;
+  if (!Array.isArray(secondaryNav?.['sections'])) return;
   const seenTabs = new Set<string>();
   for (const rawSection of secondaryNav['sections']) {
     const section = readRecordPath(rawSection, 'tvSecondaryNavSectionRenderer');
@@ -273,7 +273,7 @@ function processBrowseContentSync(node: unknown, shouldAddPreviews = true): void
 
   for (const surfaceKey of ['tvSurfaceContentRenderer', 'tvSurfaceRenderer'] as const) {
     const surface = readRecordPath(node, surfaceKey);
-    if (surface?['content']) {
+    if (surface?.['content']) {
       processBrowseContentSync(surface['content'], shouldAddPreviews);
     }
   }
@@ -361,17 +361,18 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
       });
     }
 
-    if (r['adPlacements'] || r['playerAds'] || r['adSlots'] || r['entries'] || r['endscreen'] || r['messages'] || playerResponse) {
+    const adKeys = ['adPlacements', 'playerAds', 'adSlots', 'entries', 'endscreen', 'messages'] as const;
+    if (adKeys.some((key) => r[key]) || playerResponse) {
       runStage('stripPlayerNoise', () => {
         stripPlayerNoise(r);
         if (playerResponse) stripPlayerNoise(playerResponse);
       });
     }
 
-    if (r['streamingData'] || playerResponse?['streamingData']) {
+    if (r['streamingData'] || playerResponse?.['streamingData']) {
       runStage('streamingFormats', () => {
         const streamingData = readRecordPath(r, 'streamingData') ?? readRecordPath(playerResponse, 'streamingData');
-        if (Array.isArray(streamingData?['adaptiveFormats'])) {
+        if (Array.isArray(streamingData?.['adaptiveFormats'])) {
           streamingData['adaptiveFormats'] = filterStreamingFormats(
             streamingData['adaptiveFormats'] as StreamingFormatEntry[]
           );
@@ -380,7 +381,7 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
       });
     }
 
-    if (r['captions'] || playerResponse?['captions']) {
+    if (r['captions'] || playerResponse?.['captions']) {
       runStage('disableAutoCaptions', () => disableAutoCaptionsInPayload(r));
     }
 
@@ -391,9 +392,8 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
     }
 
     const contents = readRecordPath(r, 'contents');
-    const isWatchNextPayload = Boolean(
-      contents?['singleColumnWatchNextResults'] || r['playerOverlays'] || r['transportControls'] || r['overlay']
-    );
+    const isWatchNextPayload =
+      contents?.['singleColumnWatchNextResults'] || r['playerOverlays'] || r['transportControls'] || r['overlay'];
     // Previews are browse-only: on a watch page they'd fight the player, and
     // on the playback page the video is already playing.
     const allowPreviews = !isWatchNextPayload && !isPlaybackPageActive();
@@ -405,11 +405,11 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
         if (tvBrowseInner) processBrowseContentSync(tvBrowseInner, allowPreviews);
         processSecondaryNavSync(readRecordPath(tvBrowseInner, 'tvSecondaryNavRenderer') ?? undefined, allowPreviews);
 
-        const singleColTabs = readRecordPath(contents, 'singleColumnBrowseResultsRenderer')?['tabs'];
+        const singleColTabs = readRecordPath(contents, 'singleColumnBrowseResultsRenderer')?.['tabs'];
         if (Array.isArray(singleColTabs)) {
           for (const tab of singleColTabs) {
             const tabRenderer = readRecordPath(tab, 'tabRenderer');
-            if (tabRenderer?['content']) processBrowseContentSync(tabRenderer['content'], allowPreviews);
+            if (tabRenderer?.['content']) processBrowseContentSync(tabRenderer['content'], allowPreviews);
           }
         }
       });
@@ -428,34 +428,34 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
       runStage('continuationContents', () => {
         for (const key of ['sectionListContinuation', 'itemSectionContinuation', 'richGridContinuation'] as const) {
           const listCont = readRecordPath(cont, key);
-          if (Array.isArray(listCont?['contents'])) processShelvesSync(listCont['contents'] as FeedItem[], allowPreviews);
+          if (Array.isArray(listCont?.['contents']))
+            processShelvesSync(listCont['contents'] as FeedItem[], allowPreviews);
         }
         const horizCont = readRecordPath(cont, 'horizontalListContinuation');
-        if (Array.isArray(horizCont?['items'])) {
+        if (horizCont && Array.isArray(horizCont['items'])) {
           horizCont['items'] = processItemsListSync(horizCont['items'] as FeedItem[], allowPreviews);
         }
         const gridCont = readRecordPath(cont, 'gridContinuation');
-        if (Array.isArray(gridCont?['items'])) {
+        if (gridCont && Array.isArray(gridCont['items'])) {
           gridCont['items'] = processItemsListSync(gridCont['items'] as FeedItem[], allowPreviews);
         }
         const surfaceCont = readRecordPath(cont, 'tvSurfaceContentContinuation');
-        if (surfaceCont?['content']) processBrowseContentSync(surfaceCont['content'], allowPreviews);
+        if (surfaceCont?.['content']) processBrowseContentSync(surfaceCont['content'], allowPreviews);
       });
     }
 
+    const browseKeys = [
+      'onResponseReceivedActions',
+      'onResponseReceivedCommands',
+      'onResponseReceivedEndpoints',
+    ] as const;
     if (
-      Array.isArray(r['onResponseReceivedActions']) ||
-      Array.isArray(r['onResponseReceivedCommands']) ||
-      Array.isArray(r['onResponseReceivedEndpoints']) ||
+      browseKeys.some((key) => Array.isArray(r[key])) ||
       isRecord(r['onResponseReceivedCommand']) ||
       isRecord(r['listMutationCommand'])
     ) {
       runStage('browseActions', () => {
-        for (const actionsKey of [
-          'onResponseReceivedActions',
-          'onResponseReceivedCommands',
-          'onResponseReceivedEndpoints',
-        ] as const) {
+        for (const actionsKey of browseKeys) {
           if (Array.isArray(r[actionsKey])) processBrowseActionsSync(r[actionsKey], allowPreviews);
         }
         if (isRecord(r['onResponseReceivedCommand']))

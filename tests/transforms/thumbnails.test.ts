@@ -14,7 +14,10 @@ import {
 } from '../../mods/transforms/thumbnails.ts';
 import type { FeedItem, LockupViewModel, Thumbnail, TileRenderer } from '../../mods/types/innertube.ts';
 
-function createTileFeedItem(overrides: Partial<TileRenderer> = {}): {
+/** Renderer fixtures deliberately pass `undefined` to exercise missing-field fallbacks. */
+type Overrides<T> = { [K in keyof T]?: T[K] | undefined };
+
+function createTileFeedItem(overrides: Overrides<TileRenderer> = {}): {
   entry: FeedItem;
   tile: TileRenderer;
 } {
@@ -36,13 +39,13 @@ function createTileFeedItem(overrides: Partial<TileRenderer> = {}): {
     onSelectCommand: {
       watchEndpoint: { videoId: 'vid1' },
     },
-    ...overrides,
+    ...(overrides as Partial<TileRenderer>),
   };
 
   return { entry: { tileRenderer: tile }, tile };
 }
 
-function createLockupFeedItem(overrides: Partial<LockupViewModel> = {}): {
+function createLockupFeedItem(overrides: Overrides<LockupViewModel> = {}): {
   entry: FeedItem;
   lockup: LockupViewModel;
 } {
@@ -61,7 +64,7 @@ function createLockupFeedItem(overrides: Partial<LockupViewModel> = {}): {
         title: { content: 'Original Lockup Title' },
       },
     },
-    ...overrides,
+    ...(overrides as Partial<LockupViewModel>),
   };
 
   return { entry: { lockupViewModel: lockup }, lockup };

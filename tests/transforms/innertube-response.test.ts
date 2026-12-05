@@ -397,7 +397,7 @@ describe('innertube-response synchronous transforms', () => {
       pivotContents[0] as { shelfRenderer?: { content?: { items?: Array<Record<string, unknown>> } } }
     )?.shelfRenderer?.content?.items;
     assert.equal(pivotItems?.length, 1);
-    assert.equal((pivotItems?.[0]?['tileRenderer'] as Record<string, unknown>)?['onFocusCommand'], undefined);
+    assert.equal((pivotItems?.[0]?.['tileRenderer'] as Record<string, unknown>)?.['onFocusCommand'], undefined);
 
     assert.equal(payload.continuationContents.sectionListContinuation.contents.length, 1);
     assert.equal(payload.continuationContents.horizontalListContinuation.items.length, 1);
@@ -764,7 +764,7 @@ describe('innertube-response synchronous transforms', () => {
       replaceEnclosingAction?: Record<string, unknown>;
     }>;
     assert.equal('item' in (actions[2]?.replaceEnclosingAction ?? {}), false);
-    assert.ok(actions[3]?.replaceEnclosingAction?['item']);
+    assert.ok(actions[3]?.replaceEnclosingAction?.['item']);
 
     // Browse payloads do not invoke injectChapters on feed frameworkUpdates; videoDetails payloads do.
     let browseFwRead = false;
@@ -813,8 +813,10 @@ describe('innertube-response synchronous transforms', () => {
       // disableAutoCaptions stage still ran.
       assert.equal(errors.length, 1);
       assert.ok(errors.some((args) => typeof args[0] === 'string' && args[0].includes('streamingFormats')));
-      const tracklist = (payload['captions'] as Record<string, Record<string, unknown>>)['playerCaptionsTracklistRenderer'];
-      assert.equal(tracklist?['captionsInitialState'], 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED');
+      const tracklist = (payload['captions'] as Record<string, Record<string, unknown>>)[
+        'playerCaptionsTracklistRenderer'
+      ];
+      assert.equal(tracklist?.['captionsInitialState'], 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED');
     } finally {
       console.error = origError;
     }

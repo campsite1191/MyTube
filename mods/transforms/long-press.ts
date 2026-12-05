@@ -75,7 +75,7 @@ function getMenuItemRenderer(menuItem: Record<string, unknown>): Record<string, 
 
 function readMenuItemText(menuItem: Record<string, unknown>): string {
   const renderer = getMenuItemRenderer(menuItem);
-  return readFormattedText(renderer?['text']).trim();
+  return readFormattedText(renderer?.['text']).trim();
 }
 
 function setMenuItemText(menuItem: Record<string, unknown>, newText: string): void {
@@ -102,10 +102,10 @@ function normalizeMenuItemText(menuItem: Record<string, unknown>): void {
 
 function shouldRemoveLongPressMenuItem(menuItem: Record<string, unknown>): boolean {
   const navEp = readRecordPath(menuItem, 'menuNavigationItemRenderer', 'navigationEndpoint');
-  if (navEp?['addToPlaylistEndpoint']) return true;
+  if (navEp?.['addToPlaylistEndpoint']) return true;
 
   const service = readRecordPath(menuItem, 'menuServiceItemRenderer');
-  if (getCustomActionName(service?['serviceEndpoint']) === 'ADD_TO_QUEUE') return true;
+  if (getCustomActionName(service?.['serviceEndpoint']) === 'ADD_TO_QUEUE') return true;
 
   const label = readMenuItemText(menuItem).toLowerCase();
   return label === 'save to playlist' || label === 'add to queue';
@@ -129,8 +129,8 @@ function getFeedbackPanel(item: FeedItem): { panelId: string; params: string } |
 
 function menuHasFeedbackItems(menuItems: readonly Record<string, unknown>[]): boolean {
   return menuItems.some((menuItem) => {
-    const serviceEp = readRecordPath(menuItem, 'menuServiceItemRenderer')?['serviceEndpoint'];
-    const navEp = readRecordPath(menuItem, 'menuNavigationItemRenderer')?['navigationEndpoint'];
+    const serviceEp = readRecordPath(menuItem, 'menuServiceItemRenderer')?.['serviceEndpoint'];
+    const navEp = readRecordPath(menuItem, 'menuNavigationItemRenderer')?.['navigationEndpoint'];
     const act = getCustomActionName(serviceEp);
     return (
       act === 'NOT_INTERESTED' ||
@@ -206,7 +206,9 @@ export function addLongPress(items: FeedItem[]): void {
       // its menu on long-press; synthesise one from the contentId.
       if (item.tileRenderer && !hasShowMenuCmd && item.tileRenderer.contentId) {
         item.tileRenderer.onLongPressCommand = {
-          showMenuCommand: { contentId: item.tileRenderer.contentId } as unknown as InnertubeCommand['showMenuCommand'],
+          showMenuCommand: { contentId: item.tileRenderer.contentId } as unknown as NonNullable<
+            InnertubeCommand['showMenuCommand']
+          >,
         };
       } else if (item.lockupViewModel && !hasShowMenuCmd && item.lockupViewModel.contentId) {
         // The lockup command needs the innertubeCommand wrapper (same shape
@@ -218,7 +220,7 @@ export function addLongPress(items: FeedItem[]): void {
             innertubeCommand: {
               showMenuCommand: {
                 contentId: item.lockupViewModel.contentId,
-              } as unknown as InnertubeCommand['showMenuCommand'],
+              } as unknown as NonNullable<InnertubeCommand['showMenuCommand']>,
             },
           };
         }

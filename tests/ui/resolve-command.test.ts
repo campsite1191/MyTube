@@ -12,7 +12,7 @@ describe('resolve-command', () => {
 
     class MockKeyboardEvent {
       readonly type: string;
-      readonly init?: Record<string, unknown>;
+      readonly init?: Record<string, unknown> | undefined;
       constructor(type: string, init?: Record<string, unknown>) {
         this.type = type;
         this.init = init;

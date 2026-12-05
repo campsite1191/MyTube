@@ -74,29 +74,31 @@ function pickShortsVideoId(contentId: unknown, endpointVideoId: unknown, thumbna
 function extractShortTileVideoId(tr: Record<string, unknown>): string | null {
   return pickShortsVideoId(
     tr['contentId'],
-    readRecordPath(tr, 'onSelectCommand', 'reelWatchEndpoint')?['videoId'],
-    readRecordPath(tr, 'header', 'tileHeaderRenderer', 'thumbnail')?['thumbnails']
+    readRecordPath(tr, 'onSelectCommand', 'reelWatchEndpoint')?.['videoId'],
+    readRecordPath(tr, 'header', 'tileHeaderRenderer', 'thumbnail')?.['thumbnails']
   );
 }
 
 function extractShortLockupVideoId(lv: Record<string, unknown>): string | null {
   return pickShortsVideoId(
     lv['contentId'],
-    readRecordPath(lv, 'rendererContext', 'commandContext', 'onTap', 'innertubeCommand', 'reelWatchEndpoint')?['videoId'],
-    readRecordPath(lv, 'contentImage', 'thumbnailViewModel', 'image')?['sources']
+    readRecordPath(lv, 'rendererContext', 'commandContext', 'onTap', 'innertubeCommand', 'reelWatchEndpoint')?.[
+      'videoId'
+    ],
+    readRecordPath(lv, 'contentImage', 'thumbnailViewModel', 'image')?.['sources']
   );
 }
 
 function extractShortsLockupViewModelVideoId(slv: Record<string, unknown>): string | null {
   // This form has no contentId to check, so the first fallback is skipped.
   const tapVideoId =
-    readRecordPath(slv, 'onTap', 'innertubeCommand', 'reelWatchEndpoint')?['videoId'] ??
-    readRecordPath(slv, 'onTap', 'reelWatchEndpoint')?['videoId'];
-  return pickShortsVideoId(undefined, tapVideoId, readRecordPath(slv, 'thumbnail')?['sources']);
+    readRecordPath(slv, 'onTap', 'innertubeCommand', 'reelWatchEndpoint')?.['videoId'] ??
+    readRecordPath(slv, 'onTap', 'reelWatchEndpoint')?.['videoId'];
+  return pickShortsVideoId(undefined, tapVideoId, readRecordPath(slv, 'thumbnail')?.['sources']);
 }
 
 function getFirstLineItem(line: unknown): Record<string, unknown> | null {
-  const items = readRecordPath(line, 'lineRenderer')?['items'];
+  const items = readRecordPath(line, 'lineRenderer')?.['items'];
   return Array.isArray(items) && isRecord(items[0]) ? items[0] : null;
 }
 
@@ -179,7 +181,8 @@ type ShortsCardForm =
 function resolveShortsCardForm(content: Record<string, unknown>): ShortsCardForm | null {
   if (isRecord(content['tileRenderer'])) return { kind: 'tile', record: content['tileRenderer'] };
   if (isRecord(content['lockupViewModel'])) return { kind: 'lockup', record: content['lockupViewModel'] };
-  if (isRecord(content['shortsLockupViewModel'])) return { kind: 'shortsLockup', record: content['shortsLockupViewModel'] };
+  if (isRecord(content['shortsLockupViewModel']))
+    return { kind: 'shortsLockup', record: content['shortsLockupViewModel'] };
   return null;
 }
 

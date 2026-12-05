@@ -234,7 +234,8 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
     const displayName = fmt.audioTrack?.displayName ?? '';
     const tier = getAudioTierFromTags(fmt, tags);
     const channels = typeof fmt.audioChannels === 'number' ? fmt.audioChannels : 0;
-    const isDescriptive = tags['acont'] === 'descriptive' || /\b(?:descriptive|audio\s*description)\b/i.test(displayName);
+    const isDescriptive =
+      tags['acont'] === 'descriptive' || /\b(?:descriptive|audio\s*description)\b/i.test(displayName);
     const isAutoDubbed =
       Boolean(fmt.audioTrack?.isAutoDubbed) ||
       tags['acont'] === 'dubbed-auto' ||
@@ -406,7 +407,7 @@ export function stripAdsFromPayload(payload: Record<string, unknown>): void {
   if (Array.isArray(payload['entries'])) {
     payload['entries'] = payload['entries'].filter((entry) => {
       if (!isRecord(entry)) return true;
-      return !readRecordPath(entry, 'command', 'reelWatchEndpoint', 'adClientParams')?['isAd'];
+      return !readRecordPath(entry, 'command', 'reelWatchEndpoint', 'adClientParams')?.['isAd'];
     });
   }
 }

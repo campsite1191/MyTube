@@ -18,9 +18,11 @@ export const ALLOWED_SUBTITLE_LANGUAGES: readonly SubtitleLanguageDescriptor[] =
   { code: 'hi', name: 'Hindi' },
 ];
 
-function extractTranslationLanguage(item: unknown): { languageCode?: string; languageName?: string } | null {
+function extractTranslationLanguage(
+  item: unknown
+): { languageCode?: string | undefined; languageName?: string | undefined } | null {
   const exec = readRecordPath(item, 'compactLinkRenderer', 'serviceEndpoint', 'commandExecutorCommand');
-  const commands = exec?['commands'];
+  const commands = exec?.['commands'];
   if (!Array.isArray(commands)) return null;
 
   // Scan every command: the language command is first today, but nothing
@@ -30,8 +32,10 @@ function extractTranslationLanguage(item: unknown): { languageCode?: string; lan
     if (!translationLanguage) continue;
 
     return {
-      languageCode: typeof translationLanguage['languageCode'] === 'string' ? translationLanguage['languageCode'] : undefined,
-      languageName: typeof translationLanguage['languageName'] === 'string' ? translationLanguage['languageName'] : undefined,
+      languageCode:
+        typeof translationLanguage['languageCode'] === 'string' ? translationLanguage['languageCode'] : undefined,
+      languageName:
+        typeof translationLanguage['languageName'] === 'string' ? translationLanguage['languageName'] : undefined,
     };
   }
   return null;
@@ -110,7 +114,7 @@ export function filterAutoTranslateLanguages(
 }
 
 function isCheckedLanguageItem(item: Record<string, unknown> | undefined): boolean {
-  return readRecordPath(item, 'compactLinkRenderer', 'secondaryIcon')?['iconType'] === 'RADIO_BUTTON_CHECKED';
+  return readRecordPath(item, 'compactLinkRenderer', 'secondaryIcon')?.['iconType'] === 'RADIO_BUTTON_CHECKED';
 }
 
 /**
@@ -120,7 +124,7 @@ function isCheckedLanguageItem(item: Record<string, unknown> | undefined): boole
  */
 function getAutoTranslateMenuListRenderer(command: unknown): Record<string, unknown> | null {
   const openPopup = readRecordPath(command, 'openPopupAction');
-  if (openPopup?['uniqueId'] !== 'CLIENT_OVERLAY_TYPE_CAPTIONS_AUTO_TRANSLATE') return null;
+  if (openPopup?.['uniqueId'] !== 'CLIENT_OVERLAY_TYPE_CAPTIONS_AUTO_TRANSLATE') return null;
 
   const list = readRecordPath(
     openPopup['popup'],
@@ -132,7 +136,7 @@ function getAutoTranslateMenuListRenderer(command: unknown): Record<string, unkn
     'content',
     'overlayPanelItemListRenderer'
   );
-  return Array.isArray(list?['items']) ? list : null;
+  return Array.isArray(list?.['items']) ? list : null;
 }
 
 /**

@@ -370,7 +370,7 @@ export function installPlayerBarInfo(): () => void {
             (elapsedTarget.isCombinedDurationLabel
               ? desiredElapsed !== null && rawElapsed === desiredElapsed
               : desiredRemaining !== null &&
-                resolveRemainingAttrTarget(elapsedTarget.el).target.dataset?['ttRemaining'] === desiredRemaining));
+                resolveRemainingAttrTarget(elapsedTarget.el).target.dataset?.['ttRemaining'] === desiredRemaining));
         const durReady =
           !durTarget ||
           (!pendingForceRender &&

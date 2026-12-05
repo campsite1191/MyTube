@@ -49,7 +49,9 @@ describe('installHdStoryboard', () => {
       },
     };
     assert.equal(
-      (win['yt'] as { config_: { EXPERIMENT_FLAGS: Record<string, unknown> } }).config_.EXPERIMENT_FLAGS['web_l3_storyboard'],
+      (win['yt'] as { config_: { EXPERIMENT_FLAGS: Record<string, unknown> } }).config_.EXPERIMENT_FLAGS[
+        'web_l3_storyboard'
+      ],
       true
     );
 
@@ -72,11 +74,15 @@ describe('installHdStoryboard', () => {
     installHdStoryboard(win);
 
     assert.equal(
-      (win['ytcfg'] as { data_: { EXPERIMENT_FLAGS: Record<string, unknown> } }).data_.EXPERIMENT_FLAGS['web_l3_storyboard'],
+      (win['ytcfg'] as { data_: { EXPERIMENT_FLAGS: Record<string, unknown> } }).data_.EXPERIMENT_FLAGS[
+        'web_l3_storyboard'
+      ],
       true
     );
     assert.equal(
-      (win['tectonicConfig'] as { featureSwitches: Record<string, unknown> }).featureSwitches['enableHdStoryboardThumbnails'],
+      (win['tectonicConfig'] as { featureSwitches: Record<string, unknown> }).featureSwitches[
+        'enableHdStoryboardThumbnails'
+      ],
       true
     );
   });
@@ -111,14 +117,18 @@ describe('installHdStoryboard', () => {
 
     installHdStoryboard(win);
     assert.equal(
-      (win['yt'] as { config_: { EXPERIMENT_FLAGS: Record<string, unknown> } }).config_.EXPERIMENT_FLAGS['web_l3_storyboard'],
+      (win['yt'] as { config_: { EXPERIMENT_FLAGS: Record<string, unknown> } }).config_.EXPERIMENT_FLAGS[
+        'web_l3_storyboard'
+      ],
       true
     );
 
     win['tectonicConfig'] = { featureSwitches: { enableHdStoryboardThumbnails: false } };
     assert.equal(setterCalls, 1);
     assert.equal(
-      (win['tectonicConfig'] as { featureSwitches: Record<string, unknown> }).featureSwitches['enableHdStoryboardThumbnails'],
+      (win['tectonicConfig'] as { featureSwitches: Record<string, unknown> }).featureSwitches[
+        'enableHdStoryboardThumbnails'
+      ],
       true
     );
 
@@ -139,8 +149,9 @@ describe('installHdStoryboard', () => {
     installHdStoryboard(); // Idempotent second call on global window.
     globalWin['yt'] = { config_: {} };
     assert.equal(
-      (globalWin['yt'] as { config_: { EXPERIMENT_FLAGS: Record<string, unknown> } }).config_.EXPERIMENT_FLAGS
-        ['web_l3_storyboard'],
+      (globalWin['yt'] as { config_: { EXPERIMENT_FLAGS: Record<string, unknown> } }).config_.EXPERIMENT_FLAGS[
+        'web_l3_storyboard'
+      ],
       true
     );
 

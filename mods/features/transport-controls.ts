@@ -58,43 +58,48 @@ function isUnwantedTransportButton(btn: unknown): boolean {
   if (
     btn['subscribeButton'] ||
     btn['subscribeButtonRenderer'] ||
-    nestedBtn?['subscribeButtonRenderer'] ||
+    nestedBtn?.['subscribeButtonRenderer'] ||
     btn['previousButtonRenderer'] ||
     btn['nextButtonRenderer'] ||
-    nestedBtn?['previousButtonRenderer'] ||
-    nestedBtn?['nextButtonRenderer']
+    nestedBtn?.['previousButtonRenderer'] ||
+    nestedBtn?.['nextButtonRenderer']
   ) {
     return true;
   }
   const br = readRecordPath(nestedBtn, 'buttonRenderer') ?? readRecordPath(btn, 'buttonRenderer');
   const nav = readRecordPath(br, 'navigationEndpoint') ?? readRecordPath(br, 'command');
   const icon = readRecordPath(br, 'icon');
-  const iconType = String(icon?['iconType'] || '');
-  if (nav?['subscribeEndpoint'] || nav?['unsubscribeEndpoint'] || nav?['subscribeCommand'] || /SUBSCRIBE/i.test(iconType)) {
+  const iconType = String(icon?.['iconType'] || '');
+  if (
+    nav?.['subscribeEndpoint'] ||
+    nav?.['unsubscribeEndpoint'] ||
+    nav?.['subscribeCommand'] ||
+    /SUBSCRIBE/i.test(iconType)
+  ) {
     return true;
   }
-  const signal = isRecord(nav?['signalAction']) ? nav['signalAction']['signal'] : undefined;
+  const signal = isRecord(nav?.['signalAction']) ? nav['signalAction']['signal'] : undefined;
   if (signal === 'PLAYER_PLAY_PREVIOUS' || signal === 'PLAYER_PLAY_NEXT') {
     return true;
   }
   // A SKIP_NEXT icon *with* a customAction is our own SponsorBlock highlight button, not
   // YouTube's native Next — the `!nav?.customAction` guard keeps it. (Plain SKIP_NEXT with
   // no custom action is native and is stripped.)
-  if (iconType === 'SKIP_PREVIOUS' || (iconType === 'SKIP_NEXT' && !nav?['customAction'])) {
+  if (iconType === 'SKIP_PREVIOUS' || (iconType === 'SKIP_NEXT' && !nav?.['customAction'])) {
     return true;
   }
   // Monetization buttons (Thanks heart-dollar, Shop bag): matched by type, icon, or label.
   if (
     /(?:THANKS|DONATION|SHOPPING)/i.test(btnType) ||
     /^(?:MONEY|BAG$)/i.test(iconType) ||
-    /^(?:(?:super )?thanks|shop)$/i.test(readFormattedText(br?['text']).trim())
+    /^(?:(?:super )?thanks|shop)$/i.test(readFormattedText(br?.['text']).trim())
   ) {
     return true;
   }
-  if (/(?:REPORT|FEEDBACK)/i.test(btnType) || isReportOrFeedbackIcon(icon?['iconType'])) {
+  if (/(?:REPORT|FEEDBACK)/i.test(btnType) || isReportOrFeedbackIcon(icon?.['iconType'])) {
     return true;
   }
-  if (isReportOrFeedbackText(readFormattedText(br?['text']))) {
+  if (isReportOrFeedbackText(readFormattedText(br?.['text']))) {
     return true;
   }
   return Boolean(nav && hasReportOrFeedbackEndpointNode(nav));
@@ -122,9 +127,9 @@ export function extractPayloadVideoId(r: Record<string, unknown>): string | null
   const details = readRecordPath(r, 'videoDetails');
   const playerDetails = readRecordPath(r, 'playerResponse', 'videoDetails');
   return (
-    (typeof watchEp?['videoId'] === 'string' && watchEp['videoId']) ||
-    (typeof details?['videoId'] === 'string' && details['videoId']) ||
-    (typeof playerDetails?['videoId'] === 'string' && playerDetails['videoId']) ||
+    (typeof watchEp?.['videoId'] === 'string' && watchEp['videoId']) ||
+    (typeof details?.['videoId'] === 'string' && details['videoId']) ||
+    (typeof playerDetails?.['videoId'] === 'string' && playerDetails['videoId']) ||
     getActiveWatchVideoId()
   );
 }

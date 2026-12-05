@@ -230,7 +230,7 @@ describe('filterFeedItemsSync and filterShelvesInPlaceSync', () => {
     assert.equal(result, shelves);
     assert.equal(shelves.length, 2);
     assert.equal(readFormattedText(shelves[0]?.shelfRenderer?.title), 'Keep Me');
-    assert.equal(readFormattedText(shelves[1]?.tileRenderer?['title']), 'Channels you watch');
+    assert.equal(readFormattedText(shelves[1]?.tileRenderer?.['title']), 'Channels you watch');
 
     assert.equal(
       isStandaloneHeaderNode({ sectionHeaderViewModel: { headline: { text: { content: 'Top channels you watch' } } } }),

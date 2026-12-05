@@ -65,7 +65,7 @@ function findVideoDescriptionHeader(payload: Record<string, unknown>): Record<st
       'content',
       'structuredDescriptionContentRenderer'
     );
-    const items = Array.isArray(sdcr?['items']) ? sdcr['items'] : [];
+    const items = Array.isArray(sdcr?.['items']) ? sdcr['items'] : [];
     for (const item of items) {
       if (isRecord(item) && isRecord(item['videoDescriptionHeaderRenderer'])) {
         return item['videoDescriptionHeaderRenderer'];
@@ -111,7 +111,10 @@ export function extractShortsMetadataFromReel(payload: unknown): string | null {
   const hdr = readHeaderRenderer(payload);
   const desc = findVideoDescriptionHeader(payload);
   const views = readViewsFromDescription(desc);
-  const uploaded = formatShortsUploadedAt(readFormattedText(hdr?['timestampText']), readFormattedText(desc?['publishDate']));
+  const uploaded = formatShortsUploadedAt(
+    readFormattedText(hdr?.['timestampText']),
+    readFormattedText(desc?.['publishDate'])
+  );
   const combined = [views, uploaded].filter(Boolean).join(META_SEPARATOR);
   return combined || null;
 }
@@ -136,7 +139,7 @@ export function readYtcfgContext(): {
   context: Record<string, unknown>;
   clientName: string;
   clientVersion: string;
-  visitorData?: string;
+  visitorData?: string | undefined;
 } | null {
   if (typeof window === 'undefined') return null;
   const rawYtcfg = (window as unknown as { ytcfg?: { data_?: unknown; d?: () => unknown } }).ytcfg;

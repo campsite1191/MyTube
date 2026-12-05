@@ -316,7 +316,7 @@ async function waitFor(predicate: () => boolean | Promise<boolean>, timeoutMs = 
 
 interface TrackedObserver {
   target: unknown;
-  options?: MutationObserverInit;
+  options?: MutationObserverInit | undefined;
   cb: (mutations: MockMutationRecord[], observer: unknown) => void;
   disconnected: boolean;
 }
@@ -331,7 +331,7 @@ function createE2EHarness(t: TestContext) {
   const windowEvents = createEventRegistry();
   const docEvents = createEventRegistry();
   const observers: TrackedObserver[] = [];
-  const fetchCalls: Array<{ url: string; body?: string }> = [];
+  const fetchCalls: Array<{ url: string; body?: string | undefined }> = [];
   const xhrCalls: Array<{ body: unknown }> = [];
   const resolvedCommands: unknown[] = [];
   const executedActions: string[] = [];
@@ -701,7 +701,10 @@ describe('End-to-end userscript bundle lifecycle', () => {
       `,
       context
     );
-    assert.equal((fakeWindow['environment'] as { enable_memory_saving_mode?: boolean }).enable_memory_saving_mode, true);
+    assert.equal(
+      (fakeWindow['environment'] as { enable_memory_saving_mode?: boolean }).enable_memory_saving_mode,
+      true
+    );
     assert.equal(
       (
         fakeWindow['ytcfg'] as {

@@ -53,7 +53,8 @@ export function buildLongPressPayload(
   videoId: string,
   watchEndpointData?: WatchEndpoint | null
 ): FeedItem {
-  const watchEndpoint: WatchEndpoint = { params: watchEndpointData?.params };
+  const watchEndpoint: WatchEndpoint =
+    watchEndpointData?.params === undefined ? {} : { params: watchEndpointData.params };
   if (item?.tileRenderer) {
     return { tileRenderer: { contentId: videoId, onSelectCommand: { watchEndpoint } } };
   }

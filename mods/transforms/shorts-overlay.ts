@@ -59,7 +59,7 @@ function readShortsLikeButton(buttonViewModel: Record<string, unknown>): ShortsL
   const onTap = readRecordPath(toggleBtn, 'onTap', 'innertubeCommand');
   const authTarget = readRecordPath(onTap, 'authDeterminedCommand', 'authenticatedCommand', 'likeEndpoint', 'target');
   const directTarget = readRecordPath(onTap, 'likeEndpoint', 'target');
-  const idVal = authTarget?['videoId'] ?? directTarget?['videoId'];
+  const idVal = authTarget?.['videoId'] ?? directTarget?.['videoId'];
   return {
     toggleButton: toggleBtn,
     videoId: typeof idVal === 'string' && VIDEO_ID_RE.test(idVal) ? idVal : null,
@@ -101,7 +101,7 @@ function enrichShortsActionBar(payload: Record<string, unknown>): { updated: boo
     const btn = readRecordPath(buttons[i], 'reelActionBarButtonViewModel', 'buttonViewModel');
     if (!btn) continue;
     const inner = readRecordPath(btn, 'buttonViewModel');
-    if (inner?['accessibilityText'] === 'Dislike' || inner?['iconName'] === 'DISLIKE') {
+    if (inner?.['accessibilityText'] === 'Dislike' || inner?.['iconName'] === 'DISLIKE') {
       hasDislike = true;
     }
     if (isAskGeminiButton(inner)) {
