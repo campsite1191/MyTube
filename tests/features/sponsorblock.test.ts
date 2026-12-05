@@ -885,6 +885,9 @@ describe('fetchSponsorBlockSegments', () => {
     assert.ok(overlay2);
     const barObs = observers.findLast((o) => o.target === barEl);
     assert.ok(barObs);
+    // Connected overlay: a player-bar update only resyncs visibility/layout, never remounts.
+    barObs.cb([]);
+    assert.equal(appendedOverlays.length, 3);
     overlay2.isConnected = false;
     barObs.cb([]);
     assert.equal(appendedOverlays.length, 4);

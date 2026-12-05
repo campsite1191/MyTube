@@ -301,7 +301,11 @@ class SponsorBlockHandler {
     this.segmentsOverlay = overlay;
     this.renderSegmentBars(overlay, duration);
     this.syncOverlayLayout();
+    // observePlayerBar fires its callback synchronously on bind, before the overlay is
+    // appended below; rebuilding then would recurse into mountOverlay forever.
+    let mounted = false;
     observePlayerBar(mountSignal, (bar) => {
+      if (!mounted) return;
       if (overlay.isConnected === false) {
         this.buildOverlay();
         return;
@@ -332,6 +336,7 @@ class SponsorBlockHandler {
       mountSignal
     );
     host.appendChild(overlay);
+    mounted = true;
   }
 
   private buildOverlay(): void {
