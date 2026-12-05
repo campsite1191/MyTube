@@ -20,7 +20,7 @@ describe('schedulePostFirstPaint', () => {
   test('uses requestIdleCallback when provided on window', (t) => {
     let idleTimeout: number | undefined;
     let called = false;
-    (globalThis as Record<string, unknown>).window = {
+    (globalThis as Record<string, unknown>)['window'] = {
       requestIdleCallback: (cb: () => void, opts?: { timeout?: number }) => {
         idleTimeout = opts?.timeout;
         cb();
@@ -28,7 +28,7 @@ describe('schedulePostFirstPaint', () => {
       },
     };
     t.after(() => {
-      delete (globalThis as Record<string, unknown>).window;
+      delete (globalThis as Record<string, unknown>)['window'];
     });
 
     schedulePostFirstPaint(() => {
@@ -39,8 +39,8 @@ describe('schedulePostFirstPaint', () => {
   });
 
   test('falls back to setTimeout when requestIdleCallback is absent', async () => {
-    const prevWindow = (globalThis as Record<string, unknown>).window;
-    (globalThis as Record<string, unknown>).window = {};
+    const prevWindow = (globalThis as Record<string, unknown>)['window'];
+    (globalThis as Record<string, unknown>)['window'] = {};
     let called = false;
 
     try {
@@ -54,9 +54,9 @@ describe('schedulePostFirstPaint', () => {
       assert.equal(called, true);
     } finally {
       if (prevWindow === undefined) {
-        delete (globalThis as Record<string, unknown>).window;
+        delete (globalThis as Record<string, unknown>)['window'];
       } else {
-        (globalThis as Record<string, unknown>).window = prevWindow;
+        (globalThis as Record<string, unknown>)['window'] = prevWindow;
       }
     }
   });
@@ -113,53 +113,53 @@ describe('preconnectOrigins', () => {
     preconnectOrigins(['', 'https://fonts.gstatic.com'], true, noQueryDoc);
     assert.equal(noQueryAppended.length, 1);
 
-    const prevDocument = (globalThis as Record<string, unknown>).document;
+    const prevDocument = (globalThis as Record<string, unknown>)['document'];
     try {
-      (globalThis as Record<string, unknown>).document = noQueryDoc;
+      (globalThis as Record<string, unknown>)['document'] = noQueryDoc;
       preconnectOrigins(['https://www.youtube.com']);
       assert.equal(noQueryAppended.length, 2);
-      delete (globalThis as Record<string, unknown>).document;
+      delete (globalThis as Record<string, unknown>)['document'];
       assert.doesNotThrow(() => preconnectOrigins(['https://www.youtube.com']));
     } finally {
-      if (prevDocument === undefined) delete (globalThis as Record<string, unknown>).document;
-      else (globalThis as Record<string, unknown>).document = prevDocument;
+      if (prevDocument === undefined) delete (globalThis as Record<string, unknown>)['document'];
+      else (globalThis as Record<string, unknown>)['document'] = prevDocument;
     }
   });
 });
 
 describe('waitForDomReady', () => {
   test('resolves immediately when document is missing or not loading', async (t) => {
-    const prevDocument = (globalThis as Record<string, unknown>).document;
+    const prevDocument = (globalThis as Record<string, unknown>)['document'];
     t.after(() => {
       if (prevDocument === undefined) {
-        delete (globalThis as Record<string, unknown>).document;
+        delete (globalThis as Record<string, unknown>)['document'];
       } else {
-        (globalThis as Record<string, unknown>).document = prevDocument;
+        (globalThis as Record<string, unknown>)['document'] = prevDocument;
       }
     });
 
     await waitForDomReady();
 
-    (globalThis as Record<string, unknown>).document = { readyState: 'interactive' };
+    (globalThis as Record<string, unknown>)['document'] = { readyState: 'interactive' };
     await waitForDomReady();
 
-    (globalThis as Record<string, unknown>).document = { readyState: 'complete' };
+    (globalThis as Record<string, unknown>)['document'] = { readyState: 'complete' };
     await waitForDomReady();
   });
 
   test('waits for DOMContentLoaded when document.readyState is loading', async (t) => {
-    const prevDocument = (globalThis as Record<string, unknown>).document;
+    const prevDocument = (globalThis as Record<string, unknown>)['document'];
     t.after(() => {
       if (prevDocument === undefined) {
-        delete (globalThis as Record<string, unknown>).document;
+        delete (globalThis as Record<string, unknown>)['document'];
       } else {
-        (globalThis as Record<string, unknown>).document = prevDocument;
+        (globalThis as Record<string, unknown>)['document'] = prevDocument;
       }
     });
 
     let listener: (() => void) | undefined;
     let capturedOptions: { once?: boolean } | undefined;
-    (globalThis as Record<string, unknown>).document = {
+    (globalThis as Record<string, unknown>)['document'] = {
       readyState: 'loading',
       addEventListener: (event: string, cb: () => void, opts?: { once?: boolean }) => {
         if (event === 'DOMContentLoaded') {
@@ -210,11 +210,11 @@ describe('scheduleIdleWork', () => {
 
   test('uses requestIdleCallback when provided on window and honors cancelIdleCallback', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     let captured: (() => void) | undefined;
     let idleTimeout: number | undefined;
     let cancelledHandle: number | undefined;
-    globals.window = {
+    globals['window'] = {
       requestIdleCallback: (cb: () => void, opts?: { timeout?: number }) => {
         captured = cb;
         idleTimeout = opts?.timeout;
@@ -222,8 +222,8 @@ describe('scheduleIdleWork', () => {
       },
     };
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
     let called = false;
@@ -240,7 +240,7 @@ describe('scheduleIdleWork', () => {
     // Cancel invokes cancelIdleCallback when available and prevents a late callback from running.
     let called2 = false;
     let captured2: (() => void) | undefined;
-    globals.window = {
+    globals['window'] = {
       requestIdleCallback: (cb: () => void) => {
         captured2 = cb;
         return 2;
@@ -260,11 +260,11 @@ describe('scheduleIdleWork', () => {
 
   test('falls back to setTimeout when requestIdleCallback is absent and skips on abort', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    globals.window = {};
+    const prevWindow = globals['window'];
+    globals['window'] = {};
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
     const controller = new AbortController();

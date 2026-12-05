@@ -6,9 +6,9 @@ import resolveCommand, { patchResolveCommand } from '../../mods/ui/resolve-comma
 describe('resolve-command', () => {
   test('handles I18N_LANGUAGE, EXIT_APP, SKIP, SHOW_TOAST, NOT_INTERESTED, DONT_RECOMMEND_CHANNEL, and FEEDBACK_REASON', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevKeyboardEvent = globals.KeyboardEvent;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevKeyboardEvent = globals['KeyboardEvent'];
 
     class MockKeyboardEvent {
       readonly type: string;
@@ -18,7 +18,7 @@ describe('resolve-command', () => {
         this.init = init;
       }
     }
-    globals.KeyboardEvent = MockKeyboardEvent;
+    globals['KeyboardEvent'] = MockKeyboardEvent;
 
     const resolvedCmds: unknown[] = [];
     const fakeVideo = { currentTime: 10 };
@@ -31,7 +31,7 @@ describe('resolve-command', () => {
       },
       querySelector: (sel: string) => (sel === 'video' ? fakeVideo : null),
     };
-    globals.document = fakeDoc;
+    globals['document'] = fakeDoc;
 
     const serviceMap = new Map<string, unknown>([
       [
@@ -82,7 +82,7 @@ describe('resolve-command', () => {
         },
       },
     };
-    globals.window = {
+    globals['window'] = {
       _yttv: {
         services: { mappings: serviceMap },
         router: host,
@@ -90,12 +90,12 @@ describe('resolve-command', () => {
     };
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevKeyboardEvent === undefined) delete globals.KeyboardEvent;
-      else globals.KeyboardEvent = prevKeyboardEvent;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevKeyboardEvent === undefined) delete globals['KeyboardEvent'];
+      else globals['KeyboardEvent'] = prevKeyboardEvent;
     });
 
     patchResolveCommand();
@@ -354,13 +354,13 @@ describe('resolve-command', () => {
 
   test('patchResolveCommand blocks direct and nested startInlinePlaybackCommand during Watch/Shorts playback only', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const origWindow = globals.window;
-    const origDoc = globals.document;
+    const origWindow = globals['window'];
+    const origDoc = globals['document'];
     t.after(() => {
-      if (origWindow === undefined) delete globals.window;
-      else globals.window = origWindow;
-      if (origDoc === undefined) delete globals.document;
-      else globals.document = origDoc;
+      if (origWindow === undefined) delete globals['window'];
+      else globals['window'] = origWindow;
+      if (origDoc === undefined) delete globals['document'];
+      else globals['document'] = origDoc;
     });
 
     const dispatched: unknown[] = [];
@@ -375,8 +375,8 @@ describe('resolve-command', () => {
       },
     };
 
-    globals.document = { body: { classList: { contains: (cls: string) => bodyClasses.has(cls) } } };
-    globals.window = {
+    globals['document'] = { body: { classList: { contains: (cls: string) => bodyClasses.has(cls) } } };
+    globals['window'] = {
       location: fakeLocation,
       _yttv: { router: host },
     };
@@ -409,13 +409,13 @@ describe('resolve-command', () => {
 
   test('[H3] patchResolveCommand blocks innertubeCommand-wrapped startInlinePlaybackCommand during Watch and Shorts playback', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const origWindow = globals.window;
-    const origDoc = globals.document;
+    const origWindow = globals['window'];
+    const origDoc = globals['document'];
     t.after(() => {
-      if (origWindow === undefined) delete globals.window;
-      else globals.window = origWindow;
-      if (origDoc === undefined) delete globals.document;
-      else globals.document = origDoc;
+      if (origWindow === undefined) delete globals['window'];
+      else globals['window'] = origWindow;
+      if (origDoc === undefined) delete globals['document'];
+      else globals['document'] = origDoc;
     });
 
     const dispatched: unknown[] = [];
@@ -430,8 +430,8 @@ describe('resolve-command', () => {
       },
     };
 
-    globals.document = { body: { classList: { contains: (cls: string) => bodyClasses.has(cls) } } };
-    globals.window = {
+    globals['document'] = { body: { classList: { contains: (cls: string) => bodyClasses.has(cls) } } };
+    globals['window'] = {
       location: fakeLocation,
       _yttv: { router: host },
     };
@@ -471,8 +471,8 @@ describe('resolve-command', () => {
 
   test('handles edge command shapes, non-record resolve payloads, menuPopupRenderer, and partial markFeedback results', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDoc = globals.document;
+    const prevWindow = globals['window'];
+    const prevDoc = globals['document'];
     const dispatched: unknown[] = [];
     let cookieVal = '';
     const fakeDoc = {
@@ -519,14 +519,14 @@ describe('resolve-command', () => {
     };
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDoc === undefined) delete globals.document;
-      else globals.document = prevDoc;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDoc === undefined) delete globals['document'];
+      else globals['document'] = prevDoc;
     });
 
-    globals.document = fakeDoc;
-    globals.window = {
+    globals['document'] = fakeDoc;
+    globals['window'] = {
       _yttv: {
         router: host,
         services: { mappings: serviceMap },
@@ -534,9 +534,9 @@ describe('resolve-command', () => {
     };
 
     // Missing-host guards before/after patching.
-    delete globals.window;
+    delete globals['window'];
     assert.equal(resolveCommand({ signalAction: { signal: 'NO_HOST' } }), undefined);
-    globals.window = {
+    globals['window'] = {
       _yttv: {
         router: host,
         services: { mappings: serviceMap },
@@ -558,7 +558,7 @@ describe('resolve-command', () => {
       }),
       'native-res'
     );
-    (globals.window as Record<string, unknown>).location = { hostname: 'www.youtube.com' };
+    (globals['window'] as Record<string, unknown>)['location'] = { hostname: 'www.youtube.com' };
     assert.equal(
       host.instance.resolveCommand({
         setClientSettingEndpoint: {

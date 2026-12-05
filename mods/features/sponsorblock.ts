@@ -146,9 +146,9 @@ export async function fetchSponsorBlockSegments(
 
   const results: unknown = await resp.json();
   const entry = Array.isArray(results)
-    ? results.find((item): item is Record<string, unknown> => isRecord(item) && item.videoID === videoId)
+    ? results.find((item): item is Record<string, unknown> => isRecord(item) && item['videoID'] === videoId)
     : undefined;
-  const rawSegments = entry?.segments;
+  const rawSegments = entry?['segments'];
   const segments = Array.isArray(rawSegments) ? rawSegments.filter(isValidSegment) : [];
   return segments
     .map((seg) => ({ ...seg, actionType: resolveSegmentActionType(seg) }))

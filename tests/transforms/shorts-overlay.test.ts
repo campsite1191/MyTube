@@ -94,7 +94,7 @@ function makeReelPayload(
 /** Returns the first action-bar Like button's view model, asserting it exists. */
 function readLikeButtonViewModel(payload: Record<string, unknown>): { onTap: { innertubeCommand: unknown } } {
   const buttonViewModels = (
-    payload.overlay as {
+    payload['overlay'] as {
       reelPlayerOverlayRenderer: {
         buttonBar: {
           reelActionBarViewModel: {
@@ -124,7 +124,7 @@ function readLikeButtonViewModel(payload: Record<string, unknown>): { onTap: { i
 
 function readReelTitleRuns(payload: Record<string, unknown>): Array<{ text: string }> {
   const header = (
-    payload.overlay as {
+    payload['overlay'] as {
       reelPlayerOverlayRenderer: {
         reelPlayerHeaderSupportedRenderers: {
           reelPlayerHeaderRenderer: { reelTitleText: { runs: Array<{ text: string }> } };
@@ -198,7 +198,7 @@ function makeReelPayloadNoLikeButton(
 ): Record<string, unknown> {
   const payload = makeReelPayload(videoId, views, timestamp, title);
   const bar = (
-    payload.overlay as {
+    payload['overlay'] as {
       reelPlayerOverlayRenderer: {
         buttonBar: { reelActionBarViewModel: { buttonViewModels: Array<Record<string, unknown>> } };
       };
@@ -220,11 +220,11 @@ function makeReelPayloadNoButtonBar(
 ): Record<string, unknown> {
   const payload = makeReelPayload(videoId, views, timestamp, title);
   const renderer = (
-    payload.overlay as {
+    payload['overlay'] as {
       reelPlayerOverlayRenderer: Record<string, unknown>;
     }
   ).reelPlayerOverlayRenderer;
-  delete renderer.buttonBar;
+  delete renderer['buttonBar'];
   return payload;
 }
 
@@ -286,7 +286,7 @@ describe('shorts-overlay', () => {
 
     assert.equal(enrichShortsPlayerOverlay(payload), true);
     const hdr = (
-      payload.overlay as {
+      payload['overlay'] as {
         reelPlayerOverlayRenderer: {
           reelPlayerHeaderSupportedRenderers: {
             reelPlayerHeaderRenderer: { reelTitleText: { runs: Array<{ text: string }> } };
@@ -315,7 +315,7 @@ describe('shorts-overlay', () => {
       'DISLIKE'
     );
     const likeToggleModel = (
-      payload.overlay as {
+      payload['overlay'] as {
         reelPlayerOverlayRenderer: {
           buttonBar: {
             reelActionBarViewModel: {
@@ -381,7 +381,7 @@ describe('shorts-overlay', () => {
     };
     assert.equal(enrichShortsPlayerOverlay(simplePayload), true);
     const simpleHdr = (
-      simplePayload.overlay as {
+      simplePayload['overlay'] as {
         reelPlayerOverlayRenderer: {
           reelPlayerHeaderSupportedRenderers: {
             reelPlayerHeaderRenderer: { reelTitleText: { simpleText?: string; runs?: Array<{ text: string }> } };
@@ -401,7 +401,7 @@ describe('shorts-overlay', () => {
       };
     };
     const bar = (
-      payload.overlay as {
+      payload['overlay'] as {
         reelPlayerOverlayRenderer: { buttonBar: { reelActionBarViewModel: { buttonViewModels: BarButton[] } } };
       }
     ).reelPlayerOverlayRenderer.buttonBar.reelActionBarViewModel;
@@ -448,7 +448,7 @@ describe('shorts-overlay', () => {
     // An Ask button before Like shifts the Dislike insert position back.
     const beforePayload = makeReelPayload('askVid2', '2,000 views', '2 days ago');
     const beforeBar = (
-      beforePayload.overlay as {
+      beforePayload['overlay'] as {
         reelPlayerOverlayRenderer: { buttonBar: { reelActionBarViewModel: { buttonViewModels: BarButton[] } } };
       }
     ).reelPlayerOverlayRenderer.buttonBar.reelActionBarViewModel;
@@ -743,7 +743,7 @@ describe('shorts-overlay', () => {
       // count title is lifted. If the two lookups ever diverge, either this
       // or the DeArrow title replacement below fails.
       const barButtons = (
-        payload.overlay as {
+        payload['overlay'] as {
           reelPlayerOverlayRenderer: {
             buttonBar: {
               reelActionBarViewModel: {
@@ -775,7 +775,7 @@ describe('shorts-overlay', () => {
     abortPendingDeArrowRequests();
     const payload = makeReelPayload('malformed1', '500 views', '1 day ago', 'Original Title');
     const bar = (
-      payload.overlay as {
+      payload['overlay'] as {
         reelPlayerOverlayRenderer: {
           buttonBar: { reelActionBarViewModel: { buttonViewModels: Array<Record<string, unknown>> } };
         };
@@ -843,22 +843,22 @@ describe('shorts-overlay', () => {
     restore: () => void;
   } {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
+    const prevDocument = globals['document'];
     let current: MockOverlayEl | null = overlayEl;
     const doc: Record<string, unknown> = {
       querySelector: (sel: string) => (sel === 'ytlr-reel-player-overlay-renderer' ? current : null),
       body: {},
       documentElement: {},
     };
-    globals.document = doc;
+    globals['document'] = doc;
     return {
       doc,
       setOverlay: (el: MockOverlayEl | null) => {
         current = el;
       },
       restore: () => {
-        if (prevDocument === undefined) delete globals.document;
-        else globals.document = prevDocument;
+        if (prevDocument === undefined) delete globals['document'];
+        else globals['document'] = prevDocument;
       },
     };
   }
@@ -869,7 +869,7 @@ describe('shorts-overlay', () => {
     restore: () => void;
   } {
     const globals = globalThis as Record<string, unknown>;
-    const prevObserver = globals.MutationObserver;
+    const prevObserver = globals['MutationObserver'];
     const callbacks: MutationCallback[] = [];
     let disconnectCount = 0;
     class MockMutationObserver {
@@ -884,15 +884,15 @@ describe('shorts-overlay', () => {
         return [];
       }
     }
-    globals.MutationObserver = MockMutationObserver;
+    globals['MutationObserver'] = MockMutationObserver;
     return {
       fireAll: () => {
         for (const cb of [...callbacks]) cb([], MockMutationObserver as unknown as MutationObserver);
       },
       disconnectCount: () => disconnectCount,
       restore: () => {
-        if (prevObserver === undefined) delete globals.MutationObserver;
-        else globals.MutationObserver = prevObserver;
+        if (prevObserver === undefined) delete globals['MutationObserver'];
+        else globals['MutationObserver'] = prevObserver;
       },
     };
   }
@@ -1040,7 +1040,7 @@ describe('shorts-overlay', () => {
 
   function readTitleObj(payload: Record<string, unknown>): Record<string, unknown> {
     return (
-      payload.overlay as {
+      payload['overlay'] as {
         reelPlayerOverlayRenderer: {
           reelPlayerHeaderSupportedRenderers: {
             reelPlayerHeaderRenderer: { reelTitleText: Record<string, unknown> };
@@ -1056,15 +1056,15 @@ describe('shorts-overlay', () => {
     });
     try {
       const payload = makeReelPayloadNoMeta('reelVid0001', 'Original Simple');
-      readTitleObj(payload).runs = undefined;
+      readTitleObj(payload)['runs'] = undefined;
       (readTitleObj(payload) as { simpleText: string }).simpleText = 'Original Simple';
       assert.equal(enrichShortsPlayerOverlay(payload), true);
       const deadline = Date.now() + 2000;
       while (Date.now() < deadline) {
-        if ((readTitleObj(payload).simpleText as string | undefined) === 'New Simple Title') break;
+        if ((readTitleObj(payload)['simpleText'] as string | undefined) === 'New Simple Title') break;
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
-      assert.equal(readTitleObj(payload).simpleText, 'New Simple Title');
+      assert.equal(readTitleObj(payload)['simpleText'], 'New Simple Title');
     } finally {
       restore();
       abortPendingDeArrowRequests();
@@ -1078,16 +1078,16 @@ describe('shorts-overlay', () => {
     try {
       const payload = makeReelPayload('reelVid0001', '500 views', '1 day ago', 'Original Title');
       const titleObj = readTitleObj(payload);
-      titleObj.runs = ['not-a-record'];
+      titleObj['runs'] = ['not-a-record'];
       (titleObj as { content: string }).content = 'Original Content Title';
       assert.equal(enrichShortsPlayerOverlay(payload), true);
       const deadline = Date.now() + 2000;
       while (Date.now() < deadline) {
-        const runs = titleObj.runs as Array<{ text?: string }>;
+        const runs = titleObj['runs'] as Array<{ text?: string }>;
         if (runs.length > 0 && runs[0]?.text === 'New Title') break;
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
-      assert.deepEqual((titleObj.runs as Array<unknown>)[0], { text: 'New Title' });
+      assert.deepEqual((titleObj['runs'] as Array<unknown>)[0], { text: 'New Title' });
     } finally {
       restore();
       abortPendingDeArrowRequests();
@@ -1101,15 +1101,15 @@ describe('shorts-overlay', () => {
     try {
       const payload = makeReelPayload('reelVid0001', '500 views', '1 day ago', 'Original Title');
       const titleObj = readTitleObj(payload);
-      delete titleObj.runs;
+      delete titleObj['runs'];
       (titleObj as { content: string }).content = 'Original Content Title';
       assert.equal(enrichShortsPlayerOverlay(payload), true);
       const deadline = Date.now() + 2000;
       while (Date.now() < deadline) {
-        if (Array.isArray(titleObj.runs) && titleObj.runs.length > 0) break;
+        if (Array.isArray(titleObj['runs']) && titleObj['runs'].length > 0) break;
         await new Promise((resolve) => setTimeout(resolve, 5));
       }
-      assert.deepEqual(titleObj.runs, [{ text: 'New Content Title' }]);
+      assert.deepEqual(titleObj['runs'], [{ text: 'New Content Title' }]);
     } finally {
       restore();
       abortPendingDeArrowRequests();
@@ -1258,9 +1258,9 @@ describe('shorts-overlay', () => {
       metaLine: '\n12.3M views • 1 day ago',
     });
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
+    const prevDocument = globals['document'];
     let current: MockOverlayEl | null = null;
-    globals.document = {
+    globals['document'] = {
       querySelector: (sel: string) => (sel === 'ytlr-reel-player-overlay-renderer' ? current : null),
       body: null,
       documentElement: {},
@@ -1275,8 +1275,8 @@ describe('shorts-overlay', () => {
       assert.equal(titleEl.textContent, 'Calm Short Title\n12.3M views • 1 day ago');
     } finally {
       mockObserver.restore();
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
       restore();
       abortPendingDeArrowRequests();
     }
@@ -1333,8 +1333,8 @@ describe('shorts-overlay', () => {
       titles: [{ title: 'Calm Short Title', votes: 5 }],
     });
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    globals.document = {
+    const prevDocument = globals['document'];
+    globals['document'] = {
       querySelector: (_sel: string) => null,
       body: null,
       documentElement: null,
@@ -1345,8 +1345,8 @@ describe('shorts-overlay', () => {
       // The payload title still updates; there is simply no root to observe.
       await waitForReelTitle(payload, 'Calm Short Title');
     } finally {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
       restore();
       abortPendingDeArrowRequests();
     }

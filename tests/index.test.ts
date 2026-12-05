@@ -19,11 +19,11 @@ interface MockEl {
 describe('mods/index.ts entrypoint bootstrap', () => {
   test('wires synchronous hooks, seeds preferences, and schedules post-first-paint modules on ready', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevLocalStorage = globals.localStorage;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCSSStyleSheet = globals.CSSStyleSheet;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevLocalStorage = globals['localStorage'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCSSStyleSheet = globals['CSSStyleSheet'];
     const prevJsonParse = JSON.parse;
     const prevRespJson = Response.prototype.json;
     const origSetTimeout = globalThis.setTimeout;
@@ -35,7 +35,7 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     const activeTimeouts = new Set<ReturnType<typeof setTimeout>>();
     const docListeners: string[] = [];
 
-    globals.setTimeout = ((fn: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) => {
+    globals['setTimeout'] = ((fn: (...args: unknown[]) => void, ms?: number, ...args: unknown[]) => {
       const id = origSetTimeout(() => {
         activeTimeouts.delete(id);
         fn(...args);
@@ -43,7 +43,7 @@ describe('mods/index.ts entrypoint bootstrap', () => {
       activeTimeouts.add(id);
       return id;
     }) as typeof setTimeout;
-    globals.clearTimeout = ((id: ReturnType<typeof setTimeout>) => {
+    globals['clearTimeout'] = ((id: ReturnType<typeof setTimeout>) => {
       activeTimeouts.delete(id);
       origClearTimeout(id);
     }) as typeof clearTimeout;
@@ -84,20 +84,20 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     };
 
     const idleQueue: Array<() => void> = [];
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       observe(): void {}
       disconnect(): void {}
     };
-    globals.localStorage = {
+    globals['localStorage'] = {
       getItem: (k: string) => storageMap.get(k) ?? null,
       setItem: (k: string, v: string) => {
         storageMap.set(k, v);
       },
     };
-    globals.document = {
+    globals['document'] = {
       readyState: 'complete',
       hidden: false,
       head: headEl,
@@ -126,29 +126,29 @@ describe('mods/index.ts entrypoint bootstrap', () => {
         host: { instance: { resolveCommand: () => true } },
       },
     };
-    fakeWin.top = fakeWin;
-    globals.window = fakeWin;
+    fakeWin['top'] = fakeWin;
+    globals['window'] = fakeWin;
 
     t.after(() => {
       for (const id of activeTimeouts) origClearTimeout(id);
-      globals.setTimeout = origSetTimeout;
-      globals.clearTimeout = origClearTimeout;
+      globals['setTimeout'] = origSetTimeout;
+      globals['clearTimeout'] = origClearTimeout;
       JSON.parse = prevJsonParse;
       Response.prototype.json = prevRespJson;
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevLocalStorage === undefined) delete globals.localStorage;
-      else globals.localStorage = prevLocalStorage;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCSSStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCSSStyleSheet;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevLocalStorage === undefined) delete globals['localStorage'];
+      else globals['localStorage'] = prevLocalStorage;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCSSStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCSSStyleSheet;
     });
 
     // Top-level frame runs full bootstrap.
-    globals.window = fakeWin;
+    globals['window'] = fakeWin;
     const { bootstrapMods } = await import('../mods/index.ts');
     assert.ok(storageMap.has('yt.leanback.default::recurring_actions'));
     assert.ok(storageMap.has('yt-player-quality'));
@@ -157,13 +157,13 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     // Missing window and subframe execution (window !== window.top) skip bootstrap cleanly.
     const savedEntries = [...storageMap.entries()];
     storageMap.clear();
-    delete globals.window;
+    delete globals['window'];
     bootstrapMods();
-    globals.window = { top: {} };
+    globals['window'] = { top: {} };
     bootstrapMods();
     assert.equal(storageMap.size, 0);
     for (const [k, v] of savedEntries) storageMap.set(k, v);
-    globals.window = fakeWin;
+    globals['window'] = fakeWin;
     assert.ok(docListeners.includes('error'));
     assert.ok(docListeners.includes('keydown'));
     assert.ok(docListeners.includes('click'));
@@ -193,14 +193,14 @@ describe('mods/index.ts entrypoint bootstrap', () => {
 
   test('a failing install logs its name and does not stop the remaining installs', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
     const prevError = console.error;
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
       console.error = prevError;
     });
 
@@ -216,11 +216,11 @@ describe('mods/index.ts entrypoint bootstrap', () => {
       addEventListener: () => {},
       removeEventListener: () => {},
     };
-    fakeWin.top = fakeWin;
-    globals.window = fakeWin;
+    fakeWin['top'] = fakeWin;
+    globals['window'] = fakeWin;
     // Minimal document for the post-ready preconnect + idle scheduling that
     // follows the synchronous installs; the deferred list below is empty.
-    globals.document = {
+    globals['document'] = {
       readyState: 'complete',
       head: { appendChild: () => {} },
       createElement: () => ({}),

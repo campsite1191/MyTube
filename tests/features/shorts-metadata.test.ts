@@ -92,11 +92,11 @@ function makeReelPayload(
 describe('shorts-metadata', () => {
   test('applyShortsFeedMetadata prefetches visible Short shelf tiles and ignores regular videos', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevFetch = globals.fetch;
+    const prevWindow = globals['window'];
+    const prevFetch = globals['fetch'];
 
     const fetchedIds: string[] = [];
-    globals.window = {
+    globals['window'] = {
       ytcfg: {
         data_: {
           INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
@@ -105,7 +105,7 @@ describe('shorts-metadata', () => {
         },
       },
     };
-    globals.fetch = async (_url: unknown, init?: { body?: string }) => {
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
       const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
       const vid = parsed.playerRequest?.videoId ?? '';
       fetchedIds.push(vid);
@@ -119,9 +119,9 @@ describe('shorts-metadata', () => {
     t.after(() => {
       uninstallShortsMeta();
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      globals.fetch = prevFetch;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      globals['fetch'] = prevFetch;
     });
 
     const regularVideo: FeedItem = {
@@ -170,13 +170,13 @@ describe('shorts-metadata', () => {
 
   test('installShortsMetadata lazily fetches off-screen Short metadata on focusin and updates mounted DOM tiles', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevElement = globals.Element;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevElement = globals['Element'];
 
     class MockElement {}
-    globals.Element = MockElement;
+    globals['Element'] = MockElement;
 
     let focusInHandler: ((ev: { target: unknown }) => void) | undefined;
     let hashChangeHandler: (() => void) | undefined;
@@ -195,7 +195,7 @@ describe('shorts-metadata', () => {
       },
     });
 
-    globals.window = {
+    globals['window'] = {
       addEventListener: (type: string, cb: () => void) => {
         if (type === 'hashchange') hashChangeHandler = cb;
       },
@@ -208,14 +208,14 @@ describe('shorts-metadata', () => {
         },
       },
     };
-    globals.document = {
+    globals['document'] = {
       addEventListener: (type: string, cb: (ev: { target: unknown }) => void) => {
         if (type === 'focusin') focusInHandler = cb;
       },
       querySelectorAll: (sel: string) => (sel.includes('/focusShort1/') ? [thumbDetailsEl] : []),
     };
     let fetchCount = 0;
-    globals.fetch = async () => {
+    globals['fetch'] = async () => {
       fetchCount++;
       return {
         ok: true,
@@ -227,13 +227,13 @@ describe('shorts-metadata', () => {
     t.after(() => {
       uninstallShortsMeta();
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevElement === undefined) delete globals.Element;
-      else globals.Element = prevElement;
-      globals.fetch = prevFetch;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevElement === undefined) delete globals['Element'];
+      else globals['Element'] = prevElement;
+      globals['fetch'] = prevFetch;
     });
 
     assert.equal(typeof focusInHandler, 'function');
@@ -272,15 +272,15 @@ describe('shorts-metadata', () => {
 
   test('aborts in-flight focusin metadata fetch on pushState navigation (no hashchange event)', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevElement = globals.Element;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevElement = globals['Element'];
 
     abortPendingShortsMetadataRequests();
 
     class MockElement {}
-    globals.Element = MockElement;
+    globals['Element'] = MockElement;
 
     let focusInHandler: ((ev: { target: unknown }) => void) | undefined;
     const lineTextEl = { textContent: ' ' };
@@ -304,7 +304,7 @@ describe('shorts-metadata', () => {
       histCalls.push(`push:${String(url ?? '')}`);
     };
     const fakeHist = { pushState: origPush, replaceState: (_s: unknown, _t: string) => {} };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       history: fakeHist,
       addEventListener: () => {},
@@ -318,7 +318,7 @@ describe('shorts-metadata', () => {
         },
       },
     };
-    globals.document = {
+    globals['document'] = {
       addEventListener: (type: string, cb: (ev: { target: unknown }) => void) => {
         if (type === 'focusin') focusInHandler = cb;
       },
@@ -330,7 +330,7 @@ describe('shorts-metadata', () => {
     const started = new Promise<void>((resolve) => {
       notifyStarted = resolve;
     });
-    globals.fetch = ((_url: unknown, init?: RequestInit) =>
+    globals['fetch'] = ((_url: unknown, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
         fetchSignal = init?.signal ?? undefined;
         notifyStarted();
@@ -343,13 +343,13 @@ describe('shorts-metadata', () => {
     t.after(() => {
       uninstallShortsMeta();
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevElement === undefined) delete globals.Element;
-      else globals.Element = prevElement;
-      globals.fetch = prevFetch;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevElement === undefined) delete globals['Element'];
+      else globals['Element'] = prevElement;
+      globals['fetch'] = prevFetch;
     });
 
     focusInHandler?.({ target: tileEl });
@@ -366,8 +366,8 @@ describe('shorts-metadata', () => {
 
   test('installShortsMetadata owns its focusin listener via an install AbortSignal and removes it on uninstall', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
 
     abortPendingShortsMetadataRequests();
 
@@ -376,13 +376,13 @@ describe('shorts-metadata', () => {
     const fakeLocation = { hash: '#/', search: '' };
     const origPush = (_s: unknown, _t: string, _url?: string | URL | null) => {};
     const fakeHist = { pushState: origPush, replaceState: (_s: unknown, _t: string) => {} };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       history: fakeHist,
       addEventListener: () => {},
       removeEventListener: () => {},
     };
-    globals.document = {
+    globals['document'] = {
       addEventListener: (
         type: string,
         cb: (ev: unknown) => void,
@@ -405,10 +405,10 @@ describe('shorts-metadata', () => {
     t.after(() => {
       uninstall();
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
 
     // focusin is registered once, capture-phase, owned by an install AbortSignal.
@@ -428,18 +428,18 @@ describe('shorts-metadata', () => {
 
   test('suppresses overlay enrichment during response.json() with interceptor active, enforces 6-item cap, deduplicates in-flight, and handles rAF/errors', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevFetch = globals.fetch;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevFetch = globals['fetch'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     const fetchedIds: string[] = [];
     let overlayTriggeredDuringPrefetch = false;
 
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       cb();
       return 1;
     };
-    globals.window = {
+    globals['window'] = {
       addEventListener: () => {},
       removeEventListener: () => {},
       ytcfg: {
@@ -450,7 +450,7 @@ describe('shorts-metadata', () => {
         }),
       },
     };
-    globals.fetch = async (_url: unknown, init?: { body?: string }) => {
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
       const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
       const vid = parsed.playerRequest?.videoId ?? '';
       fetchedIds.push(vid);
@@ -475,11 +475,11 @@ describe('shorts-metadata', () => {
     t.after(() => {
       restoreInterceptor();
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      globals.fetch = prevFetch;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      globals['fetch'] = prevFetch;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     const shortsBatch: FeedItem[] = [];
@@ -519,7 +519,7 @@ describe('shorts-metadata', () => {
     assert.equal(overlayTriggeredDuringPrefetch, false);
 
     // Calling ytcfg.d() throwing returns null safely; aborting mid-yield skips fetches cleanly.
-    (globals.window as { ytcfg: { d: () => unknown } }).ytcfg = {
+    (globals['window'] as { ytcfg: { d: () => unknown } }).ytcfg = {
       d: () => {
         throw new Error('broken ytcfg');
       },
@@ -528,7 +528,7 @@ describe('shorts-metadata', () => {
     assert.ok(sixthShort);
     await applyShortsFeedMetadata([sixthShort]);
 
-    globals.window = {
+    globals['window'] = {
       ytcfg: {
         data_: { INNERTUBE_CONTEXT: {} },
       },
@@ -537,7 +537,7 @@ describe('shorts-metadata', () => {
     abortPendingShortsMetadataRequests();
     await abortBatch;
 
-    delete globals.requestAnimationFrame;
+    delete globals['requestAnimationFrame'];
     const unidentifiableShortTile: FeedItem = {
       tileRenderer: {
         style: 'TILE_STYLE_YTLR_SHORTS',
@@ -565,7 +565,7 @@ describe('shorts-metadata', () => {
         },
       },
     };
-    globals.fetch = async () => {
+    globals['fetch'] = async () => {
       throw new Error('network down');
     };
     await applyShortsFeedMetadata([unidentifiableShortTile, shortPlaceholderTile]);
@@ -577,26 +577,26 @@ describe('shorts-metadata', () => {
         metadata: { tileMetadataRenderer: {} },
       },
     };
-    globals.fetch = async () => ({
+    globals['fetch'] = async () => ({
       ok: true,
       text: async () => JSON.stringify({}),
     });
     await applyShortsFeedMetadata([emptyPayloadTile]);
-    globals.window = { ytcfg: { data_: {} } };
+    globals['window'] = { ytcfg: { data_: {} } };
     await applyShortsFeedMetadata([emptyPayloadTile]);
   });
 
   test('[M1] aborts in-flight Home shelf reel_item_watch fetches when entering WEB_PAGE_TYPE_SHORTS without hashchange', async (t) => {
     abortPendingShortsMetadataRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevRaf = globals.requestAnimationFrame;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevRaf = globals['requestAnimationFrame'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     const observers: Array<{ target: unknown; cb: (mutations: unknown[]) => void; disconnected: boolean }> = [];
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: { target: unknown; cb: (mutations: unknown[]) => void; disconnected: boolean };
       constructor(cb: (mutations: unknown[]) => void) {
         this.rec = { target: null, cb, disconnected: false };
@@ -609,7 +609,7 @@ describe('shorts-metadata', () => {
         this.rec.disconnected = true;
       }
     };
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       cb();
       return 1;
     };
@@ -620,7 +620,7 @@ describe('shorts-metadata', () => {
         contains: (cls: string) => bodyClasses.has(cls),
       },
     };
-    globals.window = {
+    globals['window'] = {
       location: { hash: '#/', search: '' },
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -632,7 +632,7 @@ describe('shorts-metadata', () => {
         }),
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: bodyEl,
       documentElement: bodyEl,
       addEventListener: () => {},
@@ -645,7 +645,7 @@ describe('shorts-metadata', () => {
     const fetchStarted = new Promise<void>((resolve) => {
       notifyStarted = resolve;
     });
-    globals.fetch = ((_url: unknown, init?: RequestInit) =>
+    globals['fetch'] = ((_url: unknown, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
         fetchSignal = init?.signal ?? undefined;
         notifyStarted();
@@ -656,15 +656,15 @@ describe('shorts-metadata', () => {
     t.after(() => {
       uninstallShortsMeta();
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
     const pending = applyShortsFeedMetadata([
@@ -680,7 +680,7 @@ describe('shorts-metadata', () => {
 
     bodyClasses.add('WEB_PAGE_TYPE_SHORTS');
     for (const obs of observers.filter(
-      (o) => !o.disconnected && (o.target === bodyEl || o.target === globals.document)
+      (o) => !o.disconnected && (o.target === bodyEl || o.target === globals['document'])
     )) {
       obs.cb([{ type: 'attributes', attributeName: 'class', target: bodyEl }]);
     }
@@ -692,15 +692,15 @@ describe('shorts-metadata', () => {
   test('[M4] empty 200 OK reel_item_watch responses clear the placeholder; focusin refetches without a negative cache (deduped while in flight)', async (t) => {
     abortPendingShortsMetadataRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevElement = globals.Element;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevElement = globals['Element'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     class MockElement {}
-    globals.Element = MockElement;
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['Element'] = MockElement;
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       cb();
       return 1;
     };
@@ -721,7 +721,7 @@ describe('shorts-metadata', () => {
       },
     });
 
-    globals.window = {
+    globals['window'] = {
       addEventListener: () => {},
       removeEventListener: () => {},
       ytcfg: {
@@ -732,7 +732,7 @@ describe('shorts-metadata', () => {
         },
       },
     };
-    globals.document = {
+    globals['document'] = {
       addEventListener: (type: string, cb: (ev: { target: unknown }) => void) => {
         if (type === 'focusin') focusInHandler = cb;
       },
@@ -741,7 +741,7 @@ describe('shorts-metadata', () => {
     };
 
     let fetchCount = 0;
-    globals.fetch = async () => {
+    globals['fetch'] = async () => {
       fetchCount++;
       return {
         ok: true,
@@ -753,15 +753,15 @@ describe('shorts-metadata', () => {
     t.after(() => {
       uninstallShortsMeta();
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevElement === undefined) delete globals.Element;
-      else globals.Element = prevElement;
-      globals.fetch = prevFetch;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevElement === undefined) delete globals['Element'];
+      else globals['Element'] = prevElement;
+      globals['fetch'] = prevFetch;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     await applyShortsFeedMetadata([
@@ -791,29 +791,29 @@ describe('shorts-metadata', () => {
   test('covers tile videoId resolution, concurrency/cache/abort paths, and missing DOM guards', async (t) => {
     abortPendingShortsMetadataRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevElement = globals.Element;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevElement = globals['Element'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     // 1. installShortsMetadata and applyShortsFeedMetadata no-op when window or document is absent.
-    delete globals.window;
+    delete globals['window'];
     assert.doesNotThrow(() => installShortsMetadata()());
     await applyShortsFeedMetadata([{ tileRenderer: { style: 'TILE_STYLE_YTLR_SHORTS', contentId: 'noWinSh0001' } }]);
-    globals.window = {};
-    delete globals.document;
+    globals['window'] = {};
+    delete globals['document'];
     assert.doesNotThrow(() => installShortsMetadata()());
 
     // 2. DOM focusin edge cases, inFlight dedup, network reject, and aborted navigation after yield.
     class MockElement {}
-    globals.Element = MockElement;
-    delete globals.requestAnimationFrame;
+    globals['Element'] = MockElement;
+    delete globals['requestAnimationFrame'];
 
     let focusInHandler: ((ev: { target: unknown }) => void) | undefined;
     const resolvers = new Map<string, { resolve: (v: Response) => void; reject: (e: unknown) => void }>();
     let ytcfgMode: 'valid' | 'missing' = 'valid';
-    globals.window = {
+    globals['window'] = {
       addEventListener: () => {},
       removeEventListener: () => {},
       get ytcfg() {
@@ -828,14 +828,14 @@ describe('shorts-metadata', () => {
           : undefined;
       },
     };
-    globals.document = {
+    globals['document'] = {
       addEventListener: (type: string, cb: (ev: { target: unknown }) => void) => {
         if (type === 'focusin') focusInHandler = cb;
       },
       removeEventListener: () => {},
       querySelectorAll: () => [],
     };
-    globals.fetch = ((_url: unknown, init?: { body?: string }) => {
+    globals['fetch'] = ((_url: unknown, init?: { body?: string }) => {
       const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
       const vid = parsed.playerRequest?.videoId ?? '';
       return new Promise((resolve, reject) => {
@@ -847,15 +847,15 @@ describe('shorts-metadata', () => {
     t.after(() => {
       uninstall();
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevElement === undefined) delete globals.Element;
-      else globals.Element = prevElement;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevElement === undefined) delete globals['Element'];
+      else globals['Element'] = prevElement;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     focusInHandler?.({ target: {} });
@@ -1028,15 +1028,15 @@ describe('shorts-metadata', () => {
   test('supports lockupViewModel (LOCKUP_CONTENT_TYPE_SHORT) and shortsLockupViewModel feed cards and DOM updates', async (t) => {
     abortPendingShortsMetadataRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevElement = globals.Element;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevElement = globals['Element'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     class MockElement {}
-    globals.Element = MockElement;
-    delete globals.requestAnimationFrame;
+    globals['Element'] = MockElement;
+    delete globals['requestAnimationFrame'];
 
     const lockupAttrEl = { textContent: '\u00A0' };
     const lockupImageEl = {
@@ -1056,7 +1056,7 @@ describe('shorts-metadata', () => {
 
     let focusInHandler: ((ev: { target: unknown }) => void) | undefined;
     const fetchedIds: string[] = [];
-    globals.window = {
+    globals['window'] = {
       addEventListener: () => {},
       removeEventListener: () => {},
       ytcfg: {
@@ -1067,14 +1067,14 @@ describe('shorts-metadata', () => {
         },
       },
     };
-    globals.document = {
+    globals['document'] = {
       addEventListener: (type: string, cb: (ev: { target: unknown }) => void) => {
         if (type === 'focusin') focusInHandler = cb;
       },
       removeEventListener: () => {},
       querySelectorAll: (sel: string) => (sel.includes('/lkShort0001/') ? [lockupImageEl] : []),
     };
-    globals.fetch = (async (_url: unknown, init?: { body?: string }) => {
+    globals['fetch'] = (async (_url: unknown, init?: { body?: string }) => {
       const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
       const vid = parsed.playerRequest?.videoId ?? '';
       fetchedIds.push(vid);
@@ -1088,15 +1088,15 @@ describe('shorts-metadata', () => {
     t.after(() => {
       uninstall();
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevElement === undefined) delete globals.Element;
-      else globals.Element = prevElement;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevElement === undefined) delete globals['Element'];
+      else globals['Element'] = prevElement;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     // 1. Cold fetch across LOCKUP_CONTENT_TYPE_SHORT, shortsLockupViewModel, existing-metadata preservation, and edge fallbacks.
@@ -1222,13 +1222,13 @@ describe('shorts-metadata', () => {
       '420K views • 3 days ago'
     );
     assert.equal(
-      (shortsLockupCold.shortsLockupViewModel?.overlayMetadata as { secondaryText: { content: string } } | undefined)
+      (shortsLockupCold.shortsLockupViewModel?['overlayMetadata'] as { secondaryText: { content: string } } | undefined)
         ?.secondaryText.content,
       '420K views • 3 days ago'
     );
     assert.equal(
       (
-        shortsLockupDirectTap.shortsLockupViewModel?.overlayMetadata as
+        shortsLockupDirectTap.shortsLockupViewModel?['overlayMetadata'] as
           | {
               secondaryText: { content: string };
             }
@@ -1237,7 +1237,7 @@ describe('shorts-metadata', () => {
       '420K views • 3 days ago'
     );
     assert.equal(
-      (shortsLockupThumb.shortsLockupViewModel?.overlayMetadata as { secondaryText: { content: string } } | undefined)
+      (shortsLockupThumb.shortsLockupViewModel?['overlayMetadata'] as { secondaryText: { content: string } } | undefined)
         ?.secondaryText.content,
       'Existing subtitle'
     );
@@ -1362,12 +1362,12 @@ describe('shorts-metadata', () => {
 
   test('prefetches near-visible tiles at idle time and leaves the rest for focusin', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevFetch = globals.fetch;
+    const prevWindow = globals['window'];
+    const prevFetch = globals['fetch'];
 
     const fetchedIds: string[] = [];
     let idleCallback: (() => void) | undefined;
-    globals.window = {
+    globals['window'] = {
       ytcfg: {
         data_: {
           INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
@@ -1380,7 +1380,7 @@ describe('shorts-metadata', () => {
         return 1;
       },
     };
-    globals.fetch = async (_url: unknown, init?: { body?: string }) => {
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
       const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
       const vid = parsed.playerRequest?.videoId ?? '';
       fetchedIds.push(vid);
@@ -1392,9 +1392,9 @@ describe('shorts-metadata', () => {
 
     t.after(() => {
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      globals.fetch = prevFetch;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      globals['fetch'] = prevFetch;
     });
 
     const makeTile = (videoId: string): FeedItem => ({
@@ -1432,13 +1432,13 @@ describe('shorts-metadata', () => {
 
   test('batches mounted tile DOM writes into one requestAnimationFrame', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     const fetchedIds: string[] = [];
-    globals.window = {
+    globals['window'] = {
       ytcfg: {
         data_: {
           INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
@@ -1447,7 +1447,7 @@ describe('shorts-metadata', () => {
         },
       },
     };
-    globals.fetch = async (_url: unknown, init?: { body?: string }) => {
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
       const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
       const vid = parsed.playerRequest?.videoId ?? '';
       fetchedIds.push(vid);
@@ -1461,7 +1461,7 @@ describe('shorts-metadata', () => {
     // calls are DOM flushes (capture them so the batching is observable).
     let rafCalls = 0;
     const capturedFlushes: Array<() => void> = [];
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       rafCalls++;
       if (rafCalls === 1) cb();
       else capturedFlushes.push(cb);
@@ -1511,7 +1511,7 @@ describe('shorts-metadata', () => {
     const thumbNoClosest = {
       style: { backgroundImage: 'url("https://i.ytimg.com/vi/domTileA001/oar2.jpg")' },
     };
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: (sel: string) => {
         scanCount++;
         const found: unknown[] = [];
@@ -1524,13 +1524,13 @@ describe('shorts-metadata', () => {
 
     t.after(() => {
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     const makeTile = (videoId: string): FeedItem => ({
@@ -1557,13 +1557,13 @@ describe('shorts-metadata', () => {
 
   test('prefetches Shorts tiles that carry no payload metadata line and labels them in the DOM', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     const fetchedIds: string[] = [];
-    globals.window = {
+    globals['window'] = {
       ytcfg: {
         data_: {
           INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
@@ -1572,7 +1572,7 @@ describe('shorts-metadata', () => {
         },
       },
     };
-    globals.fetch = async (_url: unknown, init?: { body?: string }) => {
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
       const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
       const vid = parsed.playerRequest?.videoId ?? '';
       fetchedIds.push(vid);
@@ -1586,7 +1586,7 @@ describe('shorts-metadata', () => {
     // calls are DOM flushes (capture them).
     let rafCalls = 0;
     const capturedFlushes: Array<() => void> = [];
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       rafCalls++;
       if (rafCalls === 1) cb();
       else capturedFlushes.push(cb);
@@ -1601,19 +1601,19 @@ describe('shorts-metadata', () => {
       style: { backgroundImage: 'url("https://i.ytimg.com/vi/noMetaTil01/oar2.jpg")' },
       closest: () => tile,
     };
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: (sel: string) => (sel.includes('/noMetaTil01/') ? [thumb] : []),
     };
 
     t.after(() => {
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     // Homepage Shorts tiles ship without a metadata block at all: no
@@ -1638,13 +1638,13 @@ describe('shorts-metadata', () => {
 
   test('prefetches lockup and shortsLockup cards that carry no payload metadata line', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     const fetchedIds: string[] = [];
-    globals.window = {
+    globals['window'] = {
       ytcfg: {
         data_: {
           INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
@@ -1653,7 +1653,7 @@ describe('shorts-metadata', () => {
         },
       },
     };
-    globals.fetch = async (_url: unknown, init?: { body?: string }) => {
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
       const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
       const vid = parsed.playerRequest?.videoId ?? '';
       fetchedIds.push(vid);
@@ -1667,7 +1667,7 @@ describe('shorts-metadata', () => {
     // calls are DOM flushes (capture them).
     let rafCalls = 0;
     const capturedFlushes: Array<() => void> = [];
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       rafCalls++;
       if (rafCalls === 1) cb();
       else capturedFlushes.push(cb);
@@ -1690,7 +1690,7 @@ describe('shorts-metadata', () => {
       style: { backgroundImage: 'url("https://i.ytimg.com/vi/slvNoMeta01/oar2.jpg")' },
       closest: () => shortsLockupTile,
     };
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: (sel: string) => {
         const found: unknown[] = [];
         if (sel.includes('/lkNoMeta001/')) found.push(lockupThumb);
@@ -1701,13 +1701,13 @@ describe('shorts-metadata', () => {
 
     t.after(() => {
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     // Neither card carries a payload metadata object to reserve a
@@ -1733,13 +1733,13 @@ describe('shorts-metadata', () => {
 
   test('retries a DOM label whose tile mounts after the first flush', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     const fetchedIds: string[] = [];
-    globals.window = {
+    globals['window'] = {
       ytcfg: {
         data_: {
           INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
@@ -1748,7 +1748,7 @@ describe('shorts-metadata', () => {
         },
       },
     };
-    globals.fetch = async (_url: unknown, init?: { body?: string }) => {
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
       const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
       const vid = parsed.playerRequest?.videoId ?? '';
       fetchedIds.push(vid);
@@ -1760,7 +1760,7 @@ describe('shorts-metadata', () => {
 
     let rafCalls = 0;
     const capturedFlushes: Array<() => void> = [];
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       rafCalls++;
       if (rafCalls === 1) cb();
       else capturedFlushes.push(cb);
@@ -1777,7 +1777,7 @@ describe('shorts-metadata', () => {
     };
     let tileMounted = false;
     let scanCount = 0;
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: (sel: string) => {
         scanCount++;
         if (!tileMounted) return [];
@@ -1787,13 +1787,13 @@ describe('shorts-metadata', () => {
 
     t.after(() => {
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     const tileWithoutMeta: FeedItem = {
@@ -1819,12 +1819,12 @@ describe('shorts-metadata', () => {
 
   test('drops a DOM label after the retry budget is spent instead of retrying forever', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevRaf = globals['requestAnimationFrame'];
 
-    globals.window = {
+    globals['window'] = {
       ytcfg: {
         data_: {
           INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
@@ -1833,7 +1833,7 @@ describe('shorts-metadata', () => {
         },
       },
     };
-    globals.fetch = async (_url: unknown, init?: { body?: string }) => {
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
       const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
       const vid = parsed.playerRequest?.videoId ?? '';
       return {
@@ -1844,7 +1844,7 @@ describe('shorts-metadata', () => {
 
     let rafCalls = 0;
     const capturedFlushes: Array<() => void> = [];
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       rafCalls++;
       if (rafCalls === 1) cb();
       else capturedFlushes.push(cb);
@@ -1852,7 +1852,7 @@ describe('shorts-metadata', () => {
     };
 
     let scanCount = 0;
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: () => {
         scanCount++;
         return [];
@@ -1861,13 +1861,13 @@ describe('shorts-metadata', () => {
 
     t.after(() => {
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     const tileWithoutMeta: FeedItem = {
@@ -1891,12 +1891,12 @@ describe('shorts-metadata', () => {
 
   test('a pending tile DOM flush dropped by abort writes nothing', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevRaf = globals['requestAnimationFrame'];
 
-    globals.window = {
+    globals['window'] = {
       ytcfg: {
         data_: {
           INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
@@ -1905,7 +1905,7 @@ describe('shorts-metadata', () => {
         },
       },
     };
-    globals.fetch = async (_url: unknown, init?: { body?: string }) => {
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
       const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
       const vid = parsed.playerRequest?.videoId ?? '';
       return {
@@ -1918,7 +1918,7 @@ describe('shorts-metadata', () => {
     // calls are DOM flushes (capture them).
     let rafCalls = 0;
     const capturedFlushes: Array<() => void> = [];
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       rafCalls++;
       if (rafCalls === 1) cb();
       else capturedFlushes.push(cb);
@@ -1933,19 +1933,19 @@ describe('shorts-metadata', () => {
     const tile = {
       querySelector: (sel: string) => (sel.includes('yt-formatted-string') ? line : null),
     };
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: (sel: string) => (sel.includes('/abortTile01/') ? [thumb] : []),
     };
 
     t.after(() => {
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     await applyShortsFeedMetadata([
@@ -1971,18 +1971,18 @@ describe('shorts-metadata', () => {
   test('installShortsMetadata uninstall runs teardowns in reverse order and aborts pending requests', async (t) => {
     abortPendingShortsMetadataRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevElement = globals.Element;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevElement = globals['Element'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     class MockElement {}
-    globals.Element = MockElement;
+    globals['Element'] = MockElement;
 
     const order: string[] = [];
     const observers: Array<{ disconnected: boolean }> = [];
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: { disconnected: boolean };
       constructor() {
         this.rec = { disconnected: false };
@@ -2005,7 +2005,7 @@ describe('shorts-metadata', () => {
     };
     const winListeners = new Map<string, Set<() => void>>();
     const fakeLocation = { hash: '#/', search: '' };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -2029,7 +2029,7 @@ describe('shorts-metadata', () => {
     const docListeners = new Map<string, Set<(ev: unknown) => void>>();
     const docListenerOptions = new Map<string, { signal?: AbortSignal; capture?: boolean }>();
     let focusInHandler: ((ev: { target: unknown }) => void) | undefined;
-    globals.document = {
+    globals['document'] = {
       body: bodyEl,
       documentElement: bodyEl,
       addEventListener: (
@@ -2070,7 +2070,7 @@ describe('shorts-metadata', () => {
     const started = new Promise<void>((resolve) => {
       notifyStarted = resolve;
     });
-    globals.fetch = ((_url: unknown, init?: RequestInit) =>
+    globals['fetch'] = ((_url: unknown, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
         fetchSignal = init?.signal ?? undefined;
         fetchSignal?.addEventListener('abort', () => order.push('fetchAbort'), { once: true });
@@ -2084,15 +2084,15 @@ describe('shorts-metadata', () => {
     t.after(() => {
       cleanup?.();
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevElement === undefined) delete globals.Element;
-      else globals.Element = prevElement;
-      globals.fetch = prevFetch;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevElement === undefined) delete globals['Element'];
+      else globals['Element'] = prevElement;
+      globals['fetch'] = prevFetch;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
     cleanup = installShortsMetadata();
@@ -2129,12 +2129,12 @@ describe('shorts-metadata', () => {
   test('installShortsMetadata uninstall still removes focusin when navigation unsubscribe throws', (t) => {
     abortPendingShortsMetadataRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     const observers: Array<{ disconnected: boolean }> = [];
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: { disconnected: boolean };
       constructor() {
         this.rec = { disconnected: false };
@@ -2150,7 +2150,7 @@ describe('shorts-metadata', () => {
     };
     const winListeners = new Map<string, Set<() => void>>();
     let throwOnce = true;
-    globals.window = {
+    globals['window'] = {
       location: { hash: '#/', search: '' },
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -2167,7 +2167,7 @@ describe('shorts-metadata', () => {
     };
     const docListeners = new Map<string, Set<(ev: unknown) => void>>();
     const docListenerOptions = new Map<string, { signal?: AbortSignal; capture?: boolean }>();
-    globals.document = {
+    globals['document'] = {
       body: bodyEl,
       documentElement: bodyEl,
       addEventListener: (
@@ -2190,12 +2190,12 @@ describe('shorts-metadata', () => {
     t.after(() => {
       cleanup?.();
       abortPendingShortsMetadataRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
     cleanup = installShortsMetadata();

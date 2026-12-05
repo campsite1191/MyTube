@@ -26,15 +26,15 @@ let whosWatchingInstalled = false;
 
 /** Returns the inner `data` map of a recurring-actions entry, creating the nested shape when absent. */
 function getOrCreateInnerData(recurringActions: Record<string, unknown>): Record<string, unknown> {
-  let outerData = isRecord(recurringActions.data) ? recurringActions.data : undefined;
+  let outerData = isRecord(recurringActions['data']) ? recurringActions['data'] : undefined;
   if (!outerData) {
     outerData = { data: {} };
-    recurringActions.data = outerData;
+    recurringActions['data'] = outerData;
   }
-  let innerData = isRecord(outerData.data) ? outerData.data : undefined;
+  let innerData = isRecord(outerData['data']) ? outerData['data'] : undefined;
   if (!innerData) {
     innerData = {};
-    outerData.data = innerData;
+    outerData['data'] = innerData;
   }
   return innerData;
 }
@@ -87,7 +87,7 @@ export function suppressWhosWatching(): void {
   for (const key of collectTargetActionKeys(innerData)) {
     const entry = innerData[key];
     if (isRecord(entry)) {
-      entry.lastFired = targetTimestamp;
+      entry['lastFired'] = targetTimestamp;
     } else {
       innerData[key] = { lastFired: targetTimestamp };
     }

@@ -64,7 +64,7 @@ describe('buildLongPressPayload', () => {
 
     assert.equal(payload.tileRenderer?.contentId, 'tile-id');
     assert.equal(payload.tileRenderer?.onSelectCommand?.watchEndpoint?.params, 'P1');
-    assert.equal(payload.tileRenderer?.unused, undefined);
+    assert.equal(payload.tileRenderer?['unused'], undefined);
   });
 
   test('builds a minimal lockup payload readable by GO_TO_CHANNEL', () => {

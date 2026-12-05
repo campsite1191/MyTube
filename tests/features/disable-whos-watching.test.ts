@@ -7,9 +7,9 @@ function installMockLocalStorage(initial: Record<string, string> = {}): {
   restore: () => void;
 } {
   const globals = globalThis as Record<string, unknown>;
-  const prevStorage = globals.localStorage;
+  const prevStorage = globals['localStorage'];
   const map = new Map<string, string>(Object.entries(initial));
-  globals.localStorage = {
+  globals['localStorage'] = {
     getItem: (key: string) => map.get(key) ?? null,
     setItem: (key: string, value: string) => {
       map.set(key, value);
@@ -21,8 +21,8 @@ function installMockLocalStorage(initial: Record<string, string> = {}): {
   return {
     map,
     restore: () => {
-      if (prevStorage === undefined) delete globals.localStorage;
-      else globals.localStorage = prevStorage;
+      if (prevStorage === undefined) delete globals['localStorage'];
+      else globals['localStorage'] = prevStorage;
     },
   };
 }
@@ -69,14 +69,14 @@ describe('suppressWhosWatching', () => {
 
   test('installDisableWhosWatching applies synchronously at startup without waiting for _yttv', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     const storage = installMockLocalStorage();
-    globals.window = {};
+    globals['window'] = {};
 
     t.after(() => {
       storage.restore();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
     installDisableWhosWatching();
@@ -93,7 +93,7 @@ describe('suppressWhosWatching', () => {
     const prevDesc = Object.getOwnPropertyDescriptor(globals, 'localStorage');
     t.after(() => {
       if (prevDesc) Object.defineProperty(globals, 'localStorage', prevDesc);
-      else delete globals.localStorage;
+      else delete globals['localStorage'];
     });
 
     // 1. Throwing localStorage getter returns cleanly.
@@ -150,7 +150,7 @@ describe('suppressWhosWatching', () => {
     assert.doesNotThrow(() => suppressWhosWatching());
 
     // Missing localStorage and missing window/repeat install return early safely.
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     Object.defineProperty(globals, 'localStorage', {
       configurable: true,
       writable: true,
@@ -158,12 +158,12 @@ describe('suppressWhosWatching', () => {
     });
     assert.doesNotThrow(() => suppressWhosWatching());
 
-    delete globals.window;
+    delete globals['window'];
     installDisableWhosWatching();
-    globals.window = {};
+    globals['window'] = {};
     installDisableWhosWatching();
     installDisableWhosWatching();
-    if (prevWindow === undefined) delete globals.window;
-    else globals.window = prevWindow;
+    if (prevWindow === undefined) delete globals['window'];
+    else globals['window'] = prevWindow;
   });
 });

@@ -18,29 +18,29 @@ let hdStoryboardInstalled = false;
 
 /** Forces the L3 storyboard flag on in an EXPERIMENT_FLAGS map (creating nothing — caller owns the map). */
 function patchExperimentFlags(flags: AnyRecord): void {
-  flags.web_l3_storyboard = true;
+  flags['web_l3_storyboard'] = true;
 }
 
 /** Forces HD storyboard thumbnails on in a tectonic `featureSwitches` object, if it is one. */
 function patchTectonicFeatureSwitches(switches: unknown): void {
   if (!isRecord(switches)) return;
-  switches.enableHdStoryboardThumbnails = true;
+  switches['enableHdStoryboardThumbnails'] = true;
 }
 
 function patchYtConfigData(configData: unknown): void {
   if (!isRecord(configData)) return;
-  const rawFlags = configData.EXPERIMENT_FLAGS;
+  const rawFlags = configData['EXPERIMENT_FLAGS'];
   const flags: AnyRecord = isRecord(rawFlags) ? rawFlags : {};
-  configData.EXPERIMENT_FLAGS = flags;
+  configData['EXPERIMENT_FLAGS'] = flags;
   patchExperimentFlags(flags);
 }
 
 /** Re-patches `data_` (and `d()`) — the app may replace the config object underneath us. */
 function refreshYtcfgConfig(ytcfgObj: AnyRecord): void {
-  patchYtConfigData(ytcfgObj.data_);
-  if (typeof ytcfgObj.d === 'function') {
+  patchYtConfigData(ytcfgObj['data_']);
+  if (typeof ytcfgObj['d'] === 'function') {
     try {
-      patchYtConfigData((ytcfgObj.d as () => unknown)());
+      patchYtConfigData((ytcfgObj['d'] as () => unknown)());
     } catch {
       // Ignore pre-init config reader errors.
     }
@@ -59,14 +59,14 @@ function wrapYtcfg(ytcfgObj: unknown): unknown {
 
   refreshYtcfgConfig(ytcfgObj);
 
-  if (typeof ytcfgObj.set === 'function' && !wrappedSetFns.has(ytcfgObj.set as AnyFn)) {
-    const origSet = ytcfgObj.set as AnyFn;
+  if (typeof ytcfgObj['set'] === 'function' && !wrappedSetFns.has(ytcfgObj['set'] as AnyFn)) {
+    const origSet = ytcfgObj['set'] as AnyFn;
     const wrappedSet: AnyFn = function (this: unknown, ...args: unknown[]): unknown {
       if (args.length === 1 && isRecord(args[0])) {
-        if (isRecord(args[0].EXPERIMENT_FLAGS)) {
-          patchExperimentFlags(args[0].EXPERIMENT_FLAGS);
+        if (isRecord(args[0]['EXPERIMENT_FLAGS'])) {
+          patchExperimentFlags(args[0]['EXPERIMENT_FLAGS']);
         }
-        if (Object.hasOwn(args[0], 'web_l3_storyboard')) args[0].web_l3_storyboard = true;
+        if (Object.hasOwn(args[0], 'web_l3_storyboard')) args[0]['web_l3_storyboard'] = true;
       } else if (args[0] === 'EXPERIMENT_FLAGS' && isRecord(args[1])) {
         patchExperimentFlags(args[1]);
       } else if (args[0] === 'web_l3_storyboard') {
@@ -80,7 +80,7 @@ function wrapYtcfg(ytcfgObj: unknown): unknown {
     };
     wrappedSetFns.add(origSet);
     wrappedSetFns.add(wrappedSet);
-    ytcfgObj.set = wrappedSet;
+    ytcfgObj['set'] = wrappedSet;
   }
 
   return ytcfgObj;

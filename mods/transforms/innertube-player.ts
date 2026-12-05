@@ -103,11 +103,11 @@ function getAudioTierFromTags(fmt: StreamingFormatEntry, tags: Record<string, st
   if (channels > 6) return 1;
   if (channels > 2 || /ec-3|ac-3/i.test(fmt.mimeType || '')) return 2;
 
-  if (fmt.isDrc || (tags.drc && tags.drc !== '0')) return 5;
+  if (fmt.isDrc || (tags['drc'] && tags['drc'] !== '0')) return 5;
   if (
     fmt.isVb ||
     fmt.isVoiceBoost ||
-    (tags.vb && tags.vb !== '0') ||
+    (tags['vb'] && tags['vb'] !== '0') ||
     /\bvoice[\s_-]*boost\b/i.test(fmt.audioTrack?.displayName || '')
   ) {
     return 4;
@@ -234,15 +234,15 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
     const displayName = fmt.audioTrack?.displayName ?? '';
     const tier = getAudioTierFromTags(fmt, tags);
     const channels = typeof fmt.audioChannels === 'number' ? fmt.audioChannels : 0;
-    const isDescriptive = tags.acont === 'descriptive' || /\b(?:descriptive|audio\s*description)\b/i.test(displayName);
+    const isDescriptive = tags['acont'] === 'descriptive' || /\b(?:descriptive|audio\s*description)\b/i.test(displayName);
     const isAutoDubbed =
       Boolean(fmt.audioTrack?.isAutoDubbed) ||
-      tags.acont === 'dubbed-auto' ||
+      tags['acont'] === 'dubbed-auto' ||
       /\bauto[-\s]?dub(?:bed)?\b/i.test(displayName);
     // YouTube's original-language track ids end in ".4"; the display-name and
     // `acont=original` checks cover tracks where the id gives no hint.
     const isOriginal = Boolean(
-      id && (tags.acont === 'original' || /\boriginal\b/i.test(displayName) || id.endsWith('.4'))
+      id && (tags['acont'] === 'original' || /\boriginal\b/i.test(displayName) || id.endsWith('.4'))
     );
 
     let track = tracks.get(id);
@@ -331,16 +331,16 @@ export function disableAutoCaptionsInPayload(payload: Record<string, unknown>): 
 
   if (!tracklist) return;
 
-  tracklist.captionsInitialState = 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED';
-  if (!Array.isArray(tracklist.audioTracks)) return;
+  tracklist['captionsInitialState'] = 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED';
+  if (!Array.isArray(tracklist['audioTracks'])) return;
 
-  for (const track of tracklist.audioTracks) {
+  for (const track of tracklist['audioTracks']) {
     if (!isRecord(track)) continue;
-    track.captionsInitialState = 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED';
-    track.visibility = 'OFF';
-    track.hasDefaultTrack = false;
+    track['captionsInitialState'] = 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED';
+    track['visibility'] = 'OFF';
+    track['hasDefaultTrack'] = false;
     // Drop the default-track pointer too, so no caption track stays pre-selected.
-    delete track.defaultCaptionTrackIndex;
+    delete track['defaultCaptionTrackIndex'];
   }
 }
 
@@ -393,20 +393,20 @@ export function dedupeAndSortSubscriptionTabs(tabs: SubscriptionTab[], seenTabs:
  * Strips InnerTube ad placements, player ads, ad slots, and Shorts ad entries in place.
  */
 export function stripAdsFromPayload(payload: Record<string, unknown>): void {
-  if (payload.adPlacements) {
-    payload.adPlacements = [];
+  if (payload['adPlacements']) {
+    payload['adPlacements'] = [];
   }
-  if (payload.playerAds) {
-    payload.playerAds = false;
+  if (payload['playerAds']) {
+    payload['playerAds'] = false;
   }
-  if (payload.adSlots) {
-    payload.adSlots = [];
+  if (payload['adSlots']) {
+    payload['adSlots'] = [];
   }
   // Shorts reel entries flag ads via `adClientParams.isAd` on the reel endpoint.
-  if (Array.isArray(payload.entries)) {
-    payload.entries = payload.entries.filter((entry) => {
+  if (Array.isArray(payload['entries'])) {
+    payload['entries'] = payload['entries'].filter((entry) => {
       if (!isRecord(entry)) return true;
-      return !readRecordPath(entry, 'command', 'reelWatchEndpoint', 'adClientParams')?.isAd;
+      return !readRecordPath(entry, 'command', 'reelWatchEndpoint', 'adClientParams')?['isAd'];
     });
   }
 }

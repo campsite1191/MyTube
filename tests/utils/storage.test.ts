@@ -10,7 +10,7 @@ describe('getLocalStorage', () => {
 
     t.after(() => {
       if (prevDesc) Object.defineProperty(globals, 'localStorage', prevDesc);
-      else delete globals.localStorage;
+      else delete globals['localStorage'];
     });
 
     // Defined: returns the storage object itself.
@@ -21,11 +21,11 @@ describe('getLocalStorage', () => {
         store.set(key, value);
       },
     };
-    globals.localStorage = mockStorage;
+    globals['localStorage'] = mockStorage;
     assert.equal(getLocalStorage(), mockStorage);
 
     // Missing: returns null.
-    delete globals.localStorage;
+    delete globals['localStorage'];
     assert.equal(getLocalStorage(), null);
 
     // Unreadable (throwing getter): returns null.

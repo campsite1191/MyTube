@@ -199,6 +199,38 @@ describe('Repository, CI workflow & module invariants', () => {
     assert.equal(hasStaticVersionCodeOnly, false, 'APK builds must not ship a static version_code = "1"');
   });
 
+  test('[M7] pinned cobalt SHA stays single-sourced: verify-patches.py owns the pin and workflows never mirror a divergent copy', () => {
+    const verifyScript = fs.readFileSync(path.join(ROOT_DIR, 'scripts', 'verify-patches.py'), 'utf8');
+    const pinMatch = verifyScript.match(/^\s*default="([0-9a-f]{40})"/m);
+    assert.ok(pinMatch, 'verify-patches.py must default to a full 40-char pinned cobalt SHA');
+    const pinnedSha = pinMatch[1] ?? '';
+
+    const workflowsDir = path.join(ROOT_DIR, '.github', 'workflows');
+    const buildApkLines = fs.readFileSync(path.join(workflowsDir, 'build_apk.yml'), 'utf8').split('\n');
+    const keyIndex = buildApkLines.findIndex((line) => /^      cobalt_sha:$/.test(line));
+    assert.ok(keyIndex >= 0, 'build_apk.yml must declare a cobalt_sha input');
+    let workflowDefault = '';
+    for (const line of buildApkLines.slice(keyIndex + 1)) {
+      if (/^ {6}\S/.test(line)) break; // next input key at the same indent level
+      const defaultMatch = line.match(/^ {8}default:\s*(\S*)/);
+      if (defaultMatch) {
+        workflowDefault = (defaultMatch[1] ?? '').replace(/^['"]|['"]$/g, '');
+        break;
+      }
+    }
+    assert.ok(
+      workflowDefault === '' || workflowDefault === pinnedSha,
+      `build_apk.yml cobalt_sha default "${workflowDefault}" must stay empty (resolved at runtime) or equal the pinned SHA ${pinnedSha}`
+    );
+
+    const lintPatchesYml = fs.readFileSync(path.join(workflowsDir, 'lint_patches.yml'), 'utf8');
+    assert.match(
+      lintPatchesYml,
+      /run: python3? scripts\/verify-patches\.py\s*$/m,
+      'lint_patches.yml must run verify-patches.py without overriding the pinned ref'
+    );
+  });
+
   test('[L4] repository does not track package-lock.json and workflows install with --no-package-lock', () => {
     assert.equal(fs.existsSync(path.join(ROOT_DIR, 'package-lock.json')), false);
     assert.equal(fs.existsSync(path.join(ROOT_DIR, 'mods', 'package-lock.json')), false);
@@ -363,7 +395,7 @@ describe('Repository, CI workflow & module invariants', () => {
       scripts?: Record<string, string>;
     };
     assert.ok(pkg.scripts?.['lint:coverage'], 'package.json must define lint:coverage');
-    assert.ok(pkg.scripts?.lint?.includes('lint:coverage'), 'package.json lint script must invoke lint:coverage');
+    assert.ok(pkg.scripts?['lint']?.includes('lint:coverage'), 'package.json lint script must invoke lint:coverage');
 
     for (const wf of ['lint_js.yml', 'build_apk.yml', 'hotswap_js.yml']) {
       const yml = fs.readFileSync(path.join(ROOT_DIR, '.github', 'workflows', wf), 'utf8');

@@ -294,7 +294,7 @@ def main() -> None:
     parser.add_argument(
         "--cobalt-ref",
         default="2696eee848323a48fb4812923b61f63e7ed94409",
-        help="Upstream youtube/cobalt branch or commit SHA (default: pinned 27.lts.stable SHA 2696eee8; keep in sync with the cobalt_sha default in .github/workflows/build_apk.yml)",
+        help="Upstream youtube/cobalt branch or commit SHA (default: pinned 27.lts.stable SHA 2696eee8; this default is the single source of truth — build_apk.yml resolves upstream HEAD at run time and only takes an explicit cobalt_sha input override)",
     )
     args = parser.parse_args()
     verify_patches(args.cobalt_ref)

@@ -127,7 +127,7 @@ function createMockElement(
     if (!s) return false;
     if (s === 'div') return node.tagName === 'DIV';
     if (s === 'video') return node.tagName === 'VIDEO';
-    if (s === 'div[idomkey="slider"]') return node.tagName === 'DIV' && node.attributes.idomkey === 'slider';
+    if (s === 'div[idomkey="slider"]') return node.tagName === 'DIV' && node.attributes['idomkey'] === 'slider';
     if (s === 'ytlr-progress-bar') return node.tagName === 'YTLR-PROGRESS-BAR';
     if (s === 'ytlr-watch-default') return node.tagName === 'YTLR-WATCH-DEFAULT';
     if (s === 'ytlr-redux-connect-ytlr-progress-bar') {
@@ -139,11 +139,11 @@ function createMockElement(
     if (s === 'ytlr-thumbnail-details') return node.tagName === 'YTLR-THUMBNAIL-DETAILS';
     if (s === 'ytlr-tile-metadata-renderer') return node.tagName === 'YTLR-TILE-METADATA-RENDERER';
     if (s.includes('[aria-label="Dislike"]')) return node.attributes['aria-label'] === 'Dislike';
-    if (s.includes('[idomkey="title"]')) return node.attributes.idomkey === 'title';
-    if (s.includes('[idomkey="elapsedTime"]')) return node.attributes.idomkey === 'elapsedTime';
-    if (s.includes('[idomkey="duration"]')) return node.attributes.idomkey === 'duration';
-    if (s.includes('[idomkey="dislike-button"]')) return node.attributes.idomkey === 'dislike-button';
-    if (s.includes('[idomkey="like-button"]')) return node.attributes.idomkey === 'like-button';
+    if (s.includes('[idomkey="title"]')) return node.attributes['idomkey'] === 'title';
+    if (s.includes('[idomkey="elapsedTime"]')) return node.attributes['idomkey'] === 'elapsedTime';
+    if (s.includes('[idomkey="duration"]')) return node.attributes['idomkey'] === 'duration';
+    if (s.includes('[idomkey="dislike-button"]')) return node.attributes['idomkey'] === 'dislike-button';
+    if (s.includes('[idomkey="like-button"]')) return node.attributes['idomkey'] === 'like-button';
     if (s.startsWith('link[rel="preconnect"]')) {
       return node.tagName === 'LINK' && s.includes(`href="${node.href}"`);
     }
@@ -558,7 +558,7 @@ function createE2EHarness(t: TestContext) {
     removeEventListener: windowEvents.removeEventListener,
     dispatchEvent: windowEvents.dispatchEvent,
   };
-  fakeWindow.top = fakeWindow;
+  fakeWindow['top'] = fakeWindow;
 
   class MockCSSStyleSheet {
     cssText = '';
@@ -586,8 +586,8 @@ function createE2EHarness(t: TestContext) {
   }
 
   function MockDocument(): void {}
-  MockDocument.prototype.createElement = fakeDocument.createElement;
-  delete fakeDocument.createElement;
+  MockDocument.prototype.createElement = fakeDocument['createElement'];
+  delete fakeDocument['createElement'];
   Object.setPrototypeOf(fakeDocument, MockDocument.prototype);
 
   const sandbox: Record<string, unknown> = {
@@ -614,8 +614,8 @@ function createE2EHarness(t: TestContext) {
       }
     },
     getComputedStyle: () => ({ fontFamily: 'Roboto', color: '#ffffff' }),
-    requestAnimationFrame: fakeWindow.requestAnimationFrame,
-    requestIdleCallback: fakeWindow.requestIdleCallback,
+    requestAnimationFrame: fakeWindow['requestAnimationFrame'],
+    requestIdleCallback: fakeWindow['requestIdleCallback'],
     JSON: { parse: JSON.parse, stringify: JSON.stringify },
     console,
     setTimeout: (fn: (...a: unknown[]) => void, ms?: number, ...args: unknown[]) => {
@@ -639,9 +639,9 @@ function createE2EHarness(t: TestContext) {
     DOMException,
     crypto: globalThis.crypto,
   };
-  fakeWindow.document = fakeDocument;
-  sandbox.self = sandbox;
-  sandbox.globalThis = sandbox;
+  fakeWindow['document'] = fakeDocument;
+  sandbox['self'] = sandbox;
+  sandbox['globalThis'] = sandbox;
   const context = vm.createContext(sandbox);
 
   return {
@@ -701,10 +701,10 @@ describe('End-to-end userscript bundle lifecycle', () => {
       `,
       context
     );
-    assert.equal((fakeWindow.environment as { enable_memory_saving_mode?: boolean }).enable_memory_saving_mode, true);
+    assert.equal((fakeWindow['environment'] as { enable_memory_saving_mode?: boolean }).enable_memory_saving_mode, true);
     assert.equal(
       (
-        fakeWindow.ytcfg as {
+        fakeWindow['ytcfg'] as {
           data_: { EXPERIMENT_FLAGS: { web_l3_storyboard?: boolean; force_memory_saving_mode?: boolean } };
         }
       ).data_.EXPERIMENT_FLAGS.web_l3_storyboard,
@@ -712,14 +712,14 @@ describe('End-to-end userscript bundle lifecycle', () => {
     );
     assert.equal(
       (
-        fakeWindow.ytcfg as {
+        fakeWindow['ytcfg'] as {
           data_: { EXPERIMENT_FLAGS: { force_memory_saving_mode?: boolean } };
         }
       ).data_.EXPERIMENT_FLAGS.force_memory_saving_mode,
       true
     );
     assert.equal(
-      (fakeWindow.tectonicConfig as { featureSwitches: { enableHdStoryboardThumbnails?: boolean } }).featureSwitches
+      (fakeWindow['tectonicConfig'] as { featureSwitches: { enableHdStoryboardThumbnails?: boolean } }).featureSwitches
         .enableHdStoryboardThumbnails,
       true
     );
@@ -731,20 +731,20 @@ describe('End-to-end userscript bundle lifecycle', () => {
     htmlEl.appendChild(headEl);
     htmlEl.appendChild(bodyEl);
     docRef.root = htmlEl;
-    fakeDocument.documentElement = htmlEl;
-    fakeDocument.head = headEl;
-    fakeDocument.body = bodyEl;
-    fakeDocument.readyState = 'complete';
-    (fakeDocument.dispatchEvent as (e: { type: string }) => void)({ type: 'DOMContentLoaded' });
+    fakeDocument['documentElement'] = htmlEl;
+    fakeDocument['head'] = headEl;
+    fakeDocument['body'] = bodyEl;
+    fakeDocument['readyState'] = 'complete';
+    (fakeDocument['dispatchEvent'] as (e: { type: string }) => void)({ type: 'DOMContentLoaded' });
 
     await waitFor(
       () =>
-        Boolean((fakeDocument.getElementById as (id: string) => MockElement | null)('custom-clock')) &&
+        Boolean((fakeDocument['getElementById'] as (id: string) => MockElement | null)('custom-clock')) &&
         headEl.children.filter((c) => c.tagName === 'LINK' && c.rel === 'preconnect').length === 2
     );
 
     // Clock & preconnect hints should now be installed.
-    const clockEl = (fakeDocument.getElementById as (id: string) => MockElement | null)('custom-clock');
+    const clockEl = (fakeDocument['getElementById'] as (id: string) => MockElement | null)('custom-clock');
     assert.ok(clockEl, 'Clock element mounted after DOM ready');
     assert.equal(headEl.children.filter((c) => c.tagName === 'LINK' && c.rel === 'preconnect').length, 2);
 
@@ -758,7 +758,7 @@ describe('End-to-end userscript bundle lifecycle', () => {
         return true;
       },
     };
-    fakeWindow._yttv = {
+    fakeWindow['_yttv'] = {
       flagsMap,
       resolveHost,
       yttvMod: { JSON: { parse: yttvJsonParse, stringify: JSON.stringify } },
@@ -776,7 +776,7 @@ describe('End-to-end userscript bundle lifecycle', () => {
     );
 
     // 4. Test JSON.parse (Guide) and Response.prototype.json (Home Browse)
-    const vmJson = sandbox.JSON as typeof JSON;
+    const vmJson = sandbox['JSON'] as typeof JSON;
     const guideParsed = vmJson.parse(
       JSON.stringify({
         items: [
@@ -796,13 +796,13 @@ describe('End-to-end userscript bundle lifecycle', () => {
     // 'FEtopics_music' is in default disabledSidebarContents; 'search' and 'FEtopics' remain ordered.
     assert.equal(guideParsed.items[0]?.guideSectionRenderer.items.length, 2);
 
-    const browseRes = await (fakeWindow.fetch as typeof fetch)('https://www.youtube.com/youtubei/v1/browse', {
+    const browseRes = await (fakeWindow['fetch'] as typeof fetch)('https://www.youtube.com/youtubei/v1/browse', {
       body: JSON.stringify({ playbackContext: { contentPlaybackContext: { vis: 0 } } }),
     });
     const sentFetch = fetchCalls.find((c) => c.url.includes('/browse'));
     assert.equal(JSON.parse(sentFetch?.body || '{}').playbackContext.contentPlaybackContext.isInlinePlaybackNoAd, true);
 
-    const xhr = new (sandbox.XMLHttpRequest as typeof MockXMLHttpRequest)();
+    const xhr = new (sandbox['XMLHttpRequest'] as typeof MockXMLHttpRequest)();
     xhr.send(JSON.stringify({ playbackContext: { contentPlaybackContext: { vis: 0 } } }));
     assert.equal(
       JSON.parse(String(xhrCalls[0]?.body)).playbackContext.contentPlaybackContext.isInlinePlaybackNoAd,
@@ -852,7 +852,7 @@ describe('End-to-end userscript bundle lifecycle', () => {
     );
 
     // T2: Exercise fetch -> clone().json() and Response.text() -> _yttv.JSON.parse() single-transform parity.
-    const browseTextRes = await (fakeWindow.fetch as typeof fetch)('https://www.youtube.com/youtubei/v1/browse');
+    const browseTextRes = await (fakeWindow['fetch'] as typeof fetch)('https://www.youtube.com/youtubei/v1/browse');
     const clonedBrowseJson = (await browseTextRes.clone().json()) as typeof browseJson;
     assert.equal(
       clonedBrowseJson.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer
@@ -860,7 +860,7 @@ describe('End-to-end userscript bundle lifecycle', () => {
         .thumbnail.thumbnails.length,
       2
     );
-    const yttvParsedFromText = (fakeWindow._yttv as { yttvMod: { JSON: typeof JSON } }).yttvMod.JSON.parse(
+    const yttvParsedFromText = (fakeWindow['_yttv'] as { yttvMod: { JSON: typeof JSON } }).yttvMod.JSON.parse(
       await browseTextRes.text()
     ) as typeof browseJson;
     const textShelfItems =
@@ -886,8 +886,8 @@ describe('End-to-end userscript bundle lifecycle', () => {
         },
       },
     };
-    (fakeWindow._yttv as Record<string, unknown>).lateSettingsHost = lateHost;
-    (fakeDocument.dispatchEvent as (e: { type: string; key?: string; keyCode?: number }) => void)({
+    (fakeWindow['_yttv'] as Record<string, unknown>)['lateSettingsHost'] = lateHost;
+    (fakeDocument['dispatchEvent'] as (e: { type: string; key?: string; keyCode?: number }) => void)({
       type: 'keydown',
       key: 'Enter',
       keyCode: 13,
@@ -1000,18 +1000,18 @@ describe('End-to-end userscript bundle lifecycle', () => {
     const watchDefault = createEl('ytlr-watch-default');
     const progressBar = createEl('ytlr-progress-bar');
     const elapsedEl = createEl('span');
-    elapsedEl.attributes.idomkey = 'elapsedTime';
+    elapsedEl.attributes['idomkey'] = 'elapsedTime';
     elapsedEl.textContent = '0:30';
     const durationEl = createEl('span');
-    durationEl.attributes.idomkey = 'duration';
+    durationEl.attributes['idomkey'] = 'duration';
     durationEl.textContent = '2:00';
     progressBar.appendChild(elapsedEl);
     progressBar.appendChild(durationEl);
 
     const likeBtn = createEl('yt-button-container');
-    likeBtn.attributes.idomkey = 'like-button';
+    likeBtn.attributes['idomkey'] = 'like-button';
     const dislikeBtn = createEl('yt-button-container');
-    dislikeBtn.attributes.idomkey = 'dislike-button';
+    dislikeBtn.attributes['idomkey'] = 'dislike-button';
 
     const videoEl = createEl('video');
     videoEl.duration = 120;
@@ -1032,7 +1032,7 @@ describe('End-to-end userscript bundle lifecycle', () => {
 
     fakeLocation.hash = '#/watch?v=e2eVid123';
     fakeLocation.href = 'https://www.youtube.com/tv#/watch?v=e2eVid123';
-    (fakeWindow.dispatchEvent as (e: { type: string }) => void)({ type: 'hashchange' });
+    (fakeWindow['dispatchEvent'] as (e: { type: string }) => void)({ type: 'hashchange' });
     vm.runInContext(
       `JSON.parse(${JSON.stringify(
         JSON.stringify({
@@ -1050,22 +1050,22 @@ describe('End-to-end userscript bundle lifecycle', () => {
 
     await waitFor(
       () =>
-        elapsedEl.dataset.ttRemaining === '-1:30' &&
+        elapsedEl.dataset['ttRemaining'] === '-1:30' &&
         durationEl.textContent === '1.25x • 1080p • 2:00' &&
         Boolean(clockEl.children[0]?.children[1]?.textContent.startsWith('Ends ')) &&
-        likeBtn.dataset.ttCount === '5K' &&
-        dislikeBtn.dataset.ttCount === '120' &&
+        likeBtn.dataset['ttCount'] === '5K' &&
+        dislikeBtn.dataset['ttCount'] === '120' &&
         fetchCalls.some((c) => c.url.includes('sponsor.ajay.app/api/skipSegments'))
     );
 
     assert.equal(elapsedEl.textContent, '0:30');
-    assert.equal(elapsedEl.dataset.ttRemaining, '-1:30');
+    assert.equal(elapsedEl.dataset['ttRemaining'], '-1:30');
     assert.equal(durationEl.textContent, '1.25x • 1080p • 2:00');
     assert.ok(clockEl.querySelectorAll('div').length >= 1);
     const endEl = clockEl.children[0]?.children[1];
     assert.ok(endEl?.textContent.startsWith('Ends '), `Expected Ends HH:MM, got ${endEl?.textContent}`);
-    assert.equal(likeBtn.dataset.ttCount, '5K');
-    assert.equal(dislikeBtn.dataset.ttCount, '120');
+    assert.equal(likeBtn.dataset['ttCount'], '5K');
+    assert.equal(dislikeBtn.dataset['ttCount'], '120');
 
     // Verify SponsorBlock fetched segments for e2eVid123
     assert.ok(fetchCalls.some((c) => c.url.includes('sponsor.ajay.app/api/skipSegments')));
@@ -1128,7 +1128,7 @@ describe('End-to-end userscript bundle lifecycle', () => {
     // Verify leaving watch page clears clock Ends display cleanly and disconnects Watch observers
     fakeLocation.hash = '#/';
     fakeLocation.href = 'https://www.youtube.com/tv#/';
-    (fakeWindow.dispatchEvent as (e: { type: string }) => void)({ type: 'hashchange' });
+    (fakeWindow['dispatchEvent'] as (e: { type: string }) => void)({ type: 'hashchange' });
     assert.equal(endEl?.textContent, '');
 
     const watchTargets = new Set<unknown>([progressBar, watchDefault, videoEl]);
@@ -1153,14 +1153,14 @@ describe('End-to-end userscript bundle lifecycle', () => {
     htmlEl.appendChild(headEl);
     htmlEl.appendChild(bodyEl);
     docRef.root = htmlEl;
-    fakeDocument.documentElement = htmlEl;
-    fakeDocument.head = headEl;
-    fakeDocument.body = bodyEl;
-    fakeDocument.readyState = 'complete';
-    fakeWindow._yttv = {
+    fakeDocument['documentElement'] = htmlEl;
+    fakeDocument['head'] = headEl;
+    fakeDocument['body'] = bodyEl;
+    fakeDocument['readyState'] = 'complete';
+    fakeWindow['_yttv'] = {
       host: { instance: { resolveCommand: () => true } },
     };
-    (fakeDocument.dispatchEvent as (e: { type: string }) => void)({ type: 'DOMContentLoaded' });
+    (fakeDocument['dispatchEvent'] as (e: { type: string }) => void)({ type: 'DOMContentLoaded' });
     await new Promise((r) => setTimeout(r, 20));
 
     const reelOverlay = createEl('ytlr-reel-player-overlay-renderer');

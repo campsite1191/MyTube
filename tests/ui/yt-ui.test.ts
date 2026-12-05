@@ -14,10 +14,10 @@ import {
 describe('yt-ui builders', () => {
   test('showModal dispatches a modal command via the live _yttv host', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     const dispatched: unknown[] = [];
 
-    globals.window = {
+    globals['window'] = {
       _yttv: {
         router: {
           instance: {
@@ -30,8 +30,8 @@ describe('yt-ui builders', () => {
       },
     };
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
     const content = overlayPanelItemListRenderer(

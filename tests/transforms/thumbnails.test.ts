@@ -216,8 +216,8 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
 
   test('installThumbnailErrorFallback recovers failed images including recycled DOM nodes', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevHTMLImageElement = globals.HTMLImageElement;
+    const prevDocument = globals['document'];
+    const prevHTMLImageElement = globals['HTMLImageElement'];
 
     class MockHTMLImageElement {
       src: string;
@@ -228,18 +228,18 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
 
     let errorHandler: ((event: Event) => void) | undefined;
 
-    globals.HTMLImageElement = MockHTMLImageElement;
-    globals.document = {
+    globals['HTMLImageElement'] = MockHTMLImageElement;
+    globals['document'] = {
       addEventListener: (type: string, listener: (event: Event) => void) => {
         if (type === 'error') errorHandler = listener;
       },
     };
 
     t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevHTMLImageElement === undefined) delete globals.HTMLImageElement;
-      else globals.HTMLImageElement = prevHTMLImageElement;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevHTMLImageElement === undefined) delete globals['HTMLImageElement'];
+      else globals['HTMLImageElement'] = prevHTMLImageElement;
     });
 
     installThumbnailErrorFallback();
@@ -269,11 +269,11 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
 
   test('[H2] formats single-layer TV background-image preserving leading gradients without attaching permanent DOM MutationObservers', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevDocument = globals['document'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     let observerCreated = 0;
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       constructor() {
         observerCreated++;
       }
@@ -281,17 +281,17 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
       disconnect(): void {}
     };
 
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       addEventListener: () => {},
     };
 
     t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
     installThumbnailErrorFallback();
@@ -324,13 +324,13 @@ describe('resolveFallbackThumbnailUrl and installThumbnailErrorFallback', () => 
 
   test('covers helper edges and missing document guard', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
+    const prevDocument = globals['document'];
     t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
 
-    delete globals.document;
+    delete globals['document'];
     installThumbnailErrorFallback();
 
     const custThumb = { url: 'https://i.ytimg.com/vi/vid12345678/hqdefault_custom_1.jpg', width: 480, height: 360 };

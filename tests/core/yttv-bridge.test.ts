@@ -14,19 +14,19 @@ import resolveCommand, { patchResolveCommand } from '../../mods/ui/resolve-comma
 describe('yttv-bridge service lookup and dispatching', () => {
   test('returns null when _yttv or required services are missing', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
-    delete globals.window;
+    delete globals['window'];
     assert.equal(getKabukiInnerTubeClient(), null);
     assert.equal(getCurrentIdentityService(), null);
     assert.equal(findResolveCommandHost(), null);
 
     const mappings = new Map<string, unknown>([['KabukiInnerTubeClient', {}]]);
-    globals.window = {
+    globals['window'] = {
       _yttv: {
         empty: {},
         primitive: 42,
@@ -38,7 +38,7 @@ describe('yttv-bridge service lookup and dispatching', () => {
     assert.equal(findResolveCommandHost(), null);
 
     // Explicitly no valid mappings Map in any _yttv entry returns null (hits fallback return null).
-    globals.window = {
+    globals['window'] = {
       _yttv: {
         onlyInvalidMappings: { mappings: 'not-a-map' },
       },
@@ -48,10 +48,10 @@ describe('yttv-bridge service lookup and dispatching', () => {
 
   test('follows a replaced mappings Map on the same _yttv object', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
     const oldClient = { fetch: () => {} };
@@ -64,7 +64,7 @@ describe('yttv-bridge service lookup and dispatching', () => {
         ]),
       },
     };
-    globals.window = { _yttv: yttv };
+    globals['window'] = { _yttv: yttv };
     assert.equal(getKabukiInnerTubeClient(), oldClient);
     assert.equal(getCurrentIdentityService(), oldService);
 
@@ -89,19 +89,19 @@ describe('yttv-bridge service lookup and dispatching', () => {
 
   test('dispatchYttvCommand and showToast fall back cleanly to host resolveCommand when dispatcher is unset', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     t.after(() => {
       registerCommandDispatcher(resolveCommand);
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
     const dispatched: unknown[] = [];
     registerCommandDispatcher(null as unknown as (cmd: unknown) => unknown);
-    delete globals.window;
+    delete globals['window'];
     assert.equal(dispatchYttvCommand({ test: true }), false);
 
-    globals.window = {
+    globals['window'] = {
       _yttv: {
         router: {
           instance: {
@@ -121,25 +121,25 @@ describe('yttv-bridge service lookup and dispatching', () => {
 describe('whenYttvReady watcher paths', () => {
   test('fires synchronously when already populated, handles event/timer triggers without DOM MutationObserver, isolates exceptions, and handles timeouts', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevSetTimeout = globals.setTimeout;
-    const prevClearTimeout = globals.clearTimeout;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevSetTimeout = globals['setTimeout'];
+    const prevClearTimeout = globals['clearTimeout'];
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.setTimeout = prevSetTimeout;
-      globals.clearTimeout = prevClearTimeout;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['setTimeout'] = prevSetTimeout;
+      globals['clearTimeout'] = prevClearTimeout;
     });
 
     // 1. Fast path when host is already populated, and safe no-op when window/document missing.
-    delete globals.window;
+    delete globals['window'];
     whenYttvReady(() => {});
 
-    globals.window = {
+    globals['window'] = {
       _yttv: {
         host: { instance: { resolveCommand: () => true } },
       },
@@ -153,12 +153,12 @@ describe('whenYttvReady watcher paths', () => {
     // 2. DOMContentLoaded / timer trigger + throwing callback + deduplicated waiters.
     let nextTimerId = 1;
     const scheduledTimers = new Map<number, () => void>();
-    globals.setTimeout = ((fn: () => void) => {
+    globals['setTimeout'] = ((fn: () => void) => {
       const id = nextTimerId++;
       scheduledTimers.set(id, fn);
       return id;
     }) as unknown as typeof setTimeout;
-    globals.clearTimeout = ((id: number) => {
+    globals['clearTimeout'] = ((id: number) => {
       scheduledTimers.delete(id);
     }) as unknown as typeof clearTimeout;
 
@@ -167,8 +167,8 @@ describe('whenYttvReady watcher paths', () => {
       addEventListener: () => {},
       removeEventListener: () => {},
     };
-    globals.window = fakeWindow;
-    globals.document = {
+    globals['window'] = fakeWindow;
+    globals['document'] = {
       addEventListener: (type: string, cb: () => void) => {
         if (type === 'DOMContentLoaded') docReadyCbs.push(cb);
       },
@@ -193,7 +193,7 @@ describe('whenYttvReady watcher paths', () => {
       assert.equal(secondCalled, 0);
 
       // Populate host -> next poll flushes all callbacks and isolates exception.
-      fakeWindow._yttv = { host: { instance: { resolveCommand: () => true } } };
+      fakeWindow['_yttv'] = { host: { instance: { resolveCommand: () => true } } };
       const firstTimer = scheduledTimers.entries().next().value as [number, () => void] | undefined;
       if (firstTimer) {
         scheduledTimers.delete(firstTimer[0]);
@@ -204,7 +204,7 @@ describe('whenYttvReady watcher paths', () => {
 
       // 3. Max-attempts timeout with non-empty _yttv (without resolveCommand) flushes callbacks.
       scheduledTimers.clear();
-      fakeWindow._yttv = { partialKey: {} };
+      fakeWindow['_yttv'] = { partialKey: {} };
       let fallbackFlushed = 0;
       whenYttvReady(() => {
         fallbackFlushed++;
@@ -219,7 +219,7 @@ describe('whenYttvReady watcher paths', () => {
 
       // 4. Max-attempts timeout with empty _yttv cleans up without invoking callbacks.
       scheduledTimers.clear();
-      delete fakeWindow._yttv;
+      delete fakeWindow['_yttv'];
       let emptyTimedOutCalled = 0;
       whenYttvReady(() => {
         emptyTimedOutCalled++;
@@ -279,7 +279,7 @@ describe('whenYttvReady watcher paths', () => {
           return 'orig-first';
         },
       };
-      (fakeWindow._yttv as Record<string, unknown>).mainRouter = firstHost;
+      (fakeWindow['_yttv'] as Record<string, unknown>)['mainRouter'] = firstHost;
 
       await new Promise((resolve) => setTimeout(resolve, 260));
       assert.equal(readyCount, 1);
@@ -300,7 +300,7 @@ describe('whenYttvReady watcher paths', () => {
           },
         },
       };
-      (fakeWindow._yttv as Record<string, unknown>).lateRouter = lateHost;
+      (fakeWindow['_yttv'] as Record<string, unknown>)['lateRouter'] = lateHost;
       patchResolveCommand();
 
       firstHost.instance.resolveCommand({ customAction: { action: 'TT_SPEED_SETTINGS_SHOW', parameters: [] } });
@@ -379,19 +379,19 @@ describe('whenYttvReady watcher paths', () => {
 
   test('[H4] unsubscribe drops its own waiter, keeps other waiters alive, and is safe after a flush', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
 
     const fakeWindow: Record<string, unknown> = { addEventListener: () => {}, removeEventListener: () => {} };
-    globals.window = fakeWindow;
-    globals.document = { addEventListener: () => {}, removeEventListener: () => {}, documentElement: {} };
+    globals['window'] = fakeWindow;
+    globals['document'] = { addEventListener: () => {}, removeEventListener: () => {}, documentElement: {} };
 
     let firstCalled = 0;
     let secondCalled = 0;
@@ -405,7 +405,7 @@ describe('whenYttvReady watcher paths', () => {
     // Removing one of two waiters must not stop the shared watcher for the other.
     unsubscribeFirst();
 
-    fakeWindow._yttv = { host: { instance: { resolveCommand: () => true } } };
+    fakeWindow['_yttv'] = { host: { instance: { resolveCommand: () => true } } };
     await new Promise((resolve) => setTimeout(resolve, 150));
     assert.equal(firstCalled, 0, 'unsubscribed waiter must never fire');
     assert.equal(secondCalled, 1, 'remaining waiter still fires once the runtime is ready');

@@ -29,7 +29,7 @@ export {
 /** Reads the reel action bar's button list, or undefined when the bar is absent. */
 function readActionBarButtons(payload: Record<string, unknown>): unknown[] | undefined {
   const bar = readRecordPath(payload, 'overlay', 'reelPlayerOverlayRenderer', 'buttonBar', 'reelActionBarViewModel');
-  return bar && Array.isArray(bar.buttonViewModels) ? bar.buttonViewModels : undefined;
+  return bar && Array.isArray(bar['buttonViewModels']) ? bar['buttonViewModels'] : undefined;
 }
 
 /** The Like toggle button of one action-bar button, with its videoId. */
@@ -59,7 +59,7 @@ function readShortsLikeButton(buttonViewModel: Record<string, unknown>): ShortsL
   const onTap = readRecordPath(toggleBtn, 'onTap', 'innertubeCommand');
   const authTarget = readRecordPath(onTap, 'authDeterminedCommand', 'authenticatedCommand', 'likeEndpoint', 'target');
   const directTarget = readRecordPath(onTap, 'likeEndpoint', 'target');
-  const idVal = authTarget?.videoId ?? directTarget?.videoId;
+  const idVal = authTarget?['videoId'] ?? directTarget?['videoId'];
   return {
     toggleButton: toggleBtn,
     videoId: typeof idVal === 'string' && VIDEO_ID_RE.test(idVal) ? idVal : null,
@@ -74,9 +74,9 @@ function readShortsLikeButton(buttonViewModel: Record<string, unknown>): ShortsL
  */
 function isAskGeminiButton(inner: Record<string, unknown> | null | undefined): boolean {
   if (!inner) return false;
-  const label = typeof inner.accessibilityText === 'string' ? inner.accessibilityText.trim().toLowerCase() : '';
+  const label = typeof inner['accessibilityText'] === 'string' ? inner['accessibilityText'].trim().toLowerCase() : '';
   if (label === 'ask' || label.includes('ask gemini')) return true;
-  const icon = typeof inner.iconName === 'string' ? inner.iconName.toUpperCase() : '';
+  const icon = typeof inner['iconName'] === 'string' ? inner['iconName'].toUpperCase() : '';
   return icon.includes('GEMINI') || icon === 'ASK';
 }
 
@@ -101,7 +101,7 @@ function enrichShortsActionBar(payload: Record<string, unknown>): { updated: boo
     const btn = readRecordPath(buttons[i], 'reelActionBarButtonViewModel', 'buttonViewModel');
     if (!btn) continue;
     const inner = readRecordPath(btn, 'buttonViewModel');
-    if (inner?.accessibilityText === 'Dislike' || inner?.iconName === 'DISLIKE') {
+    if (inner?['accessibilityText'] === 'Dislike' || inner?['iconName'] === 'DISLIKE') {
       hasDislike = true;
     }
     if (isAskGeminiButton(inner)) {
@@ -111,9 +111,9 @@ function enrichShortsActionBar(payload: Record<string, unknown>): { updated: boo
     if (like) {
       likeIndex = i;
       const toggleBtn = like.toggleButton;
-      if (typeof toggleBtn.title === 'string' && toggleBtn.title.trim()) {
-        likeCount = toggleBtn.title.trim();
-        delete toggleBtn.title;
+      if (typeof toggleBtn['title'] === 'string' && toggleBtn['title'].trim()) {
+        likeCount = toggleBtn['title'].trim();
+        delete toggleBtn['title'];
       }
       const toggledBtn = readRecordPath(
         btn,
@@ -124,7 +124,7 @@ function enrichShortsActionBar(payload: Record<string, unknown>): { updated: boo
         'buttonViewModel'
       );
       if (toggledBtn && 'title' in toggledBtn) {
-        delete toggledBtn.title;
+        delete toggledBtn['title'];
       }
       if (like.videoId) {
         videoId = like.videoId;
@@ -237,17 +237,17 @@ function updateMountedReelTitle(videoId: string, replacementTitle: string, origi
  * transform, before the async DeArrow fetch resolves.
  */
 function setReelTitle(titleObj: Record<string, unknown>, replacementTitle: string): void {
-  if (Array.isArray(titleObj.runs) && titleObj.runs.length > 0) {
-    const first = titleObj.runs[0];
+  if (Array.isArray(titleObj['runs']) && titleObj['runs'].length > 0) {
+    const first = titleObj['runs'][0];
     if (isRecord(first)) {
-      first.text = replacementTitle;
+      first['text'] = replacementTitle;
     } else {
-      titleObj.runs[0] = { text: replacementTitle };
+      titleObj['runs'][0] = { text: replacementTitle };
     }
-  } else if (typeof titleObj.simpleText === 'string') {
-    titleObj.simpleText = replacementTitle;
+  } else if (typeof titleObj['simpleText'] === 'string') {
+    titleObj['simpleText'] = replacementTitle;
   } else {
-    titleObj.runs = [{ text: replacementTitle }];
+    titleObj['runs'] = [{ text: replacementTitle }];
   }
 }
 
@@ -332,11 +332,11 @@ export function enrichShortsPlayerOverlay(payload: unknown): boolean {
   if (!currentText || currentText.includes(metaText)) return updated;
 
   const metaRun = { text: `\n${metaText}` };
-  if (Array.isArray(titleObj.runs)) {
-    titleObj.runs.push(metaRun);
-  } else if (typeof titleObj.simpleText === 'string') {
-    titleObj.runs = [{ text: titleObj.simpleText }, metaRun];
-    delete titleObj.simpleText;
+  if (Array.isArray(titleObj['runs'])) {
+    titleObj['runs'].push(metaRun);
+  } else if (typeof titleObj['simpleText'] === 'string') {
+    titleObj['runs'] = [{ text: titleObj['simpleText'] }, metaRun];
+    delete titleObj['simpleText'];
   } else {
     return updated;
   }

@@ -11,19 +11,19 @@ import {
 describe('innertube-calls error and fallback paths', () => {
   test('handles missing services, empty panels, lockupViewModel items, and rejections gracefully', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     const origError = console.error;
     const errors: unknown[] = [];
     console.error = (...args: unknown[]) => errors.push(args);
 
     t.after(() => {
       console.error = origError;
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
     // Missing _yttv services -> safe defaults.
-    delete globals.window;
+    delete globals['window'];
     requestNextAndNavigateChannel({ tileRenderer: { contentId: 'vid1' } });
     assert.deepEqual(await getFeedbackPanelTokens('p', 'params'), []);
     assert.equal(await sendFeedbackToken('tok'), null);
@@ -95,7 +95,7 @@ describe('innertube-calls error and fallback paths', () => {
       ],
     ]);
 
-    globals.window = {
+    globals['window'] = {
       _yttv: {
         services: { mappings: serviceMap },
         router: {
@@ -169,10 +169,10 @@ describe('innertube-calls error and fallback paths', () => {
         },
       }),
     });
-    (globals.window as Record<string, unknown>).addEventListener = (type: string, cb: () => void) => {
+    (globals['window'] as Record<string, unknown>)['addEventListener'] = (type: string, cb: () => void) => {
       if (type === 'hashchange') hashListeners.push(cb);
     };
-    (globals.window as Record<string, unknown>).removeEventListener = () => {};
+    (globals['window'] as Record<string, unknown>)['removeEventListener'] = () => {};
 
     // 1) Cancelled while identity.get() is still in flight (hashchange)
     requestNextAndNavigateChannel({ tileRenderer: { contentId: 'inFlightIdVid' } });
@@ -225,7 +225,7 @@ describe('innertube-calls error and fallback paths', () => {
       pushState: origPush,
       replaceState: (_s: unknown, _t: string) => {},
     };
-    (globals.window as Record<string, unknown>).history = fakeHist;
+    (globals['window'] as Record<string, unknown>)['history'] = fakeHist;
     const cbBeforePush = lateNextCb;
     requestNextAndNavigateChannel({ tileRenderer: { contentId: 'pushStateVid' } });
     fakeHist.pushState(null, '', '#/watch?v=pushStateOther');
@@ -239,10 +239,10 @@ describe('innertube-calls error and fallback paths', () => {
 
   test('[L5] getFeedbackPanelTokens and sendFeedbackToken settle when Observable completes empty without emitting next', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
     const serviceMap = new Map<string, unknown>([
@@ -264,7 +264,7 @@ describe('innertube-calls error and fallback paths', () => {
       ],
     ]);
 
-    globals.window = {
+    globals['window'] = {
       _yttv: {
         services: { mappings: serviceMap },
       },
@@ -293,7 +293,7 @@ describe('innertube-calls error and fallback paths', () => {
     const resolvedCmds: unknown[] = [];
 
     const cyclic: Record<string, unknown> = {};
-    cyclic.self = cyclic;
+    cyclic['self'] = cyclic;
     assert.equal(findFeedbackToken(cyclic), null);
     assert.equal(findFeedbackToken({ a: { b: { feedbackToken: 'tok-123' } } }), 'tok-123');
 

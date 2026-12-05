@@ -13,10 +13,10 @@ import {
 describe('player-overlays transforms', () => {
   test('injectChapters inserts synthetic macroMarkersListEntity and defers loadMarkersCommand', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     const dispatched: unknown[] = [];
 
-    globals.window = {
+    globals['window'] = {
       _yttv: {
         router: {
           instance: {
@@ -30,8 +30,8 @@ describe('player-overlays transforms', () => {
     };
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
     // No chapters -> no-op.
@@ -49,7 +49,7 @@ describe('player-overlays transforms', () => {
     };
     injectChapters(withChapters);
     const mutations = (
-      withChapters.frameworkUpdates as { entityBatchUpdate: { mutations: Array<{ entityKey: string }> } }
+      withChapters['frameworkUpdates'] as { entityBatchUpdate: { mutations: Array<{ entityKey: string }> } }
     ).entityBatchUpdate.mutations;
     assert.equal(mutations.length, 1);
     assert.equal(mutations[0]?.entityKey, 'chapVid1-key');
@@ -74,7 +74,7 @@ describe('player-overlays transforms', () => {
     };
     transformPlayerOverlays(missingList);
     assert.deepEqual(
-      (missingList.playerOverlays as { playerOverlayRenderer: { timelyActionRenderers: unknown[] } })
+      (missingList['playerOverlays'] as { playerOverlayRenderer: { timelyActionRenderers: unknown[] } })
         .playerOverlayRenderer.timelyActionRenderers,
       []
     );
@@ -91,18 +91,18 @@ describe('player-overlays transforms', () => {
       },
     };
     transformPlayerOverlays(withAds);
-    const kept = (withAds.playerOverlays as { playerOverlayRenderer: { timelyActionRenderers: unknown[] } })
+    const kept = (withAds['playerOverlays'] as { playerOverlayRenderer: { timelyActionRenderers: unknown[] } })
       .playerOverlayRenderer.timelyActionRenderers;
     assert.equal(kept.length, 1);
   });
 
   test('recordTransportLikeCount extracts likes across direct and nested renderers and skips missing fields', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    globals.window = { location: { hash: '#/', search: '' } };
+    const prevWindow = globals['window'];
+    globals['window'] = { location: { hash: '#/', search: '' } };
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
     // Missing tc or videoId -> no-op.
@@ -184,7 +184,7 @@ describe('player-overlays transforms', () => {
 
     transformTransportControls(payload);
     const kept = (
-      payload.playerOverlays as {
+      payload['playerOverlays'] as {
         playerOverlayRenderer: { transportControls: { transportControlsRenderer: { promotedActions: unknown[] } } };
       }
     ).playerOverlayRenderer.transportControls.transportControlsRenderer.promotedActions;
@@ -193,11 +193,11 @@ describe('player-overlays transforms', () => {
 
   test('reuses existing frameworkUpdates, handles missing promotedActions/like text, and skips duplicate or missing POI highlight', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const fakeLocation = { hash: '#/watch?v=poEdgeVid', search: '' };
@@ -237,14 +237,14 @@ describe('player-overlays transforms', () => {
     });
 
     // SponsorBlock skip-only segments cover duplicate highlight short-circuit and missing POI fallback.
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       observe(): void {}
       disconnect(): void {}
     };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -255,13 +255,13 @@ describe('player-overlays transforms', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
       querySelector: () => null,
     };
-    globals.fetch = (async () =>
+    globals['fetch'] = (async () =>
       new Response(
         JSON.stringify([
           {
@@ -275,15 +275,15 @@ describe('player-overlays transforms', () => {
     const uninstall = installSponsorBlock();
     t.after(() => {
       uninstall();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
     const deadline = Date.now() + 2000;
@@ -312,7 +312,7 @@ describe('player-overlays transforms', () => {
     transformTransportControls(noHighlightPayload);
     assert.equal(
       (
-        noHighlightPayload.transportControls as {
+        noHighlightPayload['transportControls'] as {
           transportControlsRenderer: { promotedActions: unknown[] };
         }
       ).transportControlsRenderer.promotedActions.length,
@@ -322,26 +322,26 @@ describe('player-overlays transforms', () => {
 
   test('installTransportControlsStyles injects static display:none CSS once and no-ops without document', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevDocument = globals['document'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
     t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
-    delete globals.document;
+    delete globals['document'];
     installTransportControlsStyles();
 
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
     const fakeDoc = { adoptedStyleSheets: [] as Array<{ cssText: string }> };
-    globals.document = fakeDoc;
+    globals['document'] = fakeDoc;
 
     installTransportControlsStyles();
     installTransportControlsStyles();

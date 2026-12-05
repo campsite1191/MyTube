@@ -93,7 +93,7 @@ describe('chapters', () => {
     });
     assert.ok(fromPayload);
     const payloadMarkers = (
-      fromPayload.payload.macroMarkersListEntity.markersList as {
+      fromPayload.payload.macroMarkersListEntity['markersList'] as {
         markers: Array<{ title: { simpleText: string }; startMillis: string; durationMillis: string }>;
       }
     ).markers;
@@ -106,12 +106,12 @@ describe('chapters', () => {
     );
 
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
+    const prevDocument = globals['document'];
     t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
-    globals.document = {
+    globals['document'] = {
       getElementsByTagName: (tag: string) => (tag === 'video' ? [{ duration: 90 }] : []),
     };
 
@@ -123,7 +123,7 @@ describe('chapters', () => {
     });
     assert.ok(fromDom);
     const domMarkers = (
-      fromDom.payload.macroMarkersListEntity.markersList as {
+      fromDom.payload.macroMarkersListEntity['markersList'] as {
         markers: Array<{ durationMillis: string }>;
       }
     ).markers;
@@ -166,7 +166,7 @@ describe('chapters', () => {
 
     assert.ok(entity);
     assert.equal(entity.entityKey, 'vid1-key');
-    const markersList = entity.payload.macroMarkersListEntity.markersList as {
+    const markersList = entity.payload.macroMarkersListEntity['markersList'] as {
       markers: Array<{
         durationMillis: string;
         thumbnailDetails: { thumbnails: Array<{ url: string; width: number; height: number }> };
@@ -196,7 +196,7 @@ describe('chapters', () => {
     );
     assert.ok(entity);
     const markers = (
-      entity.payload.macroMarkersListEntity.markersList as {
+      entity.payload.macroMarkersListEntity['markersList'] as {
         markers: Array<{ title: { simpleText: string }; startMillis: string }>;
       }
     ).markers;
@@ -212,13 +212,13 @@ describe('chapters', () => {
 
   test('uses recorded /player duration or lengthText on /next instead of stale preview <video>.duration', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
+    const prevDocument = globals['document'];
     t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
     // Simulate a stale 30s inline preview still loaded in <video> when /next for a 10-minute video parses
-    globals.document = {
+    globals['document'] = {
       getElementsByTagName: (tag: string) => (tag === 'video' ? [{ duration: 30 }] : []),
     };
 
@@ -257,7 +257,7 @@ describe('chapters', () => {
 
     assert.ok(entity);
     const markers = (
-      entity.payload.macroMarkersListEntity.markersList as {
+      entity.payload.macroMarkersListEntity['markersList'] as {
         markers: Array<{ startMillis: string; durationMillis: string }>;
       }
     ).markers;
@@ -271,7 +271,7 @@ describe('chapters', () => {
     );
 
     // Invalid clock formats, missing videoMetadataRenderer, and DOM duration === 0 return null cleanly.
-    globals.document = {
+    globals['document'] = {
       getElementsByTagName: () => [{ duration: 0 }],
     };
     const missingMeta = buildChaptersMarkerEntity({
@@ -353,9 +353,9 @@ describe('chapters', () => {
     });
     assert.ok(hoursFromLengthText);
 
-    const prevWindow = globals.window;
-    globals.window = { location: { hash: '#/watch?v=otherActiveVid', search: '' } };
-    globals.document = {
+    const prevWindow = globals['window'];
+    globals['window'] = { location: { hash: '#/watch?v=otherActiveVid', search: '' } };
+    globals['document'] = {
       getElementsByTagName: () => [{ duration: 300 }],
     };
     const mismatchDom = buildChaptersMarkerEntity({
@@ -365,8 +365,8 @@ describe('chapters', () => {
       },
     });
     assert.equal(mismatchDom, null);
-    if (prevWindow === undefined) delete globals.window;
-    else globals.window = prevWindow;
+    if (prevWindow === undefined) delete globals['window'];
+    else globals['window'] = prevWindow;
 
     const tooFewSurviving = buildChaptersMarkerEntity(
       {

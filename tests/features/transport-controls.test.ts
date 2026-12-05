@@ -71,38 +71,38 @@ describe('transport-controls', () => {
 
   test('extractPayloadVideoId falls back to the active watch video id', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
-    globals.window = { location: { hash: '#/watch?v=hashVid01', search: '' } };
+    globals['window'] = { location: { hash: '#/watch?v=hashVid01', search: '' } };
     assert.equal(extractPayloadVideoId({}), 'hashVid01');
   });
 
   test('installTransportControlsStyles injects static display:none CSS once and no-ops without document', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevDocument = globals['document'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
     t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
-    delete globals.document;
+    delete globals['document'];
     installTransportControlsStyles();
 
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
     const fakeDoc = { adoptedStyleSheets: [] as Array<{ cssText: string }> };
-    globals.document = fakeDoc;
+    globals['document'] = fakeDoc;
 
     installTransportControlsStyles();
     installTransportControlsStyles();
@@ -135,7 +135,7 @@ describe('transport-controls', () => {
     };
     transformTransportControls(payload);
     assert.deepEqual(
-      (payload.transportControls as { transportControlsRenderer: { actions: unknown[] } }).transportControlsRenderer
+      (payload['transportControls'] as { transportControlsRenderer: { actions: unknown[] } }).transportControlsRenderer
         .actions,
       [kept]
     );
@@ -161,7 +161,7 @@ describe('transport-controls', () => {
     };
     transformTransportControls(payload);
     assert.deepEqual(
-      (payload.transportControls as { transportControlsRenderer: Record<string, unknown> }).transportControlsRenderer,
+      (payload['transportControls'] as { transportControlsRenderer: Record<string, unknown> }).transportControlsRenderer,
       {
         actions: [],
         buttons: 'not-an-array',
@@ -202,7 +202,7 @@ describe('transport-controls', () => {
     transformTransportControls(payload);
     assert.deepEqual(
       (
-        payload.transportControls as {
+        payload['transportControls'] as {
           transportControlsRenderer: { promotedActions: unknown[] };
         }
       ).transportControlsRenderer.promotedActions,

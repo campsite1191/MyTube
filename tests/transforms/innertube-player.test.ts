@@ -91,8 +91,8 @@ describe('getAudioTier and filterStreamingFormats', () => {
 
     // Demotes codecs rejected by MediaSource.isTypeSupported (or throwing) below Clean Stereo.
     const globals = globalThis as Record<string, unknown>;
-    const prevMediaSource = globals.MediaSource;
-    globals.MediaSource = {
+    const prevMediaSource = globals['MediaSource'];
+    globals['MediaSource'] = {
       isTypeSupported: (mime: string) => {
         if (mime.includes('throw')) throw new Error('bad mime');
         return !mime.includes('ec-3');
@@ -103,8 +103,8 @@ describe('getAudioTier and filterStreamingFormats', () => {
       assert.equal(getAudioTier({ mimeType: 'audio/mp4; codecs="throw"', audioChannels: 6 }), 6);
       assert.equal(getAudioTier(stereo), 3);
     } finally {
-      if (prevMediaSource === undefined) delete globals.MediaSource;
-      else globals.MediaSource = prevMediaSource;
+      if (prevMediaSource === undefined) delete globals['MediaSource'];
+      else globals['MediaSource'] = prevMediaSource;
     }
   });
 
@@ -553,11 +553,11 @@ describe('disableAutoCaptionsInPayload', () => {
     };
 
     disableAutoCaptionsInPayload(payload);
-    const tl = (payload.captions as Record<string, Record<string, unknown>>).playerCaptionsTracklistRenderer;
-    assert.equal(tl?.captionsInitialState, 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED');
-    const track = (tl?.audioTracks as Array<Record<string, unknown>> | undefined)?.[0];
-    assert.equal(track?.visibility, 'OFF');
-    assert.equal(track?.hasDefaultTrack, false);
+    const tl = (payload['captions'] as Record<string, Record<string, unknown>>)['playerCaptionsTracklistRenderer'];
+    assert.equal(tl?['captionsInitialState'], 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED');
+    const track = (tl?['audioTracks'] as Array<Record<string, unknown>> | undefined)?.[0];
+    assert.equal(track?['visibility'], 'OFF');
+    assert.equal(track?['hasDefaultTrack'], false);
     assert.equal('defaultCaptionTrackIndex' in (track ?? {}), false);
 
     // Non-array audioTracks, null track entries, playerResponse captions, and missing captions are handled safely.
@@ -629,9 +629,9 @@ describe('stripAdsFromPayload', () => {
 
     stripAdsFromPayload(payload);
 
-    assert.deepEqual(payload.adPlacements, []);
-    assert.equal(payload.playerAds, false);
-    assert.deepEqual(payload.adSlots, []);
-    assert.equal((payload.entries as unknown[]).length, 3);
+    assert.deepEqual(payload['adPlacements'], []);
+    assert.equal(payload['playerAds'], false);
+    assert.deepEqual(payload['adSlots'], []);
+    assert.equal((payload['entries'] as unknown[]).length, 3);
   });
 });

@@ -40,16 +40,16 @@ let shortsMetadataInstalled = false;
 
 function isShortsTileRenderer(tr: Record<string, unknown>): boolean {
   return (
-    tr.style === 'TILE_STYLE_YTLR_SHORTS' ||
-    tr.contentType === 'TILE_CONTENT_TYPE_SHORTS' ||
+    tr['style'] === 'TILE_STYLE_YTLR_SHORTS' ||
+    tr['contentType'] === 'TILE_CONTENT_TYPE_SHORTS' ||
     Boolean(readRecordPath(tr, 'onSelectCommand', 'reelWatchEndpoint'))
   );
 }
 
 function isShortsLockupViewModel(lv: Record<string, unknown>): boolean {
   return (
-    lv.contentType === 'LOCKUP_CONTENT_TYPE_SHORT' ||
-    lv.contentType === 'LOCKUP_CONTENT_TYPE_SHORTS' ||
+    lv['contentType'] === 'LOCKUP_CONTENT_TYPE_SHORT' ||
+    lv['contentType'] === 'LOCKUP_CONTENT_TYPE_SHORTS' ||
     Boolean(readRecordPath(lv, 'rendererContext', 'commandContext', 'onTap', 'innertubeCommand', 'reelWatchEndpoint'))
   );
 }
@@ -57,8 +57,8 @@ function isShortsLockupViewModel(lv: Record<string, unknown>): boolean {
 function extractVideoIdFromUrlList(thumbnails: unknown): string | null {
   if (!Array.isArray(thumbnails)) return null;
   for (const thumb of thumbnails) {
-    if (!isRecord(thumb) || typeof thumb.url !== 'string') continue;
-    const match = thumb.url.match(THUMB_VIDEO_ID_RE);
+    if (!isRecord(thumb) || typeof thumb['url'] !== 'string') continue;
+    const match = thumb['url'].match(THUMB_VIDEO_ID_RE);
     if (match?.[1] && VIDEO_ID_RE.test(match[1])) return match[1];
   }
   return null;
@@ -73,30 +73,30 @@ function pickShortsVideoId(contentId: unknown, endpointVideoId: unknown, thumbna
 
 function extractShortTileVideoId(tr: Record<string, unknown>): string | null {
   return pickShortsVideoId(
-    tr.contentId,
-    readRecordPath(tr, 'onSelectCommand', 'reelWatchEndpoint')?.videoId,
-    readRecordPath(tr, 'header', 'tileHeaderRenderer', 'thumbnail')?.thumbnails
+    tr['contentId'],
+    readRecordPath(tr, 'onSelectCommand', 'reelWatchEndpoint')?['videoId'],
+    readRecordPath(tr, 'header', 'tileHeaderRenderer', 'thumbnail')?['thumbnails']
   );
 }
 
 function extractShortLockupVideoId(lv: Record<string, unknown>): string | null {
   return pickShortsVideoId(
-    lv.contentId,
-    readRecordPath(lv, 'rendererContext', 'commandContext', 'onTap', 'innertubeCommand', 'reelWatchEndpoint')?.videoId,
-    readRecordPath(lv, 'contentImage', 'thumbnailViewModel', 'image')?.sources
+    lv['contentId'],
+    readRecordPath(lv, 'rendererContext', 'commandContext', 'onTap', 'innertubeCommand', 'reelWatchEndpoint')?['videoId'],
+    readRecordPath(lv, 'contentImage', 'thumbnailViewModel', 'image')?['sources']
   );
 }
 
 function extractShortsLockupViewModelVideoId(slv: Record<string, unknown>): string | null {
   // This form has no contentId to check, so the first fallback is skipped.
   const tapVideoId =
-    readRecordPath(slv, 'onTap', 'innertubeCommand', 'reelWatchEndpoint')?.videoId ??
-    readRecordPath(slv, 'onTap', 'reelWatchEndpoint')?.videoId;
-  return pickShortsVideoId(undefined, tapVideoId, readRecordPath(slv, 'thumbnail')?.sources);
+    readRecordPath(slv, 'onTap', 'innertubeCommand', 'reelWatchEndpoint')?['videoId'] ??
+    readRecordPath(slv, 'onTap', 'reelWatchEndpoint')?['videoId'];
+  return pickShortsVideoId(undefined, tapVideoId, readRecordPath(slv, 'thumbnail')?['sources']);
 }
 
 function getFirstLineItem(line: unknown): Record<string, unknown> | null {
-  const items = readRecordPath(line, 'lineRenderer')?.items;
+  const items = readRecordPath(line, 'lineRenderer')?['items'];
   return Array.isArray(items) && isRecord(items[0]) ? items[0] : null;
 }
 
@@ -104,7 +104,7 @@ function ensureTileMetaLine(
   tileMeta: Record<string, unknown>,
   initialText: string
 ): Record<string, unknown> | undefined {
-  const existingLines = Array.isArray(tileMeta.lines) ? tileMeta.lines : [];
+  const existingLines = Array.isArray(tileMeta['lines']) ? tileMeta['lines'] : [];
   if (existingLines.length > 0) {
     const firstText = existingLines
       .map((l) => readFormattedText(readRecordPath(getFirstLineItem(l), 'lineItemRenderer', 'text')))
@@ -114,12 +114,12 @@ function ensureTileMetaLine(
     if (textObj) return textObj;
   }
   const textObj: Record<string, unknown> = { simpleText: initialText };
-  tileMeta.lines = [{ lineRenderer: { items: [{ lineItemRenderer: { text: textObj } }] } }];
+  tileMeta['lines'] = [{ lineRenderer: { items: [{ lineItemRenderer: { text: textObj } }] } }];
   return textObj;
 }
 
 function getFirstMetadataPartText(row: unknown): Record<string, unknown> | null {
-  const parts = isRecord(row) ? row.metadataParts : undefined;
+  const parts = isRecord(row) ? row['metadataParts'] : undefined;
   return Array.isArray(parts) ? readRecordPath(parts[0], 'text') : null;
 }
 
@@ -136,7 +136,7 @@ function ensureLockupMetaLine(
 ): Record<string, unknown> | undefined {
   const outerMeta = ensureRecordChild(lockupMeta, 'metadata');
   const contentMeta = ensureRecordChild(outerMeta, 'contentMetadataViewModel');
-  const rows = Array.isArray(contentMeta.metadataRows) ? contentMeta.metadataRows : [];
+  const rows = Array.isArray(contentMeta['metadataRows']) ? contentMeta['metadataRows'] : [];
   if (rows.length > 0) {
     const firstText = rows.map((row) => readFormattedText(getFirstMetadataPartText(row) ?? undefined)).join('');
     if (firstText && firstText !== PLACEHOLDER_TEXT) return undefined;
@@ -144,7 +144,7 @@ function ensureLockupMetaLine(
     if (textObj) return textObj;
   }
   const textObj: Record<string, unknown> = { content: initialText };
-  contentMeta.metadataRows = [{ metadataParts: [{ text: textObj }] }];
+  contentMeta['metadataRows'] = [{ metadataParts: [{ text: textObj }] }];
   return textObj;
 }
 
@@ -152,11 +152,11 @@ function ensureShortsLockupOverlayText(
   overlayMeta: Record<string, unknown>,
   initialText: string
 ): Record<string, unknown> | undefined {
-  const existingText = readFormattedText(overlayMeta.secondaryText as string | undefined);
+  const existingText = readFormattedText(overlayMeta['secondaryText'] as string | undefined);
   if (existingText && existingText !== PLACEHOLDER_TEXT) return undefined;
-  if (isRecord(overlayMeta.secondaryText)) return overlayMeta.secondaryText;
+  if (isRecord(overlayMeta['secondaryText'])) return overlayMeta['secondaryText'];
   const textObj: Record<string, unknown> = { content: initialText };
-  overlayMeta.secondaryText = textObj;
+  overlayMeta['secondaryText'] = textObj;
   return textObj;
 }
 
@@ -177,9 +177,9 @@ type ShortsCardForm =
   | { kind: 'shortsLockup'; record: Record<string, unknown> };
 
 function resolveShortsCardForm(content: Record<string, unknown>): ShortsCardForm | null {
-  if (isRecord(content.tileRenderer)) return { kind: 'tile', record: content.tileRenderer };
-  if (isRecord(content.lockupViewModel)) return { kind: 'lockup', record: content.lockupViewModel };
-  if (isRecord(content.shortsLockupViewModel)) return { kind: 'shortsLockup', record: content.shortsLockupViewModel };
+  if (isRecord(content['tileRenderer'])) return { kind: 'tile', record: content['tileRenderer'] };
+  if (isRecord(content['lockupViewModel'])) return { kind: 'lockup', record: content['lockupViewModel'] };
+  if (isRecord(content['shortsLockupViewModel'])) return { kind: 'shortsLockup', record: content['shortsLockupViewModel'] };
   return null;
 }
 
@@ -255,9 +255,9 @@ export function extractShortsVideoId(entry: FeedItem | null | undefined): string
 
 function setTargetText(target: Record<string, unknown>, value: string): void {
   if ('content' in target) {
-    target.content = value;
+    target['content'] = value;
   } else {
-    target.simpleText = value;
+    target['simpleText'] = value;
   }
 }
 

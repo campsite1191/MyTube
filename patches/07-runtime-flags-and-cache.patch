@@ -12,7 +12,7 @@ index 0b83390..e052325 100644
  #if !defined(ARCH_CPU_ARM64) && !defined(ARCH_CPU_X86_64)
  constexpr char kDefaultForceGpuMemAvailableMb[] = "64";
  #endif
-@@ -178,12 +181,8 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -178,12 +181,11 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
      }
    };
  
@@ -20,13 +20,16 @@ index 0b83390..e052325 100644
 -    AppendSwitchIfAbsent(cmd_line, ::switches::kDisableQuic);
 -  }
 -
++  // MyTube: upstream adds --disable-quic unless the EnableQUIC flag is set
++  // (b/467778593); we deliberately keep Chromium's QUIC default enabled for
++  // faster YouTube startup. Minor-MS GC below is likewise unconditional.
 +  js_flags.push_back(v8_switches::kMinorMs);
    if (flag_map.Has(flags::kUseMinorMsForMinorGc)) {
 -    js_flags.push_back(v8_switches::kMinorMs);
      js_flags.push_back(base::StrCat(
          {v8_switches::kMinorMsMinNewSpaceCapacityForConcurrentMarkingMb, "0"}));
    }
-@@ -192,6 +191,8 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -192,6 +194,8 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
      js_flags.push_back(v8_switches::kFlushBytecode);
      js_flags.push_back(
          base::StrCat({v8_switches::kBytecodeOldTime, *old_time}));
@@ -35,7 +38,7 @@ index 0b83390..e052325 100644
    }
  
    js_flags.push_back(
-@@ -223,12 +224,17 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -223,12 +227,17 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
                         ::switches::kDisableGpuMemoryBufferCompositorResources);
    append_numeric_switch(flags::kGpuImageCacheLimitItems,
                          ::switches::kCCImageCacheLimitItems);
@@ -57,7 +60,7 @@ index 0b83390..e052325 100644
  
    std::vector<std::string> mojo_pipe_params;
    add_numeric_param(
-@@ -237,8 +243,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -237,8 +246,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
    add_numeric_param(
        mojo_pipe_params, flags::kCobaltDynamicMojoPipeMediaSize,
        network::features::kCobaltDynamicMojoPipeSizingMediaSize.name);
@@ -67,7 +70,7 @@ index 0b83390..e052325 100644
      std::string feature = network::features::kCobaltDynamicMojoPipeSizing.name;
      if (!mojo_pipe_params.empty()) {
        base::StrAppend(&feature, {":", base::JoinString(mojo_pipe_params, "/")});
-@@ -246,6 +251,5 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -246,6 +254,5 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
      enable_features.push_back(std::move(feature));
    }
  
@@ -75,7 +78,7 @@ index 0b83390..e052325 100644
 -      flags::kEnableCobaltContentLengthAwareMojoPipeSizing,
 +  enable_features.emplace_back(
        network::features::kCobaltContentLengthAwareMojoPipeSizing.name);
-@@ -268,13 +272,11 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -268,13 +275,11 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
        blink::features::kCobaltBypassResourceLoadScheduler.name);
    enable_feature_if_set(flags::kCobaltBypassHtmlPreloadScanner,
                          blink::features::kCobaltBypassHTMLPreloadScanner.name);
@@ -94,7 +97,7 @@ index 0b83390..e052325 100644
    enable_feature_if_set(
        flags::kEvictMemoryCacheOnCriticalMemoryPressure,
        blink::features::kEvictMemoryCacheOnCriticalMemoryPressure.name);
-@@ -284,8 +286,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+@@ -284,8 +289,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
          blink::features::kLessAggressiveParkableString.name);
    }
  

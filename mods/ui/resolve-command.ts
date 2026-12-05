@@ -49,7 +49,7 @@ function isLiveResolveInstance(instance: ResolveInstance | null): instance is Re
   if (!instance || typeof instance.resolveCommand !== 'function' || typeof window === 'undefined' || !window._yttv) {
     return false;
   }
-  return Object.values(window._yttv).some((entry) => isObjectLike(entry) && entry.instance === instance);
+  return Object.values(window._yttv).some((entry) => isObjectLike(entry) && entry['instance'] === instance);
 }
 
 /**
@@ -90,12 +90,12 @@ function buildUpdatedPrefCookieValue(existingCookie: string, lang: string): stri
  * resolver; any other setting falls through to it.
  */
 function handleSetClientSetting(endpoint: Record<string, unknown>): boolean {
-  const settingDatas = Array.isArray(endpoint.settingDatas) ? endpoint.settingDatas : [];
+  const settingDatas = Array.isArray(endpoint['settingDatas']) ? endpoint['settingDatas'] : [];
   for (const rawSetting of settingDatas) {
     const enumObj = readRecordPath(rawSetting, 'clientSettingEnum');
-    if (enumObj?.item === 'I18N_LANGUAGE') {
+    if (enumObj?['item'] === 'I18N_LANGUAGE') {
       const setting = rawSetting as Record<string, unknown>;
-      const lang = typeof setting.stringValue === 'string' ? setting.stringValue.trim() : '';
+      const lang = typeof setting['stringValue'] === 'string' ? setting['stringValue'].trim() : '';
       if (!lang) return false;
       const date = new Date();
       date.setFullYear(date.getFullYear() + 10);
@@ -135,15 +135,15 @@ function hasReportOrFeedbackEndpoint(endpoint: unknown): boolean {
       return true;
     }
     const clientOverlay = readRecordPath(node, 'openClientOverlayAction');
-    if (isReportOrFeedbackText(clientOverlay?.type)) {
+    if (isReportOrFeedbackText(clientOverlay?['type'])) {
       return true;
     }
     const openPopup = readRecordPath(node, 'openPopupAction');
-    if (isReportOrFeedbackText(openPopup?.uniqueId)) {
+    if (isReportOrFeedbackText(openPopup?['uniqueId'])) {
       return true;
     }
     const signal = readRecordPath(node, 'signalAction');
-    return isReportOrFeedbackText(signal?.signal);
+    return isReportOrFeedbackText(signal?['signal']);
   });
 }
 
@@ -152,18 +152,18 @@ function isReportOrFeedbackPopupItem(item: unknown): boolean {
   if (!renderer) return false;
 
   const icon = readRecordPath(renderer, 'icon');
-  if (isReportOrFeedbackIcon(icon?.iconType)) {
+  if (isReportOrFeedbackIcon(icon?['iconType'])) {
     return true;
   }
 
-  if (isReportOrFeedbackText(readFormattedText(renderer.title ?? renderer.text))) {
+  if (isReportOrFeedbackText(readFormattedText(renderer['title'] ?? renderer['text']))) {
     return true;
   }
 
   return (
-    hasReportOrFeedbackEndpoint(renderer.serviceEndpoint) ||
-    hasReportOrFeedbackEndpoint(renderer.navigationEndpoint) ||
-    hasReportOrFeedbackEndpoint(renderer.command)
+    hasReportOrFeedbackEndpoint(renderer['serviceEndpoint']) ||
+    hasReportOrFeedbackEndpoint(renderer['navigationEndpoint']) ||
+    hasReportOrFeedbackEndpoint(renderer['command'])
   );
 }
 
@@ -187,15 +187,15 @@ function patchPlaybackSettingsPopup(cmd: Record<string, unknown>, isPrimaryPlayb
   );
   const menuPopup = readRecordPath(popup, 'menuPopupRenderer');
   const listContainer = itemList ?? menuPopup;
-  if (!listContainer || !Array.isArray(listContainer.items)) return;
-  const items = listContainer.items;
+  if (!listContainer || !Array.isArray(listContainer['items'])) return;
+  const items = listContainer['items'];
 
   compactInPlace(items, isReportOrFeedbackPopupItem);
 
   // Removing items can leave selectedIndex pointing past the end of the list,
   // which would break remote navigation in the popup.
-  if (typeof listContainer.selectedIndex === 'number' && listContainer.selectedIndex >= items.length) {
-    listContainer.selectedIndex = Math.max(0, items.length - 1);
+  if (typeof listContainer['selectedIndex'] === 'number' && listContainer['selectedIndex'] >= items.length) {
+    listContainer['selectedIndex'] = Math.max(0, items.length - 1);
   }
 
   if (!isPrimaryPlaybackSettings) return;
@@ -203,10 +203,10 @@ function patchPlaybackSettingsPopup(cmd: Record<string, unknown>, isPrimaryPlayb
   for (const item of items) {
     const clr = readRecordPath(item, 'compactLinkRenderer');
     if (!clr) continue;
-    const iconType = readRecordPath(clr, 'icon')?.iconType;
+    const iconType = readRecordPath(clr, 'icon')?['iconType'];
     if (iconType === 'SLOW_MOTION_VIDEO' || iconType === 'SPEEDOMETER') {
-      clr.subtitle = { simpleText: formatPlaybackSpeedLabel() };
-      clr.serviceEndpoint = {
+      clr['subtitle'] = { simpleText: formatPlaybackSpeedLabel() };
+      clr['serviceEndpoint'] = {
         clickTrackingParams: null,
         signalAction: {
           customAction: {
@@ -250,8 +250,8 @@ function isInterceptedPopupUniqueId(uniqueId: string): boolean {
 function unwrapInnertubeCommand(cmd: Record<string, unknown>): Record<string, unknown> {
   let current = cmd;
   let depth = 0;
-  while (isRecord(current.innertubeCommand) && depth < MAX_COMMAND_DEPTH) {
-    current = current.innertubeCommand;
+  while (isRecord(current['innertubeCommand']) && depth < MAX_COMMAND_DEPTH) {
+    current = current['innertubeCommand'];
     depth++;
   }
   return current;
@@ -259,22 +259,22 @@ function unwrapInnertubeCommand(cmd: Record<string, unknown>): Record<string, un
 
 function needsCommandInterception(cmd: unknown, depth = 0): boolean {
   if (!isRecord(cmd) || depth > MAX_COMMAND_DEPTH) return false;
-  if (isRecord(cmd.setClientSettingEndpoint) || extractCustomAction(cmd)) return true;
-  if (isRecord(cmd.startInlinePlaybackCommand) && isPlaybackPageActive()) return true;
-  if (isRecord(cmd.innertubeCommand) && needsCommandInterception(cmd.innertubeCommand, depth + 1)) {
+  if (isRecord(cmd['setClientSettingEndpoint']) || extractCustomAction(cmd)) return true;
+  if (isRecord(cmd['startInlinePlaybackCommand']) && isPlaybackPageActive()) return true;
+  if (isRecord(cmd['innertubeCommand']) && needsCommandInterception(cmd['innertubeCommand'], depth + 1)) {
     return true;
   }
 
   const openPopup = readRecordPath(cmd, 'openPopupAction');
-  const uniqueId = typeof openPopup?.uniqueId === 'string' ? openPopup.uniqueId : '';
+  const uniqueId = typeof openPopup?['uniqueId'] === 'string' ? openPopup['uniqueId'] : '';
   if (isInterceptedPopupUniqueId(uniqueId)) return true;
 
   const acctCtx = readRecordPath(cmd, 'requestAccountSelectorCommand', 'identityActionContext');
-  if (acctCtx?.eventTrigger === 'ACCOUNT_EVENT_TRIGGER_ON_EXIT') return true;
+  if (acctCtx?['eventTrigger'] === 'ACCOUNT_EVENT_TRIGGER_ON_EXIT') return true;
 
   const cmdExec = readRecordPath(cmd, 'commandExecutorCommand');
-  if (Array.isArray(cmdExec?.commands)) {
-    return cmdExec.commands.some((subCmd) => needsCommandInterception(subCmd, depth + 1));
+  if (Array.isArray(cmdExec?['commands'])) {
+    return cmdExec['commands'].some((subCmd) => needsCommandInterception(subCmd, depth + 1));
   }
   return false;
 }
@@ -289,10 +289,10 @@ export function patchResolveCommand(): void {
   registerCommandDispatcher(resolveCommand);
   if (typeof window === 'undefined' || !window._yttv) return;
   for (const entry of Object.values(window._yttv)) {
-    if (!isObjectLike(entry) || !isObjectLike(entry.instance) || typeof entry.instance.resolveCommand !== 'function') {
+    if (!isObjectLike(entry) || !isObjectLike(entry['instance']) || typeof entry['instance']['resolveCommand'] !== 'function') {
       continue;
     }
-    const instance = entry.instance as { resolveCommand: (cmd: unknown, arg?: unknown) => unknown };
+    const instance = entry['instance'] as { resolveCommand: (cmd: unknown, arg?: unknown) => unknown };
     const ogResolve = instance.resolveCommand;
     if (patchedResolveFns.has(ogResolve)) continue;
 
@@ -302,12 +302,12 @@ export function patchResolveCommand(): void {
       const effectiveCmd = unwrapInnertubeCommand(rawCmd);
       // Inline playback previews on the watch page would start a second video
       // over the one already playing; swallow the command instead.
-      if (isRecord(effectiveCmd.startInlinePlaybackCommand) && isPlaybackPageActive()) {
+      if (isRecord(effectiveCmd['startInlinePlaybackCommand']) && isPlaybackPageActive()) {
         return false;
       }
 
-      if (isRecord(effectiveCmd.setClientSettingEndpoint)) {
-        if (handleSetClientSetting(effectiveCmd.setClientSettingEndpoint)) return true;
+      if (isRecord(effectiveCmd['setClientSettingEndpoint'])) {
+        if (handleSetClientSetting(effectiveCmd['setClientSettingEndpoint'])) return true;
       } else {
         const extracted = extractCustomAction(effectiveCmd);
         if (extracted) {
@@ -315,7 +315,7 @@ export function patchResolveCommand(): void {
           return true;
         }
         const openPopup = readRecordPath(effectiveCmd, 'openPopupAction');
-        const uniqueId = typeof openPopup?.uniqueId === 'string' ? openPopup.uniqueId : '';
+        const uniqueId = typeof openPopup?['uniqueId'] === 'string' ? openPopup['uniqueId'] : '';
         if (uniqueId === 'playback-settings') {
           patchPlaybackSettingsPopup(effectiveCmd, true);
         } else if (uniqueId === 'CLIENT_OVERLAY_TYPE_CAPTIONS_AUTO_TRANSLATE') {
@@ -329,8 +329,8 @@ export function patchResolveCommand(): void {
       // run ours in-process and forward the rest one by one, instead of
       // letting the whole batch (including our actions) reach the app.
       const cmdExec = readRecordPath(effectiveCmd, 'commandExecutorCommand');
-      if (Array.isArray(cmdExec?.commands) && cmdExec.commands.some((subCmd) => needsCommandInterception(subCmd))) {
-        for (const subCmd of cmdExec.commands) {
+      if (Array.isArray(cmdExec?['commands']) && cmdExec['commands'].some((subCmd) => needsCommandInterception(subCmd))) {
+        for (const subCmd of cmdExec['commands']) {
           const unwrappedSub = isRecord(subCmd) ? unwrapInnertubeCommand(subCmd) : null;
           const extracted = unwrappedSub ? extractCustomAction(unwrappedSub) : null;
           if (extracted) {
@@ -345,7 +345,7 @@ export function patchResolveCommand(): void {
       // Exiting the account selector on a TV should quit the app, not drop
       // back to a signed-out home screen.
       const acctCtx = readRecordPath(effectiveCmd, 'requestAccountSelectorCommand', 'identityActionContext');
-      if (acctCtx?.eventTrigger === 'ACCOUNT_EVENT_TRIGGER_ON_EXIT') {
+      if (acctCtx?['eventTrigger'] === 'ACCOUNT_EVENT_TRIGGER_ON_EXIT') {
         ogResolve.call(this, { signalAction: { signal: 'EXIT_APP' } });
         return false;
       }
@@ -388,8 +388,8 @@ async function customAction(action: string, parameters?: unknown): Promise<void>
       void markFeedback(params, 1, false);
       break;
     case 'FEEDBACK_REASON':
-      if (typeof params?.token === 'string') {
-        void sendFeedbackToken(params.token)
+      if (typeof params?['token'] === 'string') {
+        void sendFeedbackToken(params['token'])
           .then(() => {
             showToast('Feedback', t('toasts.feedbackSent'));
           })
@@ -410,8 +410,8 @@ async function markFeedback(
   showReasons: boolean
 ): Promise<void> {
   try {
-    const panelId = typeof params?.panelId === 'string' ? params.panelId : '';
-    const panelParams = typeof params?.params === 'string' ? params.params : '';
+    const panelId = typeof params?['panelId'] === 'string' ? params['panelId'] : '';
+    const panelParams = typeof params?['params'] === 'string' ? params['params'] : '';
     if (!panelId || !panelParams) return;
 
     const tokens = await getFeedbackPanelTokens(panelId, panelParams);
@@ -425,22 +425,22 @@ async function markFeedback(
     }
     if (!isRecord(response)) return;
 
-    const feedbackResponses = Array.isArray(response.feedbackResponses) ? response.feedbackResponses : [];
+    const feedbackResponses = Array.isArray(response['feedbackResponses']) ? response['feedbackResponses'] : [];
     const dismissal = readRecordPath(feedbackResponses[0], 'followUpDialog', 'dismissalFollowUpRenderer');
-    const reasons = dismissal?.reasons;
+    const reasons = dismissal?['reasons'];
     if (!Array.isArray(reasons) || reasons.length === 0) return;
 
     const buttons = reasons
       .filter((reason): reason is Record<string, unknown> => isRecord(reason))
       .map((reason) =>
-        compactLinkItem(readFormattedText(reason.title as FormattedText | string | undefined), [
+        compactLinkItem(readFormattedText(reason['title'] as FormattedText | string | undefined), [
           { signalAction: { signal: 'POPUP_BACK' } },
-          { customAction: { action: 'FEEDBACK_REASON', parameters: { token: reason.token } } },
+          { customAction: { action: 'FEEDBACK_REASON', parameters: { token: reason['token'] } } },
         ])
       );
 
     showModal(
-      readFormattedText(dismissal?.dismissalReasonsPrompt as FormattedText | string | undefined),
+      readFormattedText(dismissal?['dismissalReasonsPrompt'] as FormattedText | string | undefined),
       overlayPanelItemListRenderer(buttons),
       'tt-feedback-reasons'
     );

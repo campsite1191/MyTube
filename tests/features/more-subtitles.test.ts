@@ -9,11 +9,11 @@ import {
 } from '../../mods/features/more-subtitles.ts';
 
 function readOptionCode(item: Record<string, unknown> | undefined): string | undefined {
-  const renderer = item?.compactLinkRenderer as Record<string, unknown> | undefined;
-  const serviceEndpoint = renderer?.serviceEndpoint as Record<string, unknown> | undefined;
-  const executor = serviceEndpoint?.commandExecutorCommand as { commands?: Array<Record<string, unknown>> } | undefined;
-  const selectCmd = executor?.commands?.find((command) => command.selectSubtitlesTrackCommand !== undefined)
-    ?.selectSubtitlesTrackCommand as { translationLanguage?: { languageCode?: string } } | undefined;
+  const renderer = item?['compactLinkRenderer'] as Record<string, unknown> | undefined;
+  const serviceEndpoint = renderer?['serviceEndpoint'] as Record<string, unknown> | undefined;
+  const executor = serviceEndpoint?['commandExecutorCommand'] as { commands?: Array<Record<string, unknown>> } | undefined;
+  const selectCmd = executor?.commands?.find((command) => command['selectSubtitlesTrackCommand'] !== undefined)
+    ?['selectSubtitlesTrackCommand'] as { translationLanguage?: { languageCode?: string } } | undefined;
   return selectCmd?.translationLanguage?.languageCode;
 }
 
@@ -73,7 +73,7 @@ describe('filterAutoTranslateLanguages', () => {
 
   test('reuses existing English/Hindi rows to preserve selected state while stripping all other languages', () => {
     const existingHindi = createAutoTranslateLanguageItem('hi', 'Hindi');
-    (existingHindi.compactLinkRenderer as Record<string, unknown>).secondaryIcon = {
+    (existingHindi['compactLinkRenderer'] as Record<string, unknown>)['secondaryIcon'] = {
       iconType: 'RADIO_BUTTON_CHECKED',
     };
 
@@ -93,13 +93,13 @@ describe('filterAutoTranslateLanguages', () => {
 
   test('finds the language command even when it is not the first command in the row', () => {
     const existingHindi = createAutoTranslateLanguageItem('hi', 'Hindi');
-    (existingHindi.compactLinkRenderer as Record<string, unknown>).secondaryIcon = {
+    (existingHindi['compactLinkRenderer'] as Record<string, unknown>)['secondaryIcon'] = {
       iconType: 'RADIO_BUTTON_CHECKED',
     };
     // Simulate YouTube reordering the row's commands: language command last.
     const executor = (
-      (existingHindi.compactLinkRenderer as Record<string, unknown>).serviceEndpoint as Record<string, unknown>
-    ).commandExecutorCommand as { commands: unknown[] };
+      (existingHindi['compactLinkRenderer'] as Record<string, unknown>)['serviceEndpoint'] as Record<string, unknown>
+    )['commandExecutorCommand'] as { commands: unknown[] };
     executor.commands = [executor.commands[1], executor.commands[2], executor.commands[0]];
 
     const items: Record<string, unknown>[] = [createAutoTranslateLanguageItem('de', 'German'), existingHindi];
@@ -127,7 +127,7 @@ describe('patchAutoTranslateCommand', () => {
 
     // Aligns selectedIndex to the checked language item or clamps out-of-bounds indices
     const checkedHindi = createAutoTranslateLanguageItem('hi', 'Hindi');
-    (checkedHindi.compactLinkRenderer as Record<string, unknown>).secondaryIcon = {
+    (checkedHindi['compactLinkRenderer'] as Record<string, unknown>)['secondaryIcon'] = {
       iconType: 'RADIO_BUTTON_CHECKED',
     };
     const indexedItems: Record<string, unknown>[] = [
@@ -138,7 +138,7 @@ describe('patchAutoTranslateCommand', () => {
     ];
     const indexedPopup = createAutoTranslatePopup(indexedItems);
     const listRenderer = (
-      indexedPopup.openPopupAction as {
+      indexedPopup['openPopupAction'] as {
         popup: {
           overlaySectionRenderer: {
             overlay: {
@@ -166,7 +166,7 @@ describe('patchAutoTranslateCommand', () => {
       createAutoTranslateLanguageItem('hi', 'Hindi'),
     ]);
     const uncheckedList = (
-      uncheckedPopup.openPopupAction as {
+      uncheckedPopup['openPopupAction'] as {
         popup: {
           overlaySectionRenderer: {
             overlay: {
@@ -192,7 +192,7 @@ describe('patchAutoTranslateCommand', () => {
       createAutoTranslateLanguageItem('hi', 'Hindi'),
     ]);
     const negList = (
-      negIndexPopup.openPopupAction as {
+      negIndexPopup['openPopupAction'] as {
         popup: {
           overlaySectionRenderer: {
             overlay: {

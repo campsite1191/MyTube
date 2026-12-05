@@ -42,10 +42,10 @@ describe('AbortSignal lifecycle helpers', () => {
 
   test('observeDom disconnects automatically on abort and returns null when already aborted', () => {
     const globals = globalThis as Record<string, unknown>;
-    const prevObserver = globals.MutationObserver;
+    const prevObserver = globals['MutationObserver'];
     let disconnectCount = 0;
 
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       observe(): void {}
       disconnect(): void {
         disconnectCount++;
@@ -65,7 +65,7 @@ describe('AbortSignal lifecycle helpers', () => {
       const skipped = observeDom(target, () => {}, { childList: true }, controller.signal);
       assert.equal(skipped, null);
     } finally {
-      globals.MutationObserver = prevObserver;
+      globals['MutationObserver'] = prevObserver;
     }
   });
 
@@ -155,11 +155,11 @@ describe('asDisposable helper', () => {
 describe('onWatchSession helper', () => {
   test('starts scoped sessions for active videoIds and aborts on navigation or video switch', () => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     const winListeners = new Map<string, Set<() => void>>();
     const fakeLocation = { hash: '#/', search: '' };
 
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         let set = winListeners.get(type);
@@ -220,8 +220,8 @@ describe('onWatchSession helper', () => {
     } finally {
       unsubscribe();
       assert.equal(winListeners.get('hashchange')?.size ?? 0, 0);
-      delete globals.window;
-      if (prevWindow !== undefined) globals.window = prevWindow;
+      delete globals['window'];
+      if (prevWindow !== undefined) globals['window'] = prevWindow;
     }
 
     // History pushState/replaceState transitions and deep-link location.search clearing after hash navigation.
@@ -234,7 +234,7 @@ describe('onWatchSession helper', () => {
     };
     const fakeHist = { pushState: origPush, replaceState: origReplace };
     const histLocation = { hash: '', search: '?v=deepSearchVid' };
-    globals.window = {
+    globals['window'] = {
       location: histLocation,
       history: fakeHist,
       addEventListener: () => {},
@@ -264,29 +264,29 @@ describe('onWatchSession helper', () => {
       assert.equal(fakeHist.replaceState, origReplace);
 
       // Missing window guard when unsubscribing last handler.
-      delete globals.window;
+      delete globals['window'];
       const unsubNoWin = onWatchSession(() => {});
       unsubNoWin();
     } finally {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     }
   });
 
   test('observePlayerBar waits for late mount, re-binds on parent detachment or manual getter, and cleans up on abort', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevDocument = globals['document'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
     const observers: Array<{ target: unknown; cb: () => void; disconnected: boolean }> = [];
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly entry: { target: unknown; cb: () => void; disconnected: boolean };
       constructor(cb: () => void) {
         this.entry = { target: null, cb, disconnected: false };
@@ -308,7 +308,7 @@ describe('onWatchSession helper', () => {
       classList: { contains: () => boolean };
     } | null = null;
 
-    globals.document = {
+    globals['document'] = {
       body: { nodeName: 'BODY' },
       documentElement: { nodeName: 'HTML' },
       querySelector: (sel: string) => (sel === 'ytlr-progress-bar' ? activeBar : null),
@@ -374,19 +374,19 @@ describe('onWatchSession helper', () => {
 
   test('isPlaybackPageActive detects Watch routes and active Shorts playback without matching browse routes', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
 
     const bodyClasses = new Set<string>();
     const fakeLocation = { hash: '#/', search: '' };
-    globals.window = { location: fakeLocation };
-    globals.document = { body: { classList: { contains: (cls: string) => bodyClasses.has(cls) } } };
+    globals['window'] = { location: fakeLocation };
+    globals['document'] = { body: { classList: { contains: (cls: string) => bodyClasses.has(cls) } } };
 
     assert.equal(isPlaybackPageActive(), false);
 
@@ -404,13 +404,13 @@ describe('onWatchSession helper', () => {
     assert.equal(isPlaybackPageActive(), true);
 
     bodyClasses.delete('WEB_PAGE_TYPE_SHORTS');
-    globals.window = {};
+    globals['window'] = {};
     assert.equal(isPlaybackPageActive(), false);
   });
 
   test('[M3] onWatchSession isolates synchronous exceptions when joining an already-active Watch session', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     const origError = console.error;
 
     let loggedErrors = 0;
@@ -419,7 +419,7 @@ describe('onWatchSession helper', () => {
     };
 
     const unsubscribers: Array<() => void> = [];
-    globals.window = {
+    globals['window'] = {
       location: { hash: '#/watch?v=deepLinkVid', search: '' },
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -428,8 +428,8 @@ describe('onWatchSession helper', () => {
     t.after(() => {
       for (const unsub of [...unsubscribers].reverse()) unsub();
       console.error = origError;
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
     const healthy: string[] = [];
@@ -451,7 +451,7 @@ describe('onWatchSession helper', () => {
 describe('onNavigation helper', () => {
   test('fires on hashchange, popstate, pushState and replaceState; isolates throwing handlers; restores router only when all subscribers leave', () => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     const winListeners = new Map<string, Set<() => void>>();
     const fakeLocation = { hash: '#/', search: '' };
     const histCalls: string[] = [];
@@ -463,7 +463,7 @@ describe('onNavigation helper', () => {
     };
     const fakeHist = { pushState: origPush, replaceState: origReplace };
 
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       history: fakeHist,
       addEventListener: (type: string, fn: () => void) => {
@@ -561,8 +561,8 @@ describe('onNavigation helper', () => {
       assert.equal(winListeners.get('hashchange')?.size ?? 0, 0);
     } finally {
       console.error = origError;
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     }
   });
 });
@@ -733,7 +733,7 @@ describe('property: random navigation sequences', () => {
 
   function runNavigationSequence(ops: NavOp[]): void {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     const winListeners = new Map<string, Set<() => void>>();
     const fakeLocation = { hash: '#/', search: '' };
     const histCalls: string[] = [];
@@ -745,7 +745,7 @@ describe('property: random navigation sequences', () => {
     };
     const fakeHist = { pushState: origPush, replaceState: origReplace };
 
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       history: fakeHist,
       addEventListener: (type: string, fn: () => void) => {
@@ -854,8 +854,8 @@ describe('property: random navigation sequences', () => {
       // Unsubscribe on failure too, so a shrinking run cannot contaminate the next run.
       unsubSession?.();
       unsubNav?.();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     }
   }
 

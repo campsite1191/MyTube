@@ -69,6 +69,6 @@ export function recordPlayerResponseFormats(
   formats: readonly StreamingFormatInput[]
 ): void {
   const videoDetails = readRecordPath(response, 'videoDetails') ?? readRecordPath(playerResponse, 'videoDetails');
-  const videoId = typeof videoDetails?.videoId === 'string' ? videoDetails.videoId : null;
+  const videoId = typeof videoDetails?['videoId'] === 'string' ? videoDetails['videoId'] : null;
   recordStreamingFormats(videoId, formats);
 }

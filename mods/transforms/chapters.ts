@@ -185,12 +185,12 @@ function createMarkerEntity(videoId: string, markers: unknown[]): ChapterMarkerE
 // markers; injecting ours would duplicate the chapter list.
 function hasNativeChapters(video: Record<string, unknown>): boolean {
   const batchUpdate = readRecordPath(video, 'frameworkUpdates', 'entityBatchUpdate');
-  const mutations = Array.isArray(batchUpdate?.mutations) ? batchUpdate.mutations : undefined;
+  const mutations = Array.isArray(batchUpdate?['mutations']) ? batchUpdate['mutations'] : undefined;
   if (!mutations) return false;
 
   return mutations.some((mutation) => {
     const markersList = readRecordPath(mutation, 'payload', 'macroMarkersListEntity', 'markersList');
-    return markersList?.markerType === 'MARKER_TYPE_CHAPTERS';
+    return markersList?['markerType'] === 'MARKER_TYPE_CHAPTERS';
   });
 }
 
@@ -198,12 +198,12 @@ function hasNativeChapters(video: Record<string, unknown>): boolean {
 // guarded lookup so a renamed YouTube field just yields "no metadata".
 function extractVideoMetadataRenderer(video: Record<string, unknown>): Record<string, unknown> | undefined {
   const innerResults = readRecordPath(video, 'contents', 'singleColumnWatchNextResults', 'results', 'results');
-  const sectionList = Array.isArray(innerResults?.contents) ? innerResults.contents : undefined;
+  const sectionList = Array.isArray(innerResults?['contents']) ? innerResults['contents'] : undefined;
   if (!sectionList) return undefined;
 
   for (const section of sectionList) {
     const itemSection = readRecordPath(section, 'itemSectionRenderer');
-    const sectionItems = Array.isArray(itemSection?.contents) ? itemSection.contents : undefined;
+    const sectionItems = Array.isArray(itemSection?['contents']) ? itemSection['contents'] : undefined;
     if (!sectionItems) continue;
     for (const item of sectionItems) {
       const metadata = readRecordPath(item, 'videoMetadataRenderer');
@@ -250,7 +250,7 @@ function parseClockDurationMs(clockText: string): number {
 /** `videoDetails`, whether it sits at the top level or under `playerResponse`. */
 function readVideoDetails(payload: Record<string, unknown>): Record<string, unknown> | null {
   return (
-    (isRecord(payload.videoDetails) ? payload.videoDetails : null) ??
+    (isRecord(payload['videoDetails']) ? payload['videoDetails'] : null) ??
     readRecordPath(payload, 'playerResponse', 'videoDetails')
   );
 }
@@ -261,9 +261,9 @@ function readVideoDetails(payload: Record<string, unknown>): Record<string, unkn
  */
 export function recordVideoDurationFromPayload(payload: Record<string, unknown>): void {
   const details = readVideoDetails(payload);
-  const videoId = typeof details?.videoId === 'string' ? details.videoId : '';
+  const videoId = typeof details?['videoId'] === 'string' ? details['videoId'] : '';
   if (!videoId) return;
-  const durationMs = parseLengthSecondsMs(details?.lengthSeconds);
+  const durationMs = parseLengthSecondsMs(details?['lengthSeconds']);
   if (durationMs > 0) {
     lastKnownVideoDuration = { videoId, durationMs };
   }
@@ -286,7 +286,7 @@ function resolveVideoDurationMs(
     return durationMsOverride;
   }
 
-  const fromDetails = parseLengthSecondsMs(videoDetails?.lengthSeconds);
+  const fromDetails = parseLengthSecondsMs(videoDetails?['lengthSeconds']);
   if (fromDetails > 0) return fromDetails;
 
   if (videoId && lastKnownVideoDuration?.videoId === videoId && lastKnownVideoDuration.durationMs > 0) {
@@ -294,7 +294,7 @@ function resolveVideoDurationMs(
   }
 
   const fromLengthText = parseClockDurationMs(
-    readFormattedText(metadata?.lengthText as FormattedText | string | undefined)
+    readFormattedText(metadata?['lengthText'] as FormattedText | string | undefined)
   );
   if (fromLengthText > 0) return fromLengthText;
 
@@ -325,12 +325,12 @@ export function buildChaptersMarkerEntity(
   const metadata = extractVideoMetadataRenderer(video);
   const videoDetails = readVideoDetails(video) ?? undefined;
   const videoId =
-    (typeof metadata?.videoId === 'string' && metadata.videoId) ||
-    (typeof videoDetails?.videoId === 'string' && videoDetails.videoId) ||
+    (typeof metadata?['videoId'] === 'string' && metadata['videoId']) ||
+    (typeof videoDetails?['videoId'] === 'string' && videoDetails['videoId']) ||
     '';
   const description =
-    readFormattedText(metadata?.description as FormattedText | string | undefined) ||
-    (typeof videoDetails?.shortDescription === 'string' ? videoDetails.shortDescription : '');
+    readFormattedText(metadata?['description'] as FormattedText | string | undefined) ||
+    (typeof videoDetails?['shortDescription'] === 'string' ? videoDetails['shortDescription'] : '');
 
   if (!videoId || !description) return null;
 
@@ -373,12 +373,12 @@ export function injectChapters(r: Record<string, unknown>): void {
   const chapterData = buildChaptersMarkerEntity(r);
   if (!chapterData) return;
 
-  const fwUpdates: Record<string, unknown> = isRecord(r.frameworkUpdates) ? r.frameworkUpdates : {};
-  r.frameworkUpdates = fwUpdates;
-  const batchUpdate: Record<string, unknown> = isRecord(fwUpdates.entityBatchUpdate) ? fwUpdates.entityBatchUpdate : {};
-  fwUpdates.entityBatchUpdate = batchUpdate;
-  const mutations: unknown[] = Array.isArray(batchUpdate.mutations) ? batchUpdate.mutations : [];
-  batchUpdate.mutations = mutations;
+  const fwUpdates: Record<string, unknown> = isRecord(r['frameworkUpdates']) ? r['frameworkUpdates'] : {};
+  r['frameworkUpdates'] = fwUpdates;
+  const batchUpdate: Record<string, unknown> = isRecord(fwUpdates['entityBatchUpdate']) ? fwUpdates['entityBatchUpdate'] : {};
+  fwUpdates['entityBatchUpdate'] = batchUpdate;
+  const mutations: unknown[] = Array.isArray(batchUpdate['mutations']) ? batchUpdate['mutations'] : [];
+  batchUpdate['mutations'] = mutations;
   mutations.push(chapterData);
   // Dispatched after this transform returns, so the command runs once the payload (with the new entity) reaches the app.
   queueMicrotask(() => {

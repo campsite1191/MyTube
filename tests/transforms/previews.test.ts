@@ -51,16 +51,16 @@ describe('addPreviews', () => {
     const tilePreview = (
       items[0] as { tileRenderer: { onFocusCommand: { startInlinePlaybackCommand: Record<string, unknown> } } }
     ).tileRenderer.onFocusCommand.startInlinePlaybackCommand;
-    assert.equal(tilePreview.muted, true);
-    assert.equal(tilePreview.caption, false);
-    assert.equal(tilePreview.blockAdoption, true);
-    assert.equal(tilePreview.autotransitionDelayMs, -1);
-    assert.equal(tilePreview.forceSeamlessAutotransition, false);
-    assert.equal(tilePreview.delayMs, 1500);
-    assert.equal(tilePreview.durationMs, 3600000);
-    assert.equal(tilePreview.restartPlaybackBeforeSeconds, 10);
-    assert.equal(tilePreview.resumeVideo, false);
-    assert.deepEqual(tilePreview.playbackEndpoint, {
+    assert.equal(tilePreview['muted'], true);
+    assert.equal(tilePreview['caption'], false);
+    assert.equal(tilePreview['blockAdoption'], true);
+    assert.equal(tilePreview['autotransitionDelayMs'], -1);
+    assert.equal(tilePreview['forceSeamlessAutotransition'], false);
+    assert.equal(tilePreview['delayMs'], 1500);
+    assert.equal(tilePreview['durationMs'], 3600000);
+    assert.equal(tilePreview['restartPlaybackBeforeSeconds'], 10);
+    assert.equal(tilePreview['resumeVideo'], false);
+    assert.deepEqual(tilePreview['playbackEndpoint'], {
       watchEndpoint: { videoId: 'tile123', params: 'keep' },
     });
 
@@ -75,16 +75,16 @@ describe('addPreviews', () => {
         };
       }
     ).richItemRenderer.content.lockupViewModel.itemPlayback.playbackCommand.startInlinePlaybackCommand;
-    assert.equal(lockupPreview.muted, true);
-    assert.deepEqual(lockupPreview.playbackEndpoint, {
+    assert.equal(lockupPreview['muted'], true);
+    assert.deepEqual(lockupPreview['playbackEndpoint'], {
       watchEndpoint: { videoId: 'lockup456', startTimeSeconds: 5 },
     });
 
     const shortsPreview = (
       items[2] as { shortsLockupViewModel: { onFocusCommand: { startInlinePlaybackCommand: Record<string, unknown> } } }
     ).shortsLockupViewModel.onFocusCommand.startInlinePlaybackCommand;
-    assert.equal(shortsPreview.muted, true);
-    assert.deepEqual(shortsPreview.playbackEndpoint, {
+    assert.equal(shortsPreview['muted'], true);
+    assert.deepEqual(shortsPreview['playbackEndpoint'], {
       watchEndpoint: { videoId: 'short789' },
     });
   });
@@ -162,7 +162,7 @@ describe('addPreviews', () => {
       bareEndpointLockup,
     ] as unknown as FeedItem[];
     addPreviews([injectBlockedTile] as unknown as FeedItem[], false);
-    assert.equal((injectBlockedTile.tileRenderer as Record<string, unknown>).onFocusCommand, undefined);
+    assert.equal((injectBlockedTile.tileRenderer as Record<string, unknown>)['onFocusCommand'], undefined);
 
     addPreviews(tuneItems, true);
 
@@ -198,7 +198,7 @@ describe('addPreviews', () => {
     assert.ok(
       firstCompanion &&
         'startInlinePlaybackCommand' in
-          ((firstCompanion.tileRenderer as Record<string, unknown>).onFocusCommand as Record<string, unknown>)
+          ((firstCompanion.tileRenderer as Record<string, unknown>)['onFocusCommand'] as Record<string, unknown>)
     );
     assert.equal(
       bareEndpointLockup.lockupViewModel.rendererContext.commandContext.onFocus.startInlinePlaybackCommand.muted,

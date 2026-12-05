@@ -34,8 +34,8 @@ describe('appendSponsorBlockTimelyActions', () => {
 describe('handleSponsorBlockSkipAction', () => {
   test('seeks only to finite times and never throws on malformed params', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevKeyboardEvent = globals.KeyboardEvent;
+    const prevDocument = globals['document'];
+    const prevKeyboardEvent = globals['KeyboardEvent'];
 
     let currentTimeValue = 10;
     let writes = 0;
@@ -51,13 +51,13 @@ describe('handleSponsorBlockSkipAction', () => {
         currentTimeValue = v;
       },
     };
-    globals.document = {
+    globals['document'] = {
       dispatchEvent: (ev: unknown) => {
         dispatched.push(ev);
       },
       querySelector: (sel: string) => (sel === 'video' ? videoEl : null),
     };
-    globals.KeyboardEvent = class KeyboardEvent {
+    globals['KeyboardEvent'] = class KeyboardEvent {
       type: string;
       key: string;
       constructor(type: string, init?: { key?: string }) {
@@ -67,10 +67,10 @@ describe('handleSponsorBlockSkipAction', () => {
     };
 
     t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevKeyboardEvent === undefined) delete globals.KeyboardEvent;
-      else globals.KeyboardEvent = prevKeyboardEvent;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevKeyboardEvent === undefined) delete globals['KeyboardEvent'];
+      else globals['KeyboardEvent'] = prevKeyboardEvent;
     });
 
     // A valid seek applies and dismisses any open overlay first.

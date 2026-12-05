@@ -39,13 +39,13 @@ const enrichedFeedItems = new WeakSet<object>();
 
 function processShelfContentSync(content: unknown, shouldAddPreviews = true): void {
   if (!isRecord(content)) return;
-  if (Array.isArray(content.items)) {
-    content.items = processItemsListSync(content.items as FeedItem[], shouldAddPreviews);
+  if (Array.isArray(content['items'])) {
+    content['items'] = processItemsListSync(content['items'] as FeedItem[], shouldAddPreviews);
   }
   for (const key of ITEM_LIST_KEYS) {
     const listContainer = readRecordPath(content, key);
-    if (listContainer && Array.isArray(listContainer.items)) {
-      listContainer.items = processItemsListSync(listContainer.items as FeedItem[], shouldAddPreviews);
+    if (listContainer && Array.isArray(listContainer['items'])) {
+      listContainer['items'] = processItemsListSync(listContainer['items'] as FeedItem[], shouldAddPreviews);
     }
   }
 }
@@ -75,17 +75,17 @@ function processItemsListSync(items: FeedItem[], shouldAddPreviews = true): Feed
 /** Processes each feed node exactly once, avoiding duplicate/conflicting
  * in-place mutations. */
 function processContentNodeSync(node: Record<string, unknown>, shouldAddPreviews = true): void {
-  if (isRecord(node.shelfRenderer)) {
-    processShelfContentSync(node.shelfRenderer.content, shouldAddPreviews);
+  if (isRecord(node['shelfRenderer'])) {
+    processShelfContentSync(node['shelfRenderer']['content'], shouldAddPreviews);
   } else {
     const isr = readRecordPath(node, 'itemSectionRenderer');
-    if (isr && Array.isArray(isr.contents)) {
-      processShelvesSync(isr.contents as FeedItem[], shouldAddPreviews);
-    } else if (node.richSectionRenderer) {
+    if (isr && Array.isArray(isr['contents'])) {
+      processShelvesSync(isr['contents'] as FeedItem[], shouldAddPreviews);
+    } else if (node['richSectionRenderer']) {
       const richContent = readRecordPath(node, 'richSectionRenderer', 'content');
       const richShelf = readRecordPath(richContent, 'richShelfRenderer');
-      if (richShelf && Array.isArray(richShelf.contents)) {
-        processShelvesSync(richShelf.contents as FeedItem[], shouldAddPreviews);
+      if (richShelf && Array.isArray(richShelf['contents'])) {
+        processShelvesSync(richShelf['contents'] as FeedItem[], shouldAddPreviews);
       } else if (richContent) {
         processShelfContentSync(richContent, shouldAddPreviews);
       }
@@ -94,8 +94,8 @@ function processContentNodeSync(node: Record<string, unknown>, shouldAddPreviews
 
   for (const key of ITEM_LIST_KEYS) {
     const listContainer = readRecordPath(node, key);
-    if (listContainer && Array.isArray(listContainer.items)) {
-      listContainer.items = processItemsListSync(listContainer.items as FeedItem[], shouldAddPreviews);
+    if (listContainer && Array.isArray(listContainer['items'])) {
+      listContainer['items'] = processItemsListSync(listContainer['items'] as FeedItem[], shouldAddPreviews);
     }
   }
 }
@@ -107,7 +107,7 @@ function isStandaloneHiddenHeader(entry: FeedItem): boolean {
 function isUntitledShelfRenderer(entry: FeedItem): boolean {
   const sr = readRecordPath(entry, 'shelfRenderer');
   if (!sr) return false;
-  return !sr.title && !sr.headerRenderer && !sr.header;
+  return !sr['title'] && !sr['headerRenderer'] && !sr['header'];
 }
 
 function processShelvesSync(shelves: FeedItem[], shouldAddPreviews = true): void {
@@ -133,15 +133,15 @@ function processShelvesSync(shelves: FeedItem[], shouldAddPreviews = true): void
   for (const entry of shelves) {
     if (!isRecord(entry)) continue;
 
-    if (entry.shelfRenderer || entry.itemSectionRenderer || entry.richSectionRenderer) {
+    if (entry.shelfRenderer || entry['itemSectionRenderer'] || entry['richSectionRenderer']) {
       const isr = readRecordPath(entry, 'itemSectionRenderer');
-      const isrContents = Array.isArray(isr?.contents) ? isr.contents : undefined;
+      const isrContents = Array.isArray(isr?['contents']) ? isr['contents'] : undefined;
       const prevLen = isrContents ? isrContents.length : 0;
       processContentNodeSync(entry, shouldAddPreviews);
       if (isrContents && prevLen > 0 && isrContents.length === 0) {
         emptySections.add(entry);
       }
-    } else if (entry.sectionListRenderer || entry.richGridRenderer) {
+    } else if (entry['sectionListRenderer'] || entry['richGridRenderer']) {
       processBrowseContentSync(entry, shouldAddPreviews);
     } else if (ITEM_LIST_KEYS.some((k) => entry[k])) {
       processContentNodeSync(entry, shouldAddPreviews);
@@ -175,13 +175,13 @@ function processContinuationItemsListSync(items: FeedItem[], shouldAddPreviews =
     if (!isRecord(entry)) continue;
     for (const key of ['sectionListContinuation', 'itemSectionContinuation', 'richGridContinuation'] as const) {
       const cont = readRecordPath(entry, key);
-      if (Array.isArray(cont?.contents)) {
-        processShelvesSync(cont.contents as FeedItem[], shouldAddPreviews);
+      if (Array.isArray(cont?['contents'])) {
+        processShelvesSync(cont['contents'] as FeedItem[], shouldAddPreviews);
       }
     }
     const surfaceCont = readRecordPath(entry, 'tvSurfaceContentContinuation');
-    if (surfaceCont?.content) {
-      processBrowseContentSync(surfaceCont.content, shouldAddPreviews);
+    if (surfaceCont?['content']) {
+      processBrowseContentSync(surfaceCont['content'], shouldAddPreviews);
     }
   }
 }
@@ -190,19 +190,19 @@ function processBrowseActionsSync(actions: readonly unknown[], shouldAddPreviews
   for (const action of actions) {
     if (!isRecord(action)) continue;
     const reload = readRecordPath(action, 'reloadContinuationItemsCommand');
-    if (Array.isArray(reload?.continuationItems)) {
-      processContinuationItemsListSync(reload.continuationItems as FeedItem[], shouldAddPreviews);
+    if (Array.isArray(reload?['continuationItems'])) {
+      processContinuationItemsListSync(reload['continuationItems'] as FeedItem[], shouldAddPreviews);
     }
     const append = readRecordPath(action, 'appendContinuationItemsAction');
-    if (Array.isArray(append?.continuationItems)) {
-      processContinuationItemsListSync(append.continuationItems as FeedItem[], shouldAddPreviews);
+    if (Array.isArray(append?['continuationItems'])) {
+      processContinuationItemsListSync(append['continuationItems'] as FeedItem[], shouldAddPreviews);
     }
     const operationsWrapper = readRecordPath(action, 'listMutationCommand', 'operations');
-    if (Array.isArray(operationsWrapper?.operations)) {
-      for (const op of operationsWrapper.operations) {
+    if (Array.isArray(operationsWrapper?['operations'])) {
+      for (const op of operationsWrapper['operations']) {
         const insertSection = readRecordPath(op, 'insertItemSectionContent');
-        if (Array.isArray(insertSection?.contents)) {
-          processShelvesSync(insertSection.contents as FeedItem[], shouldAddPreviews);
+        if (Array.isArray(insertSection?['contents'])) {
+          processShelvesSync(insertSection['contents'] as FeedItem[], shouldAddPreviews);
         }
       }
     }
@@ -210,20 +210,20 @@ function processBrowseActionsSync(actions: readonly unknown[], shouldAddPreviews
     const replace = readRecordPath(replaceContainer, 'item');
     if (replace && replaceContainer) {
       if (
-        replace.tileRenderer ||
-        replace.lockupViewModel ||
-        replace.shortsLockupViewModel ||
-        (isRecord(replace.richItemRenderer) && replace.richItemRenderer.content)
+        replace['tileRenderer'] ||
+        replace['lockupViewModel'] ||
+        replace['shortsLockupViewModel'] ||
+        (isRecord(replace['richItemRenderer']) && replace['richItemRenderer']['content'])
       ) {
         const kept = processItemsListSync([replace as FeedItem], shouldAddPreviews);
         if (kept.length === 0) {
-          delete replaceContainer.item;
+          delete replaceContainer['item'];
         }
       } else {
         const arr = [replace as FeedItem];
         processShelvesSync(arr, shouldAddPreviews);
         if (arr.length === 0) {
-          delete replaceContainer.item;
+          delete replaceContainer['item'];
         }
       }
     }
@@ -238,16 +238,16 @@ function isSubscriptionNavSection(tabs: readonly SubscriptionTab[]): boolean {
 }
 
 function processSecondaryNavSync(secondaryNav: Record<string, unknown> | undefined, shouldAddPreviews = true): void {
-  if (!Array.isArray(secondaryNav?.sections)) return;
+  if (!Array.isArray(secondaryNav?['sections'])) return;
   const seenTabs = new Set<string>();
-  for (const rawSection of secondaryNav.sections) {
+  for (const rawSection of secondaryNav['sections']) {
     const section = readRecordPath(rawSection, 'tvSecondaryNavSectionRenderer');
-    if (!section || !Array.isArray(section.tabs)) continue;
+    if (!section || !Array.isArray(section['tabs'])) continue;
 
-    if (isSubscriptionNavSection(section.tabs as SubscriptionTab[])) {
-      section.tabs = dedupeAndSortSubscriptionTabs(section.tabs as SubscriptionTab[], seenTabs);
+    if (isSubscriptionNavSection(section['tabs'] as SubscriptionTab[])) {
+      section['tabs'] = dedupeAndSortSubscriptionTabs(section['tabs'] as SubscriptionTab[], seenTabs);
     }
-    for (const tab of section.tabs as SubscriptionTab[]) {
+    for (const tab of section['tabs'] as SubscriptionTab[]) {
       const content = tab.tabRenderer?.content?.tvSurfaceContentRenderer?.content;
       if (content) processBrowseContentSync(content, shouldAddPreviews);
     }
@@ -266,15 +266,15 @@ function processBrowseContentSync(node: unknown, shouldAddPreviews = true): void
     'richGridContinuation',
   ] as const) {
     const container = readRecordPath(node, key);
-    if (container && Array.isArray(container.contents)) {
-      processShelvesSync(container.contents as FeedItem[], shouldAddPreviews);
+    if (container && Array.isArray(container['contents'])) {
+      processShelvesSync(container['contents'] as FeedItem[], shouldAddPreviews);
     }
   }
 
   for (const surfaceKey of ['tvSurfaceContentRenderer', 'tvSurfaceRenderer'] as const) {
     const surface = readRecordPath(node, surfaceKey);
-    if (surface?.content) {
-      processBrowseContentSync(surface.content, shouldAddPreviews);
+    if (surface?['content']) {
+      processBrowseContentSync(surface['content'], shouldAddPreviews);
     }
   }
 }
@@ -312,14 +312,14 @@ function hasRelevantInnertubeKey(r: Record<string, unknown>): boolean {
 }
 
 function stripPlayerNoise(target: Record<string, unknown>): void {
-  if (target.adPlacements || target.playerAds || target.adSlots || target.entries) {
+  if (target['adPlacements'] || target['playerAds'] || target['adSlots'] || target['entries']) {
     stripAdsFromPayload(target);
   }
-  if (target.endscreen) {
-    target.endscreen = null;
+  if (target['endscreen']) {
+    target['endscreen'] = null;
   }
-  if (Array.isArray(target.messages)) {
-    target.messages = target.messages.filter((msg) => !isRecord(msg) || !msg.youThereRenderer);
+  if (Array.isArray(target['messages'])) {
+    target['messages'] = target['messages'].filter((msg) => !isRecord(msg) || !msg['youThereRenderer']);
   }
 }
 
@@ -355,36 +355,36 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
   try {
     const playerResponse = readRecordPath(r, 'playerResponse');
 
-    if (Array.isArray(r.items)) {
+    if (Array.isArray(r['items'])) {
       runStage('guide', () => {
         transformGuideResponse(r);
       });
     }
 
-    if (r.adPlacements || r.playerAds || r.adSlots || r.entries || r.endscreen || r.messages || playerResponse) {
+    if (r['adPlacements'] || r['playerAds'] || r['adSlots'] || r['entries'] || r['endscreen'] || r['messages'] || playerResponse) {
       runStage('stripPlayerNoise', () => {
         stripPlayerNoise(r);
         if (playerResponse) stripPlayerNoise(playerResponse);
       });
     }
 
-    if (r.streamingData || playerResponse?.streamingData) {
+    if (r['streamingData'] || playerResponse?['streamingData']) {
       runStage('streamingFormats', () => {
         const streamingData = readRecordPath(r, 'streamingData') ?? readRecordPath(playerResponse, 'streamingData');
-        if (Array.isArray(streamingData?.adaptiveFormats)) {
-          streamingData.adaptiveFormats = filterStreamingFormats(
-            streamingData.adaptiveFormats as StreamingFormatEntry[]
+        if (Array.isArray(streamingData?['adaptiveFormats'])) {
+          streamingData['adaptiveFormats'] = filterStreamingFormats(
+            streamingData['adaptiveFormats'] as StreamingFormatEntry[]
           );
-          recordPlayerResponseFormats(r, playerResponse, streamingData.adaptiveFormats as StreamingFormatEntry[]);
+          recordPlayerResponseFormats(r, playerResponse, streamingData['adaptiveFormats'] as StreamingFormatEntry[]);
         }
       });
     }
 
-    if (r.captions || playerResponse?.captions) {
+    if (r['captions'] || playerResponse?['captions']) {
       runStage('disableAutoCaptions', () => disableAutoCaptionsInPayload(r));
     }
 
-    if (r.overlay) {
+    if (r['overlay']) {
       runStage('shortsOverlay', () => {
         enrichShortsPlayerOverlay(r);
       });
@@ -392,7 +392,7 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
 
     const contents = readRecordPath(r, 'contents');
     const isWatchNextPayload = Boolean(
-      contents?.singleColumnWatchNextResults || r.playerOverlays || r.transportControls || r.overlay
+      contents?['singleColumnWatchNextResults'] || r['playerOverlays'] || r['transportControls'] || r['overlay']
     );
     // Previews are browse-only: on a watch page they'd fight the player, and
     // on the playback page the video is already playing.
@@ -405,11 +405,11 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
         if (tvBrowseInner) processBrowseContentSync(tvBrowseInner, allowPreviews);
         processSecondaryNavSync(readRecordPath(tvBrowseInner, 'tvSecondaryNavRenderer') ?? undefined, allowPreviews);
 
-        const singleColTabs = readRecordPath(contents, 'singleColumnBrowseResultsRenderer')?.tabs;
+        const singleColTabs = readRecordPath(contents, 'singleColumnBrowseResultsRenderer')?['tabs'];
         if (Array.isArray(singleColTabs)) {
           for (const tab of singleColTabs) {
             const tabRenderer = readRecordPath(tab, 'tabRenderer');
-            if (tabRenderer?.content) processBrowseContentSync(tabRenderer.content, allowPreviews);
+            if (tabRenderer?['content']) processBrowseContentSync(tabRenderer['content'], allowPreviews);
           }
         }
       });
@@ -428,27 +428,27 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
       runStage('continuationContents', () => {
         for (const key of ['sectionListContinuation', 'itemSectionContinuation', 'richGridContinuation'] as const) {
           const listCont = readRecordPath(cont, key);
-          if (Array.isArray(listCont?.contents)) processShelvesSync(listCont.contents as FeedItem[], allowPreviews);
+          if (Array.isArray(listCont?['contents'])) processShelvesSync(listCont['contents'] as FeedItem[], allowPreviews);
         }
         const horizCont = readRecordPath(cont, 'horizontalListContinuation');
-        if (Array.isArray(horizCont?.items)) {
-          horizCont.items = processItemsListSync(horizCont.items as FeedItem[], allowPreviews);
+        if (Array.isArray(horizCont?['items'])) {
+          horizCont['items'] = processItemsListSync(horizCont['items'] as FeedItem[], allowPreviews);
         }
         const gridCont = readRecordPath(cont, 'gridContinuation');
-        if (Array.isArray(gridCont?.items)) {
-          gridCont.items = processItemsListSync(gridCont.items as FeedItem[], allowPreviews);
+        if (Array.isArray(gridCont?['items'])) {
+          gridCont['items'] = processItemsListSync(gridCont['items'] as FeedItem[], allowPreviews);
         }
         const surfaceCont = readRecordPath(cont, 'tvSurfaceContentContinuation');
-        if (surfaceCont?.content) processBrowseContentSync(surfaceCont.content, allowPreviews);
+        if (surfaceCont?['content']) processBrowseContentSync(surfaceCont['content'], allowPreviews);
       });
     }
 
     if (
-      Array.isArray(r.onResponseReceivedActions) ||
-      Array.isArray(r.onResponseReceivedCommands) ||
-      Array.isArray(r.onResponseReceivedEndpoints) ||
-      isRecord(r.onResponseReceivedCommand) ||
-      isRecord(r.listMutationCommand)
+      Array.isArray(r['onResponseReceivedActions']) ||
+      Array.isArray(r['onResponseReceivedCommands']) ||
+      Array.isArray(r['onResponseReceivedEndpoints']) ||
+      isRecord(r['onResponseReceivedCommand']) ||
+      isRecord(r['listMutationCommand'])
     ) {
       runStage('browseActions', () => {
         for (const actionsKey of [
@@ -458,32 +458,32 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
         ] as const) {
           if (Array.isArray(r[actionsKey])) processBrowseActionsSync(r[actionsKey], allowPreviews);
         }
-        if (isRecord(r.onResponseReceivedCommand))
-          processBrowseActionsSync([r.onResponseReceivedCommand], allowPreviews);
-        if (isRecord(r.listMutationCommand)) {
-          processBrowseActionsSync([{ listMutationCommand: r.listMutationCommand }], allowPreviews);
+        if (isRecord(r['onResponseReceivedCommand']))
+          processBrowseActionsSync([r['onResponseReceivedCommand']], allowPreviews);
+        if (isRecord(r['listMutationCommand'])) {
+          processBrowseActionsSync([{ listMutationCommand: r['listMutationCommand'] }], allowPreviews);
         }
       });
     }
 
     const pivotSectionList = readRecordPath(contents, 'singleColumnWatchNextResults', 'pivot', 'sectionListRenderer');
-    if (pivotSectionList && Array.isArray(pivotSectionList.contents)) {
+    if (pivotSectionList && Array.isArray(pivotSectionList['contents'])) {
       runStage('pivot', () => {
         // Alert banners in the up-next pivot are dropped; the shelf items stay.
-        const pivotContents = (pivotSectionList.contents as unknown[]).filter(
-          (elm) => !isRecord(elm) || !elm.alertWithActionsRenderer
+        const pivotContents = (pivotSectionList['contents'] as unknown[]).filter(
+          (elm) => !isRecord(elm) || !elm['alertWithActionsRenderer']
         );
-        pivotSectionList.contents = pivotContents;
+        pivotSectionList['contents'] = pivotContents;
         // No previews in the up-next pivot: it renders on the watch page.
         processShelvesSync(pivotContents as FeedItem[], false);
       });
     }
 
-    if (isWatchNextPayload || r.videoDetails || playerResponse) {
+    if (isWatchNextPayload || r['videoDetails'] || playerResponse) {
       runStage('chapters', () => injectChapters(r));
     }
 
-    if (r.playerOverlays || r.transportControls) {
+    if (r['playerOverlays'] || r['transportControls']) {
       runStage('playerOverlays', () => transformPlayerOverlays(r));
       runStage('transportLikeCount', () => recordTransportLikeCount(r));
       runStage('transportControls', () => transformTransportControls(r));

@@ -72,14 +72,14 @@ const PAID_BADGE_LABEL_RE = /\b(buy or rent|rent or buy|paid content)\b|^(paid|r
 
 function isDirectMediaCard(node: Record<string, unknown>): boolean {
   return Boolean(
-    (node.tileRenderer || node.lockupViewModel || node.shortsLockupViewModel) &&
-      !node.shelfRenderer &&
-      !node.richSectionRenderer &&
-      !node.itemSectionRenderer &&
-      !node.shelfHeaderRenderer &&
-      !node.sectionHeaderViewModel &&
-      !node.gridRenderer &&
-      !node.horizontalListRenderer
+    (node['tileRenderer'] || node['lockupViewModel'] || node['shortsLockupViewModel']) &&
+      !node['shelfRenderer'] &&
+      !node['richSectionRenderer'] &&
+      !node['itemSectionRenderer'] &&
+      !node['shelfHeaderRenderer'] &&
+      !node['sectionHeaderViewModel'] &&
+      !node['gridRenderer'] &&
+      !node['horizontalListRenderer']
   );
 }
 
@@ -90,12 +90,12 @@ function isSurveyTitle(titleText: unknown): boolean {
 }
 
 function readBadgeNodeText(node: Record<string, unknown>): string {
-  if (typeof node.label === 'string') return node.label;
-  if (typeof node.badgeText === 'string') return node.badgeText;
-  if (typeof node.badgeLabel === 'string') return node.badgeLabel;
-  if (typeof node.text === 'string') return node.text;
-  if (isRecord(node.text)) {
-    return readFormattedText(node.text);
+  if (typeof node['label'] === 'string') return node['label'];
+  if (typeof node['badgeText'] === 'string') return node['badgeText'];
+  if (typeof node['badgeLabel'] === 'string') return node['badgeLabel'];
+  if (typeof node['text'] === 'string') return node['text'];
+  if (isRecord(node['text'])) {
+    return readFormattedText(node['text']);
   }
   return '';
 }
@@ -136,7 +136,7 @@ function matchBadgeNode(node: unknown, depth = 0): boolean {
 
   const record = node as Record<string, unknown>;
   const rawStyle =
-    typeof record.style === 'string' ? record.style : typeof record.badgeStyle === 'string' ? record.badgeStyle : '';
+    typeof record['style'] === 'string' ? record['style'] : typeof record['badgeStyle'] === 'string' ? record['badgeStyle'] : '';
 
   if (isBlockedBadge(rawStyle, readBadgeNodeText(record))) {
     return true;
@@ -187,7 +187,7 @@ function collectFeedItemSignals(target: FeedItem): FeedItemSignals {
   const onTap: unknown = target.lockupViewModel?.rendererContext?.commandContext?.onTap;
   if (
     isRecord(onTap) &&
-    (onTap.ypcGetOffersEndpoint || walkCommands(onTap, (cmd) => Boolean(cmd.ypcGetOffersEndpoint)))
+    (onTap['ypcGetOffersEndpoint'] || walkCommands(onTap, (cmd) => Boolean(cmd['ypcGetOffersEndpoint'])))
   ) {
     signals.paidOffer = true;
   }
@@ -240,8 +240,8 @@ function collectFeedItemSignals(target: FeedItem): FeedItemSignals {
         visit(richContent, depth + 1, insideHeader, true, badgeRelevant);
       }
       const itemSection = readRecordPath(record, 'itemSectionRenderer');
-      if (Array.isArray(itemSection?.contents)) {
-        for (const child of itemSection.contents) {
+      if (Array.isArray(itemSection?['contents'])) {
+        for (const child of itemSection['contents']) {
           if (isRecord(child) && !isDirectMediaCard(child)) {
             visit(child, depth + 1, false, true, badgeRelevant);
           }
@@ -342,10 +342,10 @@ export function hasPaidOfferEndpoint(item: FeedItem | null | undefined): boolean
 function isShelfContainer(item: FeedItem): boolean {
   return Boolean(
     item.shelfRenderer ||
-      item.itemSectionRenderer ||
-      item.richSectionRenderer ||
-      item.sectionListRenderer ||
-      item.richGridRenderer
+      item['itemSectionRenderer'] ||
+      item['richSectionRenderer'] ||
+      item['sectionListRenderer'] ||
+      item['richGridRenderer']
   );
 }
 

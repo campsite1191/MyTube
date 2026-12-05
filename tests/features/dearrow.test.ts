@@ -325,8 +325,8 @@ describe('DeArrow branding helpers', () => {
   test('applyDeArrowBrandingToItems updates already-mounted DOM tile and lockup titles and thumbnails on fresh resolution', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
 
     const mountedTitleEl = { textContent: 'Clickbait DOM Title' };
     const mountedTileEl = {
@@ -351,10 +351,10 @@ describe('DeArrow branding helpers', () => {
       closest: (sel: string) => (sel.includes('yt-lockup-view-model') ? mountedLockupEl : null),
     };
 
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: (sel: string) => (sel.includes('/mountedVid1/') ? [mountedThumbEl, mountedLockupImageEl] : []),
     };
-    globals.fetch = (async () =>
+    globals['fetch'] = (async () =>
       new Response(
         JSON.stringify({
           mountedVid1: {
@@ -367,9 +367,9 @@ describe('DeArrow branding helpers', () => {
 
     t.after(() => {
       abortPendingDeArrowRequests();
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
     });
 
     const tileCase = createTileFeedItem({
@@ -496,12 +496,12 @@ describe('DeArrow branding helpers', () => {
   test('updates TV tile DOM without Image probes or desktop selectors', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevImage = globals.Image;
-    const prevFetch = globals.fetch;
+    const prevDocument = globals['document'];
+    const prevImage = globals['Image'];
+    const prevFetch = globals['fetch'];
 
     let imageProbeConstructed = 0;
-    globals.Image = class {
+    globals['Image'] = class {
       constructor() {
         imageProbeConstructed++;
       }
@@ -516,14 +516,14 @@ describe('DeArrow branding helpers', () => {
     const tileTitle = { textContent: 'Old' };
     const tileCard = { querySelector: () => tileTitle };
 
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: (sel: string) => {
         queriedSelectors.push(sel);
         if (sel.includes('/probeVid123/')) return [bgThumb];
         return [];
       },
     };
-    globals.fetch = (async () =>
+    globals['fetch'] = (async () =>
       new Response(
         JSON.stringify({
           probeVid123: {
@@ -536,11 +536,11 @@ describe('DeArrow branding helpers', () => {
 
     t.after(() => {
       abortPendingDeArrowRequests();
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevImage === undefined) delete globals.Image;
-      else globals.Image = prevImage;
-      globals.fetch = prevFetch;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevImage === undefined) delete globals['Image'];
+      else globals['Image'] = prevImage;
+      globals['fetch'] = prevFetch;
     });
 
     // Invalid videoId must be ignored by updateMountedDeArrowDom without calling querySelectorAll.
@@ -580,8 +580,8 @@ describe('DeArrow branding helpers', () => {
   test('[H2] sets single-URL DeArrow background-image on mounted TV ytlr-thumbnail-details without multi-layer GPU decode', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
 
     const mountedTitleEl = { textContent: 'Original Title' };
     const mountedTileEl = {
@@ -593,10 +593,10 @@ describe('DeArrow branding helpers', () => {
       closest: (sel: string) => (sel.includes('ytlr-tile-renderer') ? mountedTileEl : null),
     };
 
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: (sel: string) => (sel.includes('/mountedFb01/') ? [mountedThumbEl] : []),
     };
-    globals.fetch = (async () =>
+    globals['fetch'] = (async () =>
       new Response(
         JSON.stringify({
           mountedFb01: {
@@ -609,9 +609,9 @@ describe('DeArrow branding helpers', () => {
 
     t.after(() => {
       abortPendingDeArrowRequests();
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
     });
 
     const tileCase = createTileFeedItem({
@@ -697,20 +697,20 @@ describe('installDeArrow lifecycle and edge cases', () => {
   test('[M1] installDeArrow aborts in-flight Home shelf fetches on Shorts entry, handles hashchange, and tears down cleanly', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     let uninstall: (() => void) | undefined;
 
     // Guard check when document is missing -> returns NOOP.
-    delete globals.document;
+    delete globals['document'];
     const noopCleanup = installDeArrow();
     noopCleanup();
 
     const observers: Array<{ target: unknown; cb: (mutations: unknown[]) => void; disconnected: boolean }> = [];
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: { target: unknown; cb: (mutations: unknown[]) => void; disconnected: boolean };
       constructor(cb: (mutations: unknown[]) => void) {
         this.rec = { target: null, cb, disconnected: false };
@@ -733,7 +733,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
       },
     };
     const hashListeners: Array<() => void> = [];
-    globals.window = {
+    globals['window'] = {
       location: { hash: '#/', search: '' },
       addEventListener: (type: string, listener: () => void) => {
         if (type === 'hashchange') hashListeners.push(listener);
@@ -745,7 +745,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
         }
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: bodyEl,
       documentElement: bodyEl,
       addEventListener: () => {},
@@ -757,7 +757,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
     const started = new Promise<void>((resolve) => {
       notifyStarted = resolve;
     });
-    globals.fetch = ((_url: unknown, init?: RequestInit) =>
+    globals['fetch'] = ((_url: unknown, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
         fetchSignal = init?.signal ?? undefined;
         notifyStarted();
@@ -769,13 +769,13 @@ describe('installDeArrow lifecycle and edge cases', () => {
     t.after(() => {
       uninstall?.();
       abortPendingDeArrowRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
     uninstall = installDeArrow();
@@ -796,7 +796,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
 
     bodyClasses.add('WEB_PAGE_TYPE_SHORTS');
     for (const obs of observers.filter(
-      (o) => !o.disconnected && (o.target === bodyEl || o.target === globals.document)
+      (o) => !o.disconnected && (o.target === bodyEl || o.target === globals['document'])
     )) {
       obs.cb([{ type: 'attributes', attributeName: 'class', target: bodyEl }]);
     }
@@ -816,7 +816,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
     assert.equal(hashListeners.length, 0);
 
     // Install and uninstall cleanly when window lacks addEventListener/removeEventListener.
-    globals.window = undefined;
+    globals['window'] = undefined;
     const winlessCleanup = installDeArrow();
     winlessCleanup();
   });
@@ -824,12 +824,12 @@ describe('installDeArrow lifecycle and edge cases', () => {
   test('installDeArrow aborts in-flight fetches on pushState navigation (no hashchange event)', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevMutationObserver = globals['MutationObserver'];
 
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       observe(): void {}
       disconnect(): void {}
     };
@@ -843,7 +843,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
       histCalls.push(`push:${String(url ?? '')}`);
     };
     const fakeHist = { pushState: origPush, replaceState: (_s: unknown, _t: string) => {} };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       history: fakeHist,
       addEventListener: (type: string, fn: () => void) => {
@@ -855,7 +855,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: bodyEl,
       documentElement: bodyEl,
       addEventListener: () => {},
@@ -867,7 +867,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
     const started = new Promise<void>((resolve) => {
       notifyStarted = resolve;
     });
-    globals.fetch = ((_url: unknown, init?: RequestInit) =>
+    globals['fetch'] = ((_url: unknown, init?: RequestInit) =>
       new Promise<Response>((_resolve, reject) => {
         fetchSignal = init?.signal ?? undefined;
         notifyStarted();
@@ -878,13 +878,13 @@ describe('installDeArrow lifecycle and edge cases', () => {
 
     t.after(() => {
       abortPendingDeArrowRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
     const uninstall = installDeArrow();
@@ -906,8 +906,8 @@ describe('installDeArrow lifecycle and edge cases', () => {
   test('covers item/DOM edges, and aborted/null DeArrow responses', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
 
     applyDeArrowBrandingToItem(null as unknown as FeedItem, 'vid12345678', {
       titles: [{ title: 'NullEntry', votes: 1 }],
@@ -935,7 +935,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
     ]);
     applyDeArrowBrandingToItem(lockupRuns, 'lockRuns001', { titles: [], thumbnails: [] });
 
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: () => [
         { style: { backgroundImage: 'url("https://i.ytimg.com/vi/noTile00001/hq720.jpg")' }, closest: () => null },
       ],
@@ -950,7 +950,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
     let resolveAbortedFetch!: (r: Response) => void;
     let resolveAbortedJson!: (v: unknown) => void;
     let fetchStep = 0;
-    globals.fetch = (() => {
+    globals['fetch'] = (() => {
       fetchStep++;
       if (fetchStep === 1) {
         return new Promise<Response>((resolve) => {
@@ -972,9 +972,9 @@ describe('installDeArrow lifecycle and edge cases', () => {
 
     t.after(() => {
       abortPendingDeArrowRequests();
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
     });
 
     const abortedTask = applyDeArrowBrandingToItems([createTileFeedItem({ contentId: 'abortDe0001' }).entry]);
@@ -997,12 +997,12 @@ describe('installDeArrow lifecycle and edge cases', () => {
   test('batches mounted DOM writes into one requestAnimationFrame and one document scan, and clears them on abort', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevDocument = globals['document'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     const queriedSelectors: string[] = [];
     let rafCallbacks: Array<() => void> = [];
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       rafCallbacks.push(cb);
       return rafCallbacks.length;
     };
@@ -1042,7 +1042,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
       getAttribute: () => null,
       closest: () => cardA,
     };
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: (sel: string) => {
         queriedSelectors.push(sel);
         const found: unknown[] = [];
@@ -1054,10 +1054,10 @@ describe('installDeArrow lifecycle and edge cases', () => {
 
     t.after(() => {
       abortPendingDeArrowRequests();
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     // Two updates in the same tick schedule a single frame; nothing touches the DOM yet.
@@ -1096,11 +1096,11 @@ describe('installDeArrow lifecycle and edge cases', () => {
   test('defers branding past the first viewport to idle time', async (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevFetch = globals.fetch;
+    const prevWindow = globals['window'];
+    const prevFetch = globals['fetch'];
 
     let idleCallback: (() => void) | undefined;
-    globals.window = {
+    globals['window'] = {
       requestIdleCallback: (cb: () => void) => {
         idleCallback = cb;
         return 1;
@@ -1112,7 +1112,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
     for (const id of ids) {
       brandingMap[id] = { titles: [{ title: `Clean ${id}`, votes: 5 }] };
     }
-    globals.fetch = (async () =>
+    globals['fetch'] = (async () =>
       new Response(JSON.stringify(brandingMap), {
         status: 200,
         headers: { 'Content-Type': 'application/json' },
@@ -1120,9 +1120,9 @@ describe('installDeArrow lifecycle and edge cases', () => {
 
     t.after(() => {
       abortPendingDeArrowRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      globals.fetch = prevFetch;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      globals['fetch'] = prevFetch;
     });
 
     const items = ids.map(
@@ -1152,13 +1152,13 @@ describe('installDeArrow lifecycle and edge cases', () => {
   test('installDeArrow uninstall runs teardowns in reverse order and is idempotent', (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     const order: string[] = [];
     const observers: Array<{ disconnected: boolean }> = [];
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: { disconnected: boolean };
       constructor() {
         this.rec = { disconnected: false };
@@ -1174,7 +1174,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
       classList: { add: () => {}, remove: () => {}, contains: () => false },
     };
     const winListeners = new Map<string, Set<() => void>>();
-    globals.window = {
+    globals['window'] = {
       location: { hash: '#/', search: '' },
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -1186,7 +1186,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: bodyEl,
       documentElement: bodyEl,
       addEventListener: () => {},
@@ -1197,12 +1197,12 @@ describe('installDeArrow lifecycle and edge cases', () => {
     t.after(() => {
       cleanup?.();
       abortPendingDeArrowRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
     cleanup = installDeArrow();
@@ -1230,12 +1230,12 @@ describe('installDeArrow lifecycle and edge cases', () => {
   test('installDeArrow uninstall still stops the Shorts observer when navigation unsubscribe throws', (t) => {
     abortPendingDeArrowRequests();
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     const observers: Array<{ disconnected: boolean }> = [];
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: { disconnected: boolean };
       constructor() {
         this.rec = { disconnected: false };
@@ -1251,7 +1251,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
     };
     const winListeners = new Map<string, Set<() => void>>();
     let throwOnce = true;
-    globals.window = {
+    globals['window'] = {
       location: { hash: '#/', search: '' },
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -1266,7 +1266,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: bodyEl,
       documentElement: bodyEl,
       addEventListener: () => {},
@@ -1277,12 +1277,12 @@ describe('installDeArrow lifecycle and edge cases', () => {
     t.after(() => {
       cleanup?.();
       abortPendingDeArrowRequests();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
     cleanup = installDeArrow();

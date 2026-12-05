@@ -7,20 +7,20 @@ import { clearStoredStreamingFormats, recordStreamingFormats } from '../../mods/
 describe('installPlayerBarInfo guards', () => {
   test('installPlayerBarInfo no-ops safely when window or document is missing', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
 
-    delete globals.window;
+    delete globals['window'];
     assert.doesNotThrow(() => installPlayerBarInfo()());
 
-    globals.window = {};
-    delete globals.document;
+    globals['window'] = {};
+    delete globals['document'];
     assert.doesNotThrow(() => installPlayerBarInfo()());
   });
 });
@@ -28,28 +28,28 @@ describe('installPlayerBarInfo guards', () => {
 describe('installPlayerBarInfo Watch session lifecycle', () => {
   test('binds video and player-bar observer during Watch, skips hidden bar updates, and cleans up on exit', () => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevRaf = globals.requestAnimationFrame;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevRaf = globals['requestAnimationFrame'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const videoListeners = new Map<string, Set<(e?: Event) => void>>();
     const observerCbs: Array<() => void> = [];
     let disconnectedCount = 0;
 
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       cb();
       return 1;
     };
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       constructor(cb: () => void) {
         observerCbs.push(cb);
       }
@@ -120,7 +120,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
     };
 
     const fakeLocation = { hash: '#/', search: '' };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         let set = winListeners.get(type);
@@ -131,7 +131,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
         set.add(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
@@ -168,7 +168,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       classes.delete('zylon-hidden');
       for (const cb of [...observerCbs]) cb();
       assert.equal(elapsedEl.textContent, '0:30 / 2:00');
-      assert.equal(elapsedEl.dataset.ttRemaining, '-1:30');
+      assert.equal(elapsedEl.dataset['ttRemaining'], '-1:30');
       assert.equal(durationEl.textContent, '720p • 2:00');
 
       // Non-1x rate and quality changes update right-side label dynamically, omitting speed again when reset to 1x.
@@ -191,25 +191,25 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       assert.equal(disconnectedCount >= 1, true);
     } finally {
       uninstallPlayerBar();
-      delete globals.window;
-      if (prevWindow !== undefined) globals.window = prevWindow;
-      delete globals.document;
-      if (prevDocument !== undefined) globals.document = prevDocument;
-      globals.requestAnimationFrame = prevRaf;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      delete globals['window'];
+      if (prevWindow !== undefined) globals['window'] = prevWindow;
+      delete globals['document'];
+      if (prevDocument !== undefined) globals['document'] = prevDocument;
+      globals['requestAnimationFrame'] = prevRaf;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     }
   });
 
   test('shows codecs from the recorded player-response formats when the player has no getVideoStats', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevRaf = globals.requestAnimationFrame;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevRaf = globals['requestAnimationFrame'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
 
     t.after(() => clearStoredStreamingFormats());
     clearStoredStreamingFormats();
@@ -217,17 +217,17 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
     const winListeners = new Map<string, Set<() => void>>();
     const observerCbs: Array<() => void> = [];
 
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       cb();
       return 1;
     };
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       constructor(cb: () => void) {
         observerCbs.push(cb);
       }
@@ -278,7 +278,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
     };
 
     const fakeLocation = { hash: '#/', search: '' };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         let set = winListeners.get(type);
@@ -289,7 +289,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
         set.add(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
@@ -337,25 +337,25 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       });
     } finally {
       uninstallPlayerBar();
-      delete globals.window;
-      if (prevWindow !== undefined) globals.window = prevWindow;
-      delete globals.document;
-      if (prevDocument !== undefined) globals.document = prevDocument;
-      globals.requestAnimationFrame = prevRaf;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      delete globals['window'];
+      if (prevWindow !== undefined) globals['window'] = prevWindow;
+      delete globals['document'];
+      if (prevDocument !== undefined) globals['document'] = prevDocument;
+      globals['requestAnimationFrame'] = prevRaf;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     }
   });
 
   test('updates on D-pad scrub and hidden speed/quality changes, supports text nodes/markers/fallback/storyboard, and clears on livestreams', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevRaf = globals.requestAnimationFrame;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevRaf = globals['requestAnimationFrame'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const videoListeners = new Map<string, Set<(e?: Event) => void>>();
@@ -367,14 +367,14 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       cb?.();
     };
 
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       pendingRaf = cb;
       return 1;
     };
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       constructor(cb: () => void) {
         observerCbs.push(cb);
       }
@@ -454,7 +454,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       },
     };
     const fakeLocation = { hash: '#/watch?v=pbAdv1', search: '' };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -465,7 +465,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
@@ -482,27 +482,27 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       uninstallPlayerBar();
       fakeLocation.hash = '#/';
       for (const fn of winListeners.get('hashchange') ?? []) fn();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.requestAnimationFrame = prevRaf;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['requestAnimationFrame'] = prevRaf;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
     for (const fn of winListeners.get('hashchange') ?? []) fn();
 
     // Initial render writes remaining on marker-title (skipping storyboard element).
-    assert.equal(markerEl.dataset.ttRemaining, '-1:50');
-    assert.equal(elapsedEl.dataset.ttRemaining, undefined);
+    assert.equal(markerEl.dataset['ttRemaining'], '-1:50');
+    assert.equal(elapsedEl.dataset['ttRemaining'], undefined);
 
     // D-pad scrubbing changes elapsed text node while paused -> observer updates remaining time!
     textNode.nodeValue = '0:40';
     for (const cb of [...observerCbs]) cb();
-    assert.equal(markerEl.dataset.ttRemaining, '-1:20');
+    assert.equal(markerEl.dataset['ttRemaining'], '-1:20');
 
     // Speed change while bar is hidden sets pendingForceRender; re-opening bar while paused updates right-side label.
     barVisible = false;
@@ -526,14 +526,14 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
     videoEl.duration = 120;
     videoEl.currentTime = 30;
     for (const cb of [...observerCbs]) cb();
-    assert.equal(markerEl.dataset.ttRemaining, undefined);
-    assert.equal(elapsedEl.dataset.ttRemaining, '-1:30');
+    assert.equal(markerEl.dataset['ttRemaining'], undefined);
+    assert.equal(elapsedEl.dataset['ttRemaining'], '-1:30');
 
     videoEl.duration = Number.POSITIVE_INFINITY;
     for (const fn of videoListeners.get('durationchange') ?? []) fn({ type: 'durationchange' } as Event);
     flushRaf();
-    assert.equal(markerEl.dataset.ttRemaining, undefined);
-    assert.equal(elapsedEl.dataset.ttRemaining, undefined);
+    assert.equal(markerEl.dataset['ttRemaining'], undefined);
+    assert.equal(elapsedEl.dataset['ttRemaining'], undefined);
 
     // Combined time-label without child span/duration (`fallbackDur: false`): sets `data-tt-remaining`.
     fakeLocation.hash = '#/watch?v=pbFallback2';
@@ -541,7 +541,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
     videoEl.currentTime = 20;
     useFallbackTimeLabel = true;
     for (const fn of winListeners.get('hashchange') ?? []) fn();
-    assert.equal(fallbackLabelEl.dataset.ttRemaining, '-1:40');
+    assert.equal(fallbackLabelEl.dataset['ttRemaining'], '-1:40');
 
     // Time-label with duration child containing a clock text node (`fallbackDur: true`, `isText: true`): updates nodeValue.
     const durChildTextNode = { nodeType: 3, isConnected: true, nodeValue: '2:00' };
@@ -580,21 +580,21 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
 
   test('[L5] scheduleRender falls back to timer when requestAnimationFrame is unavailable', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevRaf = globals.requestAnimationFrame;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevRaf = globals['requestAnimationFrame'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const videoListeners = new Map<string, Set<(e?: Event) => void>>();
     const fakeLocation = { hash: '#/watch?v=noRafVid', search: '' };
 
-    delete globals.requestAnimationFrame;
-    globals.CSSStyleSheet = class {
+    delete globals['requestAnimationFrame'];
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       observe(): void {}
       disconnect(): void {}
     };
@@ -639,7 +639,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       },
     };
 
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -650,7 +650,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
@@ -666,16 +666,16 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       uninstallPlayerBar();
       fakeLocation.hash = '#/';
       for (const fn of winListeners.get('hashchange') ?? []) fn();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
     videoEl.currentTime = 30;
@@ -684,16 +684,16 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       for (const fn of videoListeners.get('timeupdate') ?? []) fn({ type: 'timeupdate' } as Event);
     });
     await new Promise((r) => setTimeout(r, 30));
-    assert.equal(elapsedEl.dataset.ttRemaining, '-1:30');
+    assert.equal(elapsedEl.dataset['ttRemaining'], '-1:30');
   });
 
   test('covers time-label fallbacks, text-node/duration edges, rAF aborts, video swap, and late player quality events', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevRaf = globals.requestAnimationFrame;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevRaf = globals['requestAnimationFrame'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const observers: Array<{ target: unknown; cb: (m: unknown[]) => void }> = [];
@@ -797,13 +797,13 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       },
     };
 
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly cb: (m: unknown[]) => void;
       constructor(cb: (m: unknown[]) => void) {
         this.cb = cb;
@@ -813,11 +813,11 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       }
       disconnect(): void {}
     };
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       rafQueue.push(cb);
       return rafQueue.length;
     };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -828,7 +828,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
@@ -845,22 +845,22 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       uninstall();
       fakeLocation.hash = '#/';
       for (const fn of winListeners.get('hashchange') ?? []) fn();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
     // 1. Mount Watch before video exists: observePlayerBar sees !video and exits cleanly (line 454), plus non-clock fallbacks.
     const barObs = observers.find((o) => o.target === currentBar);
     assert.ok(barObs);
-    currentBar.querySelectorAll = (sel: string) => {
+    currentBar['querySelectorAll'] = (sel: string) => {
       if (sel === '[idomkey="elapsedTime"]') return [elapsedDirectBad];
       if (sel === '[idomkey="time-label"]') return [timeLabelNode];
       return [];
@@ -871,7 +871,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
     fallbackLabelDurOnly.textContent = '';
     barObs.cb([]);
     mode = 'position-span';
-    currentBar.querySelectorAll = (sel: string) => {
+    currentBar['querySelectorAll'] = (sel: string) => {
       if (sel === '[idomkey="elapsedTime"]') return [elapsedDirectBad];
       if (sel === '[idomkey="time-label"]') return [timeLabelNode];
       if (sel === '[idomkey="duration"]') return [durBad, durGood];
@@ -917,7 +917,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
     currentPlayer = null;
     fallbackLabelDurOnly.textContent = '0:20 / 2:00';
     video2.duration = 120;
-    currentBar.querySelectorAll = (sel: string) => {
+    currentBar['querySelectorAll'] = (sel: string) => {
       if (sel === '[idomkey="elapsedTime"]') return [];
       if (sel === '[idomkey="time-label"]') return [timeLabelNode];
       if (sel === '[idomkey="duration"]') return [];
@@ -935,7 +935,7 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
     mode = 'bare-label';
     labelText = '0:25';
     timeLabelNode.childNodes = [];
-    currentBar.querySelectorAll = (sel: string) => {
+    currentBar['querySelectorAll'] = (sel: string) => {
       if (sel === '[idomkey="elapsedTime"]') return [elapsedDirectBad];
       if (sel === '[idomkey="time-label"]') return [timeLabelNode];
       if (sel === '[idomkey="duration"]') return [durBad];

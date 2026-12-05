@@ -57,7 +57,7 @@ export function formatShortsUploadedAt(
 }
 
 function findVideoDescriptionHeader(payload: Record<string, unknown>): Record<string, unknown> | undefined {
-  const panels = Array.isArray(payload.engagementPanels) ? payload.engagementPanels : [];
+  const panels = Array.isArray(payload['engagementPanels']) ? payload['engagementPanels'] : [];
   for (const panel of panels) {
     const sdcr = readRecordPath(
       panel,
@@ -65,10 +65,10 @@ function findVideoDescriptionHeader(payload: Record<string, unknown>): Record<st
       'content',
       'structuredDescriptionContentRenderer'
     );
-    const items = Array.isArray(sdcr?.items) ? sdcr.items : [];
+    const items = Array.isArray(sdcr?['items']) ? sdcr['items'] : [];
     for (const item of items) {
-      if (isRecord(item) && isRecord(item.videoDescriptionHeaderRenderer)) {
-        return item.videoDescriptionHeaderRenderer;
+      if (isRecord(item) && isRecord(item['videoDescriptionHeaderRenderer'])) {
+        return item['videoDescriptionHeaderRenderer'];
       }
     }
   }
@@ -77,16 +77,16 @@ function findVideoDescriptionHeader(payload: Record<string, unknown>): Record<st
 
 function readViewsFromDescription(descHeader: Record<string, unknown> | undefined): string | null {
   if (!descHeader) return null;
-  const directViews = readFormattedText(descHeader.views);
+  const directViews = readFormattedText(descHeader['views']);
   if (directViews) return formatShortsViewCount(directViews);
 
-  const factoids = Array.isArray(descHeader.factoid) ? descHeader.factoid : [];
+  const factoids = Array.isArray(descHeader['factoid']) ? descHeader['factoid'] : [];
   for (const entry of factoids) {
     const factoid = readRecordPath(entry, 'factoidRenderer');
     if (!factoid) continue;
-    const label = readFormattedText(factoid.label);
+    const label = readFormattedText(factoid['label']);
     if (!/^views?$/i.test(label)) continue;
-    const val = readFormattedText(factoid.value);
+    const val = readFormattedText(factoid['value']);
     if (val) return formatShortsViewCount(`${val} views`);
   }
   return null;
@@ -111,7 +111,7 @@ export function extractShortsMetadataFromReel(payload: unknown): string | null {
   const hdr = readHeaderRenderer(payload);
   const desc = findVideoDescriptionHeader(payload);
   const views = readViewsFromDescription(desc);
-  const uploaded = formatShortsUploadedAt(readFormattedText(hdr?.timestampText), readFormattedText(desc?.publishDate));
+  const uploaded = formatShortsUploadedAt(readFormattedText(hdr?['timestampText']), readFormattedText(desc?['publishDate']));
   const combined = [views, uploaded].filter(Boolean).join(META_SEPARATOR);
   return combined || null;
 }
@@ -148,12 +148,12 @@ export function readYtcfgContext(): {
       return null;
     }
   }
-  if (!ytcfg || !isRecord(ytcfg.INNERTUBE_CONTEXT)) return null;
+  if (!ytcfg || !isRecord(ytcfg['INNERTUBE_CONTEXT'])) return null;
   return {
-    context: ytcfg.INNERTUBE_CONTEXT,
-    clientName: String(ytcfg.INNERTUBE_CONTEXT_CLIENT_NAME ?? DEFAULT_TV_CLIENT_NAME),
-    clientVersion: String(ytcfg.INNERTUBE_CONTEXT_CLIENT_VERSION ?? PINNED_TV_CLIENT_VERSION),
-    visitorData: typeof ytcfg.VISITOR_DATA === 'string' ? ytcfg.VISITOR_DATA : undefined,
+    context: ytcfg['INNERTUBE_CONTEXT'],
+    clientName: String(ytcfg['INNERTUBE_CONTEXT_CLIENT_NAME'] ?? DEFAULT_TV_CLIENT_NAME),
+    clientVersion: String(ytcfg['INNERTUBE_CONTEXT_CLIENT_VERSION'] ?? PINNED_TV_CLIENT_VERSION),
+    visitorData: typeof ytcfg['VISITOR_DATA'] === 'string' ? ytcfg['VISITOR_DATA'] : undefined,
   };
 }
 

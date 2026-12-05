@@ -102,9 +102,9 @@ function writeTarget(target: ClockTarget, value: string): void {
 function writeRemainingAttribute(el: HTMLElement, value: string | null): void {
   if (!el.dataset) return;
   if (value) {
-    if (el.dataset.ttRemaining !== value) el.dataset.ttRemaining = value;
+    if (el.dataset['ttRemaining'] !== value) el.dataset['ttRemaining'] = value;
   } else if ('ttRemaining' in el.dataset) {
-    delete el.dataset.ttRemaining;
+    delete el.dataset['ttRemaining'];
   }
 }
 
@@ -370,7 +370,7 @@ export function installPlayerBarInfo(): () => void {
             (elapsedTarget.isCombinedDurationLabel
               ? desiredElapsed !== null && rawElapsed === desiredElapsed
               : desiredRemaining !== null &&
-                resolveRemainingAttrTarget(elapsedTarget.el).target.dataset?.ttRemaining === desiredRemaining));
+                resolveRemainingAttrTarget(elapsedTarget.el).target.dataset?['ttRemaining'] === desiredRemaining));
         const durReady =
           !durTarget ||
           (!pendingForceRender &&

@@ -25,20 +25,20 @@ describe('return-youtube-dislike', () => {
 
   test('installReturnYouTubeDislike no-ops safely when window or document is absent', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
 
-    delete globals.window;
+    delete globals['window'];
     assert.doesNotThrow(() => installReturnYouTubeDislike()());
 
-    globals.window = {};
-    delete globals.document;
+    globals['window'] = {};
+    delete globals['document'];
     assert.doesNotThrow(() => installReturnYouTubeDislike()());
   });
 
@@ -71,25 +71,25 @@ describe('return-youtube-dislike', () => {
 
   test('installReturnYouTubeDislike renders live likeCountText alongside RYD dislikes under ytlr-watch-default', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevLocation = globals.location;
-    const prevFetch = globals.fetch;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevLocation = globals['location'];
+    const prevFetch = globals['fetch'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevLocation === undefined) delete globals.location;
-      else globals.location = prevLocation;
-      globals.fetch = prevFetch;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevLocation === undefined) delete globals['location'];
+      else globals['location'] = prevLocation;
+      globals['fetch'] = prevFetch;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
     const controlsStrip = {
@@ -143,7 +143,7 @@ describe('return-youtube-dislike', () => {
     let disconnected = false;
     const winListeners = new Map<string, Set<() => void>>();
 
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       constructor(cb: () => void) {
         observerCbs.push(cb);
       }
@@ -156,7 +156,7 @@ describe('return-youtube-dislike', () => {
     };
 
     let fetchSettled: Promise<void> | undefined;
-    globals.fetch = (() => {
+    globals['fetch'] = (() => {
       const respPromise = Promise.resolve(
         new Response(JSON.stringify({ likes: 999999, dislikes: 420 }), {
           status: 200,
@@ -167,7 +167,7 @@ describe('return-youtube-dislike', () => {
       return respPromise;
     }) as typeof fetch;
 
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
@@ -175,8 +175,8 @@ describe('return-youtube-dislike', () => {
     };
 
     const fakeLocation = { hash: '#/watch?v=testVid123', search: '' };
-    globals.location = fakeLocation;
-    globals.window = {
+    globals['location'] = fakeLocation;
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         let set = winListeners.get(type);
@@ -209,7 +209,7 @@ describe('return-youtube-dislike', () => {
         return null;
       },
     };
-    globals.document = fakeDoc;
+    globals['document'] = fakeDoc;
 
     // Live YouTube likeCountText takes precedence and never falls back to RYD likes (999999).
     setWatchLikeCount('testVid123', '12.5 K');
@@ -221,24 +221,24 @@ describe('return-youtube-dislike', () => {
     controlsMounted = true;
     for (const cb of [...observerCbs]) cb();
 
-    assert.equal(likeButton.dataset.ttCount, '12.5K');
-    assert.equal(likeWrapper.dataset.ttCount, undefined);
-    assert.equal(likeOuterHost.dataset.ttCount, undefined);
-    assert.equal(dislikeButton.dataset.ttCount, '420');
+    assert.equal(likeButton.dataset['ttCount'], '12.5K');
+    assert.equal(likeWrapper.dataset['ttCount'], undefined);
+    assert.equal(likeOuterHost.dataset['ttCount'], undefined);
+    assert.equal(dislikeButton.dataset['ttCount'], '420');
     assert.equal(likeOuterHost.inert, true);
-    assert.equal(likeOuterHost.attrs.hybridnavfocusable, 'false');
-    assert.equal(likeOuterHost.attrs.tabindex, '-1');
+    assert.equal(likeOuterHost.attrs['hybridnavfocusable'], 'false');
+    assert.equal(likeOuterHost.attrs['tabindex'], '-1');
     assert.equal(likeWrapper.inert, true);
     assert.equal(likeButton.inert, true);
     assert.equal(dislikeButton.inert, true);
-    assert.equal(likeWrapper.attrs.hybridnavfocusable, 'false');
-    assert.equal(likeWrapper.attrs.tabindex, '-1');
-    assert.equal(likeButton.attrs.hybridnavfocusable, 'false');
-    assert.equal(likeButton.attrs.tabindex, '-1');
-    assert.equal(nestedLikeChildAttrs.hybridnavfocusable, 'false');
-    assert.equal(nestedLikeChildAttrs.tabindex, '-1');
-    assert.equal(dislikeButton.attrs.hybridnavfocusable, 'false');
-    assert.equal(dislikeButton.attrs.tabindex, '-1');
+    assert.equal(likeWrapper.attrs['hybridnavfocusable'], 'false');
+    assert.equal(likeWrapper.attrs['tabindex'], '-1');
+    assert.equal(likeButton.attrs['hybridnavfocusable'], 'false');
+    assert.equal(likeButton.attrs['tabindex'], '-1');
+    assert.equal(nestedLikeChildAttrs['hybridnavfocusable'], 'false');
+    assert.equal(nestedLikeChildAttrs['tabindex'], '-1');
+    assert.equal(dislikeButton.attrs['hybridnavfocusable'], 'false');
+    assert.equal(dislikeButton.attrs['tabindex'], '-1');
     assert.equal(observedTargets.at(-1), controlsStrip);
 
     const injectedCss = fakeDoc.adoptedStyleSheets.map((s) => s.cssText).join('\n');
@@ -281,19 +281,19 @@ describe('return-youtube-dislike', () => {
 
   test('setShortsOverlayStats labels Like & RYD Dislike on Shorts action bar and aborts stale Shorts', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
 
     t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
     const makeShortsBtn = () => {
@@ -323,19 +323,19 @@ describe('return-youtube-dislike', () => {
     let resolveFirst: ((resp: Response) => void) | undefined;
     let disconnectCount = 0;
 
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       observe(): void {}
       disconnect(): void {
         disconnectCount += 1;
       }
     };
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
-    globals.document = {
+    globals['document'] = {
       body: { isConnected: true },
       documentElement: { isConnected: true },
       adoptedStyleSheets: [] as Array<{ cssText: string }>,
@@ -349,7 +349,7 @@ describe('return-youtube-dislike', () => {
         return [];
       },
     };
-    globals.fetch = ((url: string | URL | Request, init?: RequestInit) => {
+    globals['fetch'] = ((url: string | URL | Request, init?: RequestInit) => {
       const videoId = new URL(String(url)).searchParams.get('videoId') ?? '';
       signals.set(videoId, init?.signal ?? undefined);
       if (videoId === 'shortStale') {
@@ -367,7 +367,7 @@ describe('return-youtube-dislike', () => {
 
     setShortsOverlayStats('shortStale', '100 K');
     assert.equal(signals.get('shortStale')?.aborted, false);
-    assert.equal(shortLikeBtn.dataset.ttCount, '100K');
+    assert.equal(shortLikeBtn.dataset['ttCount'], '100K');
 
     // Swiping to the next Short aborts the previous fetch + observer and replaces labels.
     setShortsOverlayStats('shortCurrent', '385 K');
@@ -383,33 +383,33 @@ describe('return-youtube-dislike', () => {
     );
     await new Promise((resolve) => setTimeout(resolve, 15));
 
-    assert.equal(shortLikeBtn.dataset.ttCount, '385K');
+    assert.equal(shortLikeBtn.dataset['ttCount'], '385K');
     // Shorts vote buttons are inert display-only labels, like Watch:
     // YouTube's own focus container skips inert elements, so focus flows
     // to the other action-bar buttons instead of landing on a dead button.
     assert.equal(shortLikeBtn.inert, true);
-    assert.equal(shortLikeBtn.attrs.hybridnavfocusable, 'false');
-    assert.equal(shortLikeBtn.attrs.tabindex, '-1');
-    assert.equal(shortDislikeBtn.dataset.ttCount, '3.2K');
+    assert.equal(shortLikeBtn.attrs['hybridnavfocusable'], 'false');
+    assert.equal(shortLikeBtn.attrs['tabindex'], '-1');
+    assert.equal(shortDislikeBtn.dataset['ttCount'], '3.2K');
     assert.equal(shortDislikeBtn.inert, true);
-    assert.equal(shortDislikeBtn.attrs.hybridnavfocusable, 'false');
-    assert.equal(shortDislikeBtn.attrs.tabindex, '-1');
+    assert.equal(shortDislikeBtn.attrs['hybridnavfocusable'], 'false');
+    assert.equal(shortDislikeBtn.attrs['tabindex'], '-1');
     // The comment button was never touched: it stays focusable, so D-pad
     // navigation can reach it past the inert vote buttons.
     assert.equal(shortCommentBtn.inert, false);
-    assert.equal(shortCommentBtn.attrs.hybridnavfocusable, 'true');
-    assert.equal(shortCommentBtn.attrs.tabindex, '0');
+    assert.equal(shortCommentBtn.attrs['hybridnavfocusable'], 'true');
+    assert.equal(shortCommentBtn.attrs['tabindex'], '0');
   });
 
   test('patchTransportFocusSkip wraps prototype-based and own-property transport focus predicates', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
 
     class ClosureTransportControls {
@@ -433,8 +433,8 @@ describe('return-youtube-dislike', () => {
     const inst = new ClosureTransportControls([focusableBtn, lockedLikeBtn]);
     const tcEl = { __instance: inst };
 
-    globals.window = { location: { hash: '#/watch?v=protoSkipVid', search: '' } };
-    globals.document = {
+    globals['window'] = { location: { hash: '#/watch?v=protoSkipVid', search: '' } };
+    globals['document'] = {
       querySelector: (sel: string) => (sel.includes('transport-controls') ? tcEl : null),
       querySelectorAll: () => [],
     };
@@ -461,7 +461,7 @@ describe('return-youtube-dislike', () => {
       }
     }
     const minInst = new MinifiedControls([focusableBtn, lockedLikeBtn]);
-    globals.document = {
+    globals['document'] = {
       querySelector: (sel: string) => (sel.includes('transport-controls') ? { __instance: minInst } : null),
       querySelectorAll: () => [],
     };
@@ -483,26 +483,26 @@ describe('return-youtube-dislike', () => {
 
   test('handles Shorts swipe transitions without waiting on hashchange, avoids sibling Dislike fallback, and clears on exit', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
     const observers: Array<{ target: unknown; cb: () => void; disconnected: boolean }> = [];
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: { target: unknown; cb: () => void; disconnected: boolean };
       constructor(cb: () => void) {
         this.rec = { target: null, cb, disconnected: false };
@@ -515,7 +515,7 @@ describe('return-youtube-dislike', () => {
         this.rec.disconnected = true;
       }
     };
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
 
@@ -541,7 +541,7 @@ describe('return-youtube-dislike', () => {
     const fakeLocation = { hash: '#/shorts', search: '' };
     const queriedSelectors: string[] = [];
 
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -552,7 +552,7 @@ describe('return-youtube-dislike', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: bodyEl,
       documentElement: bodyEl,
       adoptedStyleSheets: [],
@@ -566,7 +566,7 @@ describe('return-youtube-dislike', () => {
     };
 
     const fetchedIds: string[] = [];
-    globals.fetch = (async (url: unknown) => {
+    globals['fetch'] = (async (url: unknown) => {
       const vid = new URL(String(url)).searchParams.get('videoId') ?? '';
       fetchedIds.push(vid);
       return new Response(JSON.stringify({ dislikes: vid === 'curShort11' ? 11 : 22 }), { status: 200 });
@@ -579,7 +579,7 @@ describe('return-youtube-dislike', () => {
     setShortsOverlayStats('curShort11', '500');
     const waitObs = observers.at(-1);
     assert.equal(waitObs?.target, bodyEl);
-    assert.equal(likeBtn.dataset.ttCount, '500');
+    assert.equal(likeBtn.dataset['ttCount'], '500');
     assert.ok(
       queriedSelectors.some(
         (sel) => sel.includes('aria-label="Dislike"') && !sel.includes('+ ytlr-reel-action-bar-button-view-model')
@@ -593,7 +593,7 @@ describe('return-youtube-dislike', () => {
     await Promise.resolve();
     await new Promise((r) => setTimeout(r, 10));
     assert.deepEqual(fetchedIds, ['curShort11']);
-    assert.equal(dislikeBtn.dataset.ttCount, '11');
+    assert.equal(dislikeBtn.dataset['ttCount'], '11');
 
     // Mounting overlay disconnects body wait observer and attaches strictly to overlay.
     mountedOverlay = { nodeName: 'YTLR-REEL-PLAYER-OVERLAY-RENDERER' };
@@ -604,8 +604,8 @@ describe('return-youtube-dislike', () => {
     // Swiping to nextShort99 updates active Shorts stats immediately even before location.hash changes.
     setShortsOverlayStats('nextShort99', '888');
     await new Promise((r) => setTimeout(r, 10));
-    assert.equal(likeBtn.dataset.ttCount, '888');
-    assert.equal(dislikeBtn.dataset.ttCount, '22');
+    assert.equal(likeBtn.dataset['ttCount'], '888');
+    assert.equal(dislikeBtn.dataset['ttCount'], '22');
 
     // Stale wait-observer fires after switching away -> self-aborts cleanly.
     mountedOverlay = null;
@@ -616,7 +616,7 @@ describe('return-youtube-dislike', () => {
     assert.equal(waitObsA?.disconnected, true);
 
     // Network rejection in fetchDislikeCount returns null cleanly.
-    globals.fetch = async () => {
+    globals['fetch'] = async () => {
       throw new Error('offline');
     };
     assert.equal(await fetchDislikeCount('errVid'), null);
@@ -628,26 +628,26 @@ describe('return-youtube-dislike', () => {
 
   test('clears Shorts overlay state on pushState exit from Shorts (no hashchange event)', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
     const observers: Array<{ target: unknown; cb: () => void; disconnected: boolean }> = [];
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: { target: unknown; cb: () => void; disconnected: boolean };
       constructor(cb: () => void) {
         this.rec = { target: null, cb, disconnected: false };
@@ -660,7 +660,7 @@ describe('return-youtube-dislike', () => {
         this.rec.disconnected = true;
       }
     };
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
 
@@ -673,7 +673,7 @@ describe('return-youtube-dislike', () => {
     };
     const fakeHist = { pushState: origPush, replaceState: (_s: unknown, _t: string) => {} };
 
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       history: fakeHist,
       addEventListener: (type: string, fn: () => void) => {
@@ -685,14 +685,14 @@ describe('return-youtube-dislike', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: bodyEl,
       documentElement: bodyEl,
       adoptedStyleSheets: [],
       querySelector: () => null,
       querySelectorAll: () => [],
     };
-    globals.fetch = (async (url: unknown) => {
+    globals['fetch'] = (async (url: unknown) => {
       const vid = new URL(String(url)).searchParams.get('videoId') ?? '';
       return new Response(JSON.stringify({ dislikes: vid === 'pushShort1' ? 11 : 22 }), { status: 200 });
     }) as typeof fetch;
@@ -716,15 +716,15 @@ describe('return-youtube-dislike', () => {
 
   test('[M1] aborts in-flight Shorts RYD fetch and disconnects overlay observer when WEB_PAGE_TYPE_SHORTS is removed without hashchange', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     const observers: Array<{ target: unknown; cb: (mutations: unknown[]) => void; disconnected: boolean }> = [];
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: { target: unknown; cb: (mutations: unknown[]) => void; disconnected: boolean };
       constructor(cb: (mutations: unknown[]) => void) {
         this.rec = { target: null, cb, disconnected: false };
@@ -737,10 +737,10 @@ describe('return-youtube-dislike', () => {
         this.rec.disconnected = true;
       }
     };
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       cb();
       return 1;
     };
@@ -756,12 +756,12 @@ describe('return-youtube-dislike', () => {
       },
     };
     const fakeLocation = { hash: '#/', search: '' };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: () => {},
       removeEventListener: () => {},
     };
-    globals.document = {
+    globals['document'] = {
       body: bodyEl,
       documentElement: bodyEl,
       adoptedStyleSheets: [],
@@ -770,7 +770,7 @@ describe('return-youtube-dislike', () => {
     };
 
     let shortsSignal: AbortSignal | undefined;
-    globals.fetch = ((_url: unknown, init?: RequestInit) => {
+    globals['fetch'] = ((_url: unknown, init?: RequestInit) => {
       shortsSignal = init?.signal ?? undefined;
       return new Promise<Response>(() => {});
     }) as typeof fetch;
@@ -778,17 +778,17 @@ describe('return-youtube-dislike', () => {
     const uninstallRyd = installReturnYouTubeDislike();
     t.after(() => {
       uninstallRyd();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     setShortsOverlayStats('shortExit01', '15K');
@@ -799,7 +799,7 @@ describe('return-youtube-dislike', () => {
     // Exiting Shorts back to Home drops WEB_PAGE_TYPE_SHORTS while location.hash stays '#/'.
     bodyClasses.delete('WEB_PAGE_TYPE_SHORTS');
     for (const obs of observers.filter(
-      (o) => !o.disconnected && (o.target === bodyEl || o.target === globals.document)
+      (o) => !o.disconnected && (o.target === bodyEl || o.target === globals['document'])
     )) {
       obs.cb([{ type: 'attributes', attributeName: 'class', target: bodyEl }]);
     }
@@ -813,19 +813,19 @@ describe('return-youtube-dislike', () => {
 
   test('covers query fallbacks, nested button containers, disjoint ancestors, transport edge cases, and Shorts rAF/DOM fallbacks', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const observers: Array<{ target: unknown; cb: (m: unknown[]) => void; disconnected: boolean }> = [];
     const rafQueue: Array<() => void> = [];
     const fakeLocation = { hash: '#/watch?v=rydEdge1', search: '' };
 
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: { target: unknown; cb: (m: unknown[]) => void; disconnected: boolean };
       constructor(cb: (m: unknown[]) => void) {
         this.rec = { target: null, cb, disconnected: false };
@@ -838,10 +838,10 @@ describe('return-youtube-dislike', () => {
         this.rec.disconnected = true;
       }
     };
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       rafQueue.push(cb);
       return rafQueue.length;
     };
@@ -873,7 +873,7 @@ describe('return-youtube-dislike', () => {
 
     const outerLike = makeVoteNode(true);
     const innerLike = makeVoteNode(false);
-    outerLike.dataset.ttCount = 'stale';
+    outerLike.dataset['ttCount'] = 'stale';
     outerLike.contains = (n: unknown) => n === innerLike;
 
     const dislikeEl = makeVoteNode(false);
@@ -900,7 +900,7 @@ describe('return-youtube-dislike', () => {
     let singleQueryHit: unknown = null;
     let resolveFetch!: (resp: Response) => void;
 
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -911,7 +911,7 @@ describe('return-youtube-dislike', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       get body() {
         return currentBody;
       },
@@ -935,7 +935,7 @@ describe('return-youtube-dislike', () => {
           : undefined;
       },
     };
-    globals.fetch = (() =>
+    globals['fetch'] = (() =>
       new Promise<Response>((resolve) => {
         resolveFetch = resolve;
       })) as typeof fetch;
@@ -951,22 +951,22 @@ describe('return-youtube-dislike', () => {
       uninstall();
       fakeLocation.hash = '#/';
       for (const fn of winListeners.get('hashchange') ?? []) fn();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     // Nested outerLike dropped its stale count, innerLike received '42K', and same-ancestor target skips re-observe.
-    assert.equal(outerLike.dataset.ttCount, undefined);
-    assert.equal(innerLike.dataset.ttCount, '42K');
+    assert.equal(outerLike.dataset['ttCount'], undefined);
+    assert.equal(innerLike.dataset['ttCount'], '42K');
     const ancObs = observers.find((o) => o.target === ancestorNoContains);
     assert.ok(ancObs);
     ancObs.cb([]); // desiredTarget === observedTarget && isConnected !== false -> early return!
@@ -1040,23 +1040,23 @@ describe('return-youtube-dislike', () => {
     while (rafQueue.length) rafQueue.shift()?.();
 
     // Calling setShortsOverlayStats twice without document hits typeof document === 'undefined' guards safely.
-    delete globals.document;
+    delete globals['document'];
     setShortsOverlayStats('ssrShort', '7');
     setShortsOverlayStats('ssrShort', '8');
   });
 
   test('installReturnYouTubeDislike uninstall runs teardowns in order and clears Shorts overlay state', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     const order: string[] = [];
     const observers: Array<{ target: unknown; disconnected: boolean }> = [];
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: { target: unknown; disconnected: boolean };
       constructor(_cb: (mutations: unknown[]) => void) {
         this.rec = { target: null, disconnected: false };
@@ -1070,10 +1070,10 @@ describe('return-youtube-dislike', () => {
         order.push('observer');
       }
     };
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       cb();
       return 1;
     };
@@ -1090,7 +1090,7 @@ describe('return-youtube-dislike', () => {
     };
     const fakeLocation = { hash: '#/', search: '' };
     const winListeners = new Map<string, Set<() => void>>();
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -1102,7 +1102,7 @@ describe('return-youtube-dislike', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: bodyEl,
       documentElement: bodyEl,
       adoptedStyleSheets: [],
@@ -1111,7 +1111,7 @@ describe('return-youtube-dislike', () => {
     };
 
     let shortsSignal: AbortSignal | undefined;
-    globals.fetch = ((_url: unknown, init?: RequestInit) => {
+    globals['fetch'] = ((_url: unknown, init?: RequestInit) => {
       shortsSignal = init?.signal ?? undefined;
       shortsSignal?.addEventListener('abort', () => order.push('fetchAbort'), { once: true });
       return new Promise<Response>(() => {});
@@ -1120,17 +1120,17 @@ describe('return-youtube-dislike', () => {
     let cleanup: (() => void) | undefined;
     t.after(() => {
       cleanup?.();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     cleanup = installReturnYouTubeDislike();
@@ -1168,15 +1168,15 @@ describe('return-youtube-dislike', () => {
 
   test('installReturnYouTubeDislike uninstall still clears Shorts overlay state when leaving the Watch session throws', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     const observers: Array<{ target: unknown; disconnected: boolean }> = [];
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: { target: unknown; disconnected: boolean };
       constructor(_cb: (mutations: unknown[]) => void) {
         this.rec = { target: null, disconnected: false };
@@ -1189,10 +1189,10 @@ describe('return-youtube-dislike', () => {
         this.rec.disconnected = true;
       }
     };
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       cb();
       return 1;
     };
@@ -1210,7 +1210,7 @@ describe('return-youtube-dislike', () => {
     const fakeLocation = { hash: '#/', search: '' };
     const winListeners = new Map<string, Set<() => void>>();
     let throwOnce = true;
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -1225,7 +1225,7 @@ describe('return-youtube-dislike', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: bodyEl,
       documentElement: bodyEl,
       adoptedStyleSheets: [],
@@ -1234,7 +1234,7 @@ describe('return-youtube-dislike', () => {
     };
 
     let shortsSignal: AbortSignal | undefined;
-    globals.fetch = ((_url: unknown, init?: RequestInit) => {
+    globals['fetch'] = ((_url: unknown, init?: RequestInit) => {
       shortsSignal = init?.signal ?? undefined;
       return new Promise<Response>(() => {});
     }) as typeof fetch;
@@ -1242,17 +1242,17 @@ describe('return-youtube-dislike', () => {
     let cleanup: (() => void) | undefined;
     t.after(() => {
       cleanup?.();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     cleanup = installReturnYouTubeDislike();
@@ -1280,14 +1280,14 @@ describe('return-youtube-dislike', () => {
 
   test('patchTransportFocusSkip warns when no focus predicate matches the transport instance', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
     const prevWarn = console.warn;
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
       console.warn = prevWarn;
     });
 
@@ -1312,8 +1312,8 @@ describe('return-youtube-dislike', () => {
     const inst = new UnrecognizedControls([{ inert: false, getAttribute: () => 'true' }]);
     const tcEl = { __instance: inst };
 
-    globals.window = { location: { hash: '#/watch?v=noPredVid', search: '' } };
-    globals.document = {
+    globals['window'] = { location: { hash: '#/watch?v=noPredVid', search: '' } };
+    globals['document'] = {
       querySelector: (sel: string) => (sel.includes('transport-controls') ? tcEl : null),
       querySelectorAll: () => [],
     };

@@ -93,7 +93,7 @@ describe('text, command, menu, and channel extraction helpers', () => {
             commands: [{ innertubeCommand: { targetAction: true } }],
           },
         },
-        (cmd) => Boolean(cmd.targetAction)
+        (cmd) => Boolean(cmd['targetAction'])
       ),
       true
     );
@@ -113,11 +113,11 @@ describe('text, command, menu, and channel extraction helpers', () => {
     assert.equal(readFormattedText({ unknownField: 1 }), '');
 
     assert.equal(
-      walkCommands({ commandExecutorCommand: { commands: [{ nope: 1 }] } }, (c) => Boolean(c.hit)),
+      walkCommands({ commandExecutorCommand: { commands: [{ nope: 1 }] } }, (c) => Boolean(c['hit'])),
       false
     );
     assert.equal(
-      walkCommands({ commandExecutorCommand: { commands: [{ nope: 1 }, { hit: true }] } }, (c) => Boolean(c.hit)),
+      walkCommands({ commandExecutorCommand: { commands: [{ nope: 1 }, { hit: true }] } }, (c) => Boolean(c['hit'])),
       true
     );
 

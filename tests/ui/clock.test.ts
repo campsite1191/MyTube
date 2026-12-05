@@ -30,24 +30,24 @@ describe('clock helpers', () => {
 
   test('initClock installs #f1f1f1 Roboto clock, updates Watch end-time, and hides end-time on MSE live streams', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevLocation = globals.location;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevLocation = globals['location'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevLocation === undefined) delete globals.location;
-      else globals.location = prevLocation;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevLocation === undefined) delete globals['location'];
+      else globals['location'] = prevLocation;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
     const adopted: Array<{ cssText: string }> = [];
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
@@ -90,8 +90,8 @@ describe('clock helpers', () => {
       removeEventListener: () => {},
     };
     const fakeLocation = { hash: '#/', search: '' };
-    globals.location = fakeLocation;
-    globals.window = {
+    globals['location'] = fakeLocation;
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, cb: () => void) => {
         const set = windowListeners.get(type) ?? new Set();
@@ -123,7 +123,7 @@ describe('clock helpers', () => {
       addEventListener: () => {},
       removeEventListener: () => {},
     };
-    globals.document = fakeDoc;
+    globals['document'] = fakeDoc;
 
     const uninstallClock = initClock();
 
@@ -154,25 +154,25 @@ describe('clock helpers', () => {
 
   test('initClock schedules minute-boundary ticks when visible, pauses when hidden, and stops when disconnected', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevLocation = globals.location;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevSetTimeout = globals.setTimeout;
-    const prevClearTimeout = globals.clearTimeout;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevLocation = globals['location'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevSetTimeout = globals['setTimeout'];
+    const prevClearTimeout = globals['clearTimeout'];
 
     const scheduled: Array<{ id: number; delay: number; cb: () => void }> = [];
     const cleared: number[] = [];
     let nextId = 1;
-    globals.setTimeout = ((cb: () => void, delay: number) => {
+    globals['setTimeout'] = ((cb: () => void, delay: number) => {
       const id = nextId++;
       scheduled.push({ id, delay, cb });
       return id;
     }) as unknown as typeof setTimeout;
-    globals.clearTimeout = ((id: number) => {
+    globals['clearTimeout'] = ((id: number) => {
       cleared.push(id);
     }) as unknown as typeof clearTimeout;
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
 
@@ -229,27 +229,27 @@ describe('clock helpers', () => {
         docListeners.get(type)?.delete(fn);
       },
     };
-    globals.location = { hash: '#/', search: '' };
-    globals.window = {
-      location: globals.location,
+    globals['location'] = { hash: '#/', search: '' };
+    globals['window'] = {
+      location: globals['location'],
       addEventListener: () => {},
       removeEventListener: () => {},
     };
-    globals.document = fakeDoc;
+    globals['document'] = fakeDoc;
 
     let uninstall = () => {};
     t.after(() => {
       uninstall();
-      globals.setTimeout = prevSetTimeout;
-      globals.clearTimeout = prevClearTimeout;
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevLocation === undefined) delete globals.location;
-      else globals.location = prevLocation;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      globals['setTimeout'] = prevSetTimeout;
+      globals['clearTimeout'] = prevClearTimeout;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevLocation === undefined) delete globals['location'];
+      else globals['location'] = prevLocation;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
     uninstall = initClock();
@@ -300,12 +300,12 @@ describe('clock helpers', () => {
 
   test('initClock uninstall runs teardowns in reverse order and removes the clock exactly once', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevLocation = globals.location;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevSetTimeout = globals.setTimeout;
-    const prevClearTimeout = globals.clearTimeout;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevLocation = globals['location'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevSetTimeout = globals['setTimeout'];
+    const prevClearTimeout = globals['clearTimeout'];
 
     const order: string[] = [];
     const scheduled: Array<{ id: number; delay: number; cb: () => void }> = [];
@@ -313,16 +313,16 @@ describe('clock helpers', () => {
     let nextId = 1;
     let tickId = -1;
     let removeCount = 0;
-    globals.setTimeout = ((cb: () => void, delay: number) => {
+    globals['setTimeout'] = ((cb: () => void, delay: number) => {
       const id = nextId++;
       scheduled.push({ id, delay, cb });
       return id;
     }) as unknown as typeof setTimeout;
-    globals.clearTimeout = ((id: number) => {
+    globals['clearTimeout'] = ((id: number) => {
       cleared.push(id);
       if (id === tickId) order.push('tick');
     }) as unknown as typeof clearTimeout;
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
 
@@ -370,9 +370,9 @@ describe('clock helpers', () => {
         docListeners.get(type)?.delete(fn);
       },
     };
-    globals.location = { hash: '#/', search: '' };
-    globals.window = {
-      location: globals.location,
+    globals['location'] = { hash: '#/', search: '' };
+    globals['window'] = {
+      location: globals['location'],
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
         set.add(fn);
@@ -383,21 +383,21 @@ describe('clock helpers', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = fakeDoc;
+    globals['document'] = fakeDoc;
 
     let cleanup: () => void = () => {};
     t.after(() => {
       cleanup();
-      globals.setTimeout = prevSetTimeout;
-      globals.clearTimeout = prevClearTimeout;
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevLocation === undefined) delete globals.location;
-      else globals.location = prevLocation;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      globals['setTimeout'] = prevSetTimeout;
+      globals['clearTimeout'] = prevClearTimeout;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevLocation === undefined) delete globals['location'];
+      else globals['location'] = prevLocation;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
     cleanup = initClock();
@@ -428,12 +428,12 @@ describe('clock helpers', () => {
 
   test('initClock uninstall still removes the clock when leaving the Watch session throws', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevLocation = globals.location;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevSetTimeout = globals.setTimeout;
-    const prevClearTimeout = globals.clearTimeout;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevLocation = globals['location'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevSetTimeout = globals['setTimeout'];
+    const prevClearTimeout = globals['clearTimeout'];
 
     const scheduled: Array<{ id: number; delay: number; cb: () => void }> = [];
     const cleared: number[] = [];
@@ -441,15 +441,15 @@ describe('clock helpers', () => {
     let tickId = -1;
     let removeCount = 0;
     let throwOnce = true;
-    globals.setTimeout = ((cb: () => void, delay: number) => {
+    globals['setTimeout'] = ((cb: () => void, delay: number) => {
       const id = nextId++;
       scheduled.push({ id, delay, cb });
       return id;
     }) as unknown as typeof setTimeout;
-    globals.clearTimeout = ((id: number) => {
+    globals['clearTimeout'] = ((id: number) => {
       cleared.push(id);
     }) as unknown as typeof clearTimeout;
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       replaceSync(): void {}
     };
 
@@ -496,9 +496,9 @@ describe('clock helpers', () => {
         docListeners.get(type)?.delete(fn);
       },
     };
-    globals.location = { hash: '#/', search: '' };
-    globals.window = {
-      location: globals.location,
+    globals['location'] = { hash: '#/', search: '' };
+    globals['window'] = {
+      location: globals['location'],
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
         set.add(fn);
@@ -512,21 +512,21 @@ describe('clock helpers', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = fakeDoc;
+    globals['document'] = fakeDoc;
 
     let cleanup: () => void = () => {};
     t.after(() => {
       cleanup();
-      globals.setTimeout = prevSetTimeout;
-      globals.clearTimeout = prevClearTimeout;
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevLocation === undefined) delete globals.location;
-      else globals.location = prevLocation;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
+      globals['setTimeout'] = prevSetTimeout;
+      globals['clearTimeout'] = prevClearTimeout;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevLocation === undefined) delete globals['location'];
+      else globals['location'] = prevLocation;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
     });
 
     cleanup = initClock();

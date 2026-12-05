@@ -6,9 +6,9 @@ import { ensureResolveHooksOnActionKey, installUiHooks } from '../../mods/ui/ins
 describe('ui bootstrap and event hooks', () => {
   test('installUiHooks registers and cleans up document/window listeners without re-dispatching FEtopics on startup', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevLocation = globals.location;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevLocation = globals['location'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const docListeners = new Map<string, Set<(e: unknown) => void>>();
@@ -24,8 +24,8 @@ describe('ui bootstrap and event hooks', () => {
         resolveCommand: origResolve,
       },
     };
-    globals.location = { hash: '#/' };
-    globals.window = {
+    globals['location'] = { hash: '#/' };
+    globals['window'] = {
       _yttv: { host },
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -36,7 +36,7 @@ describe('ui bootstrap and event hooks', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       addEventListener: (type: string, fn: (e: unknown) => void, options?: { signal?: AbortSignal }) => {
         const set = docListeners.get(type) ?? new Set();
         set.add(fn);
@@ -54,12 +54,12 @@ describe('ui bootstrap and event hooks', () => {
     let cleanup: (() => void) | undefined;
     t.after(() => {
       cleanup?.();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevLocation === undefined) delete globals.location;
-      else globals.location = prevLocation;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevLocation === undefined) delete globals['location'];
+      else globals['location'] = prevLocation;
     });
 
     cleanup = installUiHooks();
@@ -98,9 +98,9 @@ describe('ui bootstrap and event hooks', () => {
 
   test('installUiHooks re-patches resolveCommand on pushState/replaceState navigation and stops after uninstall', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevLocation = globals.location;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevLocation = globals['location'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const docListeners = new Map<string, Set<(e: unknown) => void>>();
@@ -116,8 +116,8 @@ describe('ui bootstrap and event hooks', () => {
 
     const origResolve = (_cmd: unknown) => true;
     const host = { instance: { resolveCommand: origResolve } };
-    globals.location = { hash: '#/' };
-    globals.window = {
+    globals['location'] = { hash: '#/' };
+    globals['window'] = {
       _yttv: { host },
       location: fakeLocation,
       history: fakeHist,
@@ -130,7 +130,7 @@ describe('ui bootstrap and event hooks', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       addEventListener: (type: string, fn: (e: unknown) => void, options?: { signal?: AbortSignal }) => {
         const set = docListeners.get(type) ?? new Set();
         set.add(fn);
@@ -145,12 +145,12 @@ describe('ui bootstrap and event hooks', () => {
     let cleanup: (() => void) | undefined;
     t.after(() => {
       cleanup?.();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevLocation === undefined) delete globals.location;
-      else globals.location = prevLocation;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevLocation === undefined) delete globals['location'];
+      else globals['location'] = prevLocation;
     });
 
     cleanup = installUiHooks();
@@ -195,18 +195,18 @@ describe('ui bootstrap and event hooks', () => {
 
   test('ensureResolveHooksOnActionKey patches resolveCommand only on action keys', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
     const origCalls: unknown[] = [];
     const origResolve = (cmd: unknown) => {
       origCalls.push(cmd);
       return true;
     };
     const host = { instance: { resolveCommand: origResolve } };
-    globals.window = { _yttv: { host } };
+    globals['window'] = { _yttv: { host } };
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
     // Non-action key leaves resolveCommand unpatched.
@@ -228,9 +228,9 @@ describe('ui bootstrap and event hooks', () => {
 
   test('installUiHooks uninstall runs teardowns in reverse order and is idempotent', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevLocation = globals.location;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevLocation = globals['location'];
 
     const order: string[] = [];
     const winListeners = new Map<string, Set<() => void>>();
@@ -239,8 +239,8 @@ describe('ui bootstrap and event hooks', () => {
 
     const origResolve = (_cmd: unknown) => true;
     const host = { instance: { resolveCommand: origResolve } };
-    globals.location = { hash: '#/' };
-    globals.window = {
+    globals['location'] = { hash: '#/' };
+    globals['window'] = {
       _yttv: { host },
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -252,7 +252,7 @@ describe('ui bootstrap and event hooks', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       addEventListener: (type: string, fn: (e: unknown) => void, options?: { signal?: AbortSignal }) => {
         const set = docListeners.get(type) ?? new Set();
         set.add(fn);
@@ -268,12 +268,12 @@ describe('ui bootstrap and event hooks', () => {
     let cleanup: (() => void) | undefined;
     t.after(() => {
       cleanup?.();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevLocation === undefined) delete globals.location;
-      else globals.location = prevLocation;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevLocation === undefined) delete globals['location'];
+      else globals['location'] = prevLocation;
     });
 
     cleanup = installUiHooks();
@@ -299,9 +299,9 @@ describe('ui bootstrap and event hooks', () => {
 
   test('installUiHooks uninstall still aborts the install signal when navigation unsubscribe throws', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevLocation = globals.location;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevLocation = globals['location'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const docListeners = new Map<string, Set<(e: unknown) => void>>();
@@ -310,8 +310,8 @@ describe('ui bootstrap and event hooks', () => {
 
     const origResolve = (_cmd: unknown) => true;
     const host = { instance: { resolveCommand: origResolve } };
-    globals.location = { hash: '#/' };
-    globals.window = {
+    globals['location'] = { hash: '#/' };
+    globals['window'] = {
       _yttv: { host },
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -326,7 +326,7 @@ describe('ui bootstrap and event hooks', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       addEventListener: (type: string, fn: (e: unknown) => void, options?: { signal?: AbortSignal }) => {
         const set = docListeners.get(type) ?? new Set();
         set.add(fn);
@@ -342,12 +342,12 @@ describe('ui bootstrap and event hooks', () => {
     let cleanup: (() => void) | undefined;
     t.after(() => {
       cleanup?.();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevLocation === undefined) delete globals.location;
-      else globals.location = prevLocation;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevLocation === undefined) delete globals['location'];
+      else globals['location'] = prevLocation;
     });
 
     cleanup = installUiHooks();
@@ -375,20 +375,20 @@ describe('ui bootstrap and event hooks', () => {
 
   test('installUiHooks attaches safely when document is defined without window', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    delete globals.window;
-    globals.document = {
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    delete globals['window'];
+    globals['document'] = {
       addEventListener: () => {},
       removeEventListener: () => {},
     };
     const cleanup = installUiHooks();
     t.after(() => {
       cleanup();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
     assert.equal(typeof cleanup, 'function');
   });

@@ -230,9 +230,9 @@ function applyButtonLabels(selector: string, count: string | null, lockFocus = t
 
     const hasInnerMatch = matches.some((other) => other !== el && el.contains?.(other));
     if (!hasInnerMatch && count) {
-      if (el.dataset.ttCount !== count) el.dataset.ttCount = count;
+      if (el.dataset['ttCount'] !== count) el.dataset['ttCount'] = count;
     } else if ('ttCount' in el.dataset) {
-      delete el.dataset.ttCount;
+      delete el.dataset['ttCount'];
     }
   }
   return matches;

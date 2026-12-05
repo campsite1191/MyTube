@@ -32,7 +32,7 @@ const INLINE_PREVIEW_OPTIONS = {
 function stripEndTimeSeconds(watchEndpoint: Record<string, unknown>): Record<string, unknown> {
   if (!('endTimeSeconds' in watchEndpoint)) return { ...watchEndpoint };
   const cleaned = { ...watchEndpoint };
-  delete cleaned.endTimeSeconds;
+  delete cleaned['endTimeSeconds'];
   return cleaned;
 }
 
@@ -41,7 +41,7 @@ function tunePreview(cmd: Record<string, unknown>): void {
   const ep = readRecordPath(cmd, 'playbackEndpoint');
   const watchEndpoint = readRecordPath(ep, 'watchEndpoint');
   if (ep && watchEndpoint && 'endTimeSeconds' in watchEndpoint) {
-    cmd.playbackEndpoint = { ...ep, watchEndpoint: stripEndTimeSeconds(watchEndpoint) };
+    cmd['playbackEndpoint'] = { ...ep, watchEndpoint: stripEndTimeSeconds(watchEndpoint) };
   }
 }
 
@@ -50,8 +50,8 @@ function isWrappedInlinePreview(node: unknown): boolean {
   let depth = 0;
   // Commands nest through `innertubeCommand` wrappers; four levels is plenty.
   while (isRecord(current) && depth <= 4) {
-    if (isRecord(current.startInlinePlaybackCommand)) return true;
-    current = current.innertubeCommand;
+    if (isRecord(current['startInlinePlaybackCommand'])) return true;
+    current = current['innertubeCommand'];
     depth++;
   }
   return false;
@@ -60,12 +60,12 @@ function isWrappedInlinePreview(node: unknown): boolean {
 function stripInlinePreviewCommands(cmd: unknown): void {
   walkCommands(cmd, (node) => {
     if ('startInlinePlaybackCommand' in node) {
-      delete node.startInlinePlaybackCommand;
+      delete node['startInlinePlaybackCommand'];
     }
     const executor = readRecordPath(node, 'commandExecutorCommand');
-    if (executor && Array.isArray(executor.commands)) {
+    if (executor && Array.isArray(executor['commands'])) {
       // Also drop preview commands nested inside a command executor list.
-      compactInPlace(executor.commands, isWrappedInlinePreview);
+      compactInPlace(executor['commands'], isWrappedInlinePreview);
     }
     return false;
   });
@@ -75,10 +75,10 @@ function stripInlinePreviewCommands(cmd: unknown): void {
 function findAndTuneFocusPlayback(cmd: unknown): boolean {
   let found = false;
   walkCommands(cmd, (node) => {
-    if (isRecord(node.startInlinePlaybackCommand)) {
-      tunePreview(node.startInlinePlaybackCommand);
+    if (isRecord(node['startInlinePlaybackCommand'])) {
+      tunePreview(node['startInlinePlaybackCommand']);
       found = true;
-    } else if (node.playbackEndpoint) {
+    } else if (node['playbackEndpoint']) {
       found = true;
     }
     return false;
@@ -90,13 +90,13 @@ function extractWatchOrReelEndpoint(cmd: unknown): Record<string, unknown> | nul
   const found = findCommand(cmd, (node) => {
     const reelEp = readRecordPath(node, 'reelWatchEndpoint');
     const watchEp = readRecordPath(node, 'watchEndpoint');
-    return typeof reelEp?.videoId === 'string' || typeof watchEp?.videoId === 'string';
+    return typeof reelEp?['videoId'] === 'string' || typeof watchEp?['videoId'] === 'string';
   });
   if (!found) return null;
   const reelEp = readRecordPath(found, 'reelWatchEndpoint');
   const watchEp = readRecordPath(found, 'watchEndpoint');
-  if (typeof reelEp?.videoId === 'string') {
-    return { watchEndpoint: { videoId: reelEp.videoId } };
+  if (typeof reelEp?['videoId'] === 'string') {
+    return { watchEndpoint: { videoId: reelEp['videoId'] } };
   }
   // The findCommand predicate above guarantees watchEp carries a string videoId here,
   // so there is no reachable null return — and the cast is safe.
@@ -106,7 +106,7 @@ function extractWatchOrReelEndpoint(cmd: unknown): Record<string, unknown> | nul
 function findCommandExecutor(cmd: unknown): Record<string, unknown> | undefined {
   const found = findCommand(cmd, (node) => {
     const candidate = readRecordPath(node, 'commandExecutorCommand');
-    return Boolean(candidate && Array.isArray(candidate.commands));
+    return Boolean(candidate && Array.isArray(candidate['commands']));
   });
   return readRecordPath(found, 'commandExecutorCommand') ?? undefined;
 }
@@ -122,8 +122,8 @@ function attachPreviewCmd(
   setCmd: (cmd: Record<string, unknown>) => void
 ): void {
   const executor = findCommandExecutor(existing);
-  if (executor && Array.isArray(executor.commands)) {
-    executor.commands.push(previewCmd);
+  if (executor && Array.isArray(executor['commands'])) {
+    executor['commands'].push(previewCmd);
   } else if (isRecord(existing)) {
     setCmd({ commandExecutorCommand: { commands: [existing, previewCmd] } });
   } else {
@@ -170,54 +170,54 @@ export function addPreviews(items: FeedItem[], shouldInject = true): void {
     if (!item) continue;
 
     const masthead = readRecordPath(item, 'tvMastheadRenderer');
-    if (Array.isArray(masthead?.companionVideos)) {
-      addPreviews(masthead.companionVideos as FeedItem[], allowInject);
+    if (Array.isArray(masthead?['companionVideos'])) {
+      addPreviews(masthead['companionVideos'] as FeedItem[], allowInject);
     }
 
-    if (isRecord(item.shortsLockupViewModel)) {
-      const slv = item.shortsLockupViewModel;
+    if (isRecord(item['shortsLockupViewModel'])) {
+      const slv = item['shortsLockupViewModel'];
       if (!allowInject) {
-        stripInlinePreviewCommands(slv.onFocusCommand);
+        stripInlinePreviewCommands(slv['onFocusCommand']);
         continue;
       }
-      injectPreviewIfMissing(findAndTuneFocusPlayback(slv.onFocusCommand), slv.onTap, slv.onFocusCommand, (cmd) => {
-        slv.onFocusCommand = cmd;
+      injectPreviewIfMissing(findAndTuneFocusPlayback(slv['onFocusCommand']), slv['onTap'], slv['onFocusCommand'], (cmd) => {
+        slv['onFocusCommand'] = cmd;
       });
       continue;
     }
 
-    if (isRecord(item.lockupViewModel)) {
-      const lv = item.lockupViewModel;
+    if (isRecord(item['lockupViewModel'])) {
+      const lv = item['lockupViewModel'];
       const lvCmdCtx = readRecordPath(lv, 'rendererContext', 'commandContext');
       const itemPlayback = readRecordPath(lv, 'itemPlayback');
       if (!allowInject) {
-        stripInlinePreviewCommands(itemPlayback?.playbackCommand);
-        stripInlinePreviewCommands(lvCmdCtx?.onFocus);
+        stripInlinePreviewCommands(itemPlayback?['playbackCommand']);
+        stripInlinePreviewCommands(lvCmdCtx?['onFocus']);
         continue;
       }
-      const hasPlayback = findAndTuneFocusPlayback(itemPlayback?.playbackCommand);
-      const hasOnFocus = findAndTuneFocusPlayback(lvCmdCtx?.onFocus);
-      injectPreviewIfMissing(hasPlayback || hasOnFocus, lvCmdCtx?.onTap, itemPlayback?.playbackCommand, (cmd) => {
-        if (!isRecord(lv.itemPlayback)) {
-          lv.itemPlayback = {};
+      const hasPlayback = findAndTuneFocusPlayback(itemPlayback?['playbackCommand']);
+      const hasOnFocus = findAndTuneFocusPlayback(lvCmdCtx?['onFocus']);
+      injectPreviewIfMissing(hasPlayback || hasOnFocus, lvCmdCtx?['onTap'], itemPlayback?['playbackCommand'], (cmd) => {
+        if (!isRecord(lv['itemPlayback'])) {
+          lv['itemPlayback'] = {};
         }
-        (lv.itemPlayback as Record<string, unknown>).playbackCommand = cmd;
+        (lv['itemPlayback'] as Record<string, unknown>)['playbackCommand'] = cmd;
       });
       continue;
     }
 
-    if (isRecord(item.tileRenderer)) {
-      const tr = item.tileRenderer;
+    if (isRecord(item['tileRenderer'])) {
+      const tr = item['tileRenderer'];
       if (!allowInject) {
-        stripInlinePreviewCommands(tr.onFocusCommand);
+        stripInlinePreviewCommands(tr['onFocusCommand']);
         continue;
       }
       injectPreviewIfMissing(
-        findAndTuneFocusPlayback(tr.onFocusCommand),
-        tr.onSelectCommand,
-        tr.onFocusCommand,
+        findAndTuneFocusPlayback(tr['onFocusCommand']),
+        tr['onSelectCommand'],
+        tr['onFocusCommand'],
         (cmd) => {
-          tr.onFocusCommand = cmd;
+          tr['onFocusCommand'] = cmd;
         }
       );
     }

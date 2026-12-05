@@ -64,8 +64,8 @@ function readLongPressCommand(item: FeedItem): unknown {
 
 /** First `watchEndpoint` found anywhere in the item's commands. */
 function findWatchEndpoint(node: unknown): WatchEndpoint | null {
-  const found = findCommand(node, (n) => isRecord(n.watchEndpoint));
-  return found ? (found.watchEndpoint as WatchEndpoint) : null;
+  const found = findCommand(node, (n) => isRecord(n['watchEndpoint']));
+  return found ? (found['watchEndpoint'] as WatchEndpoint) : null;
 }
 
 /** The service- or navigation-item renderer behind one menu item, whichever shape YouTube shipped. */
@@ -75,19 +75,19 @@ function getMenuItemRenderer(menuItem: Record<string, unknown>): Record<string, 
 
 function readMenuItemText(menuItem: Record<string, unknown>): string {
   const renderer = getMenuItemRenderer(menuItem);
-  return readFormattedText(renderer?.text).trim();
+  return readFormattedText(renderer?['text']).trim();
 }
 
 function setMenuItemText(menuItem: Record<string, unknown>, newText: string): void {
   const renderer = getMenuItemRenderer(menuItem);
-  if (!renderer || !isRecord(renderer.text)) return;
+  if (!renderer || !isRecord(renderer['text'])) return;
 
-  if (Array.isArray(renderer.text.runs)) {
-    renderer.text.runs = [{ text: newText }];
-  } else if ('simpleText' in renderer.text) {
-    renderer.text.simpleText = newText;
+  if (Array.isArray(renderer['text']['runs'])) {
+    renderer['text']['runs'] = [{ text: newText }];
+  } else if ('simpleText' in renderer['text']) {
+    renderer['text']['simpleText'] = newText;
   } else {
-    renderer.text = { runs: [{ text: newText }] };
+    renderer['text'] = { runs: [{ text: newText }] };
   }
 }
 
@@ -102,10 +102,10 @@ function normalizeMenuItemText(menuItem: Record<string, unknown>): void {
 
 function shouldRemoveLongPressMenuItem(menuItem: Record<string, unknown>): boolean {
   const navEp = readRecordPath(menuItem, 'menuNavigationItemRenderer', 'navigationEndpoint');
-  if (navEp?.addToPlaylistEndpoint) return true;
+  if (navEp?['addToPlaylistEndpoint']) return true;
 
   const service = readRecordPath(menuItem, 'menuServiceItemRenderer');
-  if (getCustomActionName(service?.serviceEndpoint) === 'ADD_TO_QUEUE') return true;
+  if (getCustomActionName(service?['serviceEndpoint']) === 'ADD_TO_QUEUE') return true;
 
   const label = readMenuItemText(menuItem).toLowerCase();
   return label === 'save to playlist' || label === 'add to queue';
@@ -114,9 +114,9 @@ function shouldRemoveLongPressMenuItem(menuItem: Record<string, unknown>): boole
 /** The feedback panel (id + params) behind the item's long-press engagement panel, if any. */
 function getFeedbackPanel(item: FeedItem): { panelId: string; params: string } | null {
   const onLongPress = readLongPressCommand(item);
-  const found = findCommand(onLongPress, (n) => isRecord(n.showEngagementPanelEndpoint));
+  const found = findCommand(onLongPress, (n) => isRecord(n['showEngagementPanelEndpoint']));
   const endpoint = found
-    ? (found.showEngagementPanelEndpoint as InnertubeCommand['showEngagementPanelEndpoint'])
+    ? (found['showEngagementPanelEndpoint'] as InnertubeCommand['showEngagementPanelEndpoint'])
     : null;
   if (endpoint?.identifier?.tag && endpoint?.globalConfiguration?.params) {
     return {
@@ -129,8 +129,8 @@ function getFeedbackPanel(item: FeedItem): { panelId: string; params: string } |
 
 function menuHasFeedbackItems(menuItems: readonly Record<string, unknown>[]): boolean {
   return menuItems.some((menuItem) => {
-    const serviceEp = readRecordPath(menuItem, 'menuServiceItemRenderer')?.serviceEndpoint;
-    const navEp = readRecordPath(menuItem, 'menuNavigationItemRenderer')?.navigationEndpoint;
+    const serviceEp = readRecordPath(menuItem, 'menuServiceItemRenderer')?['serviceEndpoint'];
+    const navEp = readRecordPath(menuItem, 'menuNavigationItemRenderer')?['navigationEndpoint'];
     const act = getCustomActionName(serviceEp);
     return (
       act === 'NOT_INTERESTED' ||
@@ -196,7 +196,7 @@ export function addLongPress(items: FeedItem[]): void {
       const onLongPress = readLongPressCommand(item);
       let hasShowMenuCmd = false;
       walkCommands(onLongPress, (n) => {
-        if (n.showMenuCommand) {
+        if (n['showMenuCommand']) {
           hasShowMenuCmd = true;
           return true;
         }

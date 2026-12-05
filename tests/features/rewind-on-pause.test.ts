@@ -20,8 +20,8 @@ describe('computeRewindTime', () => {
 describe('installRewindOnPause Watch session lifecycle', () => {
   test('attaches play/seeking only during an active pause and cleans up on resume, manual seek, or exit', () => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
     const prevDateNow = Date.now;
 
     const winListeners = new Map<string, Set<(ev: unknown) => void>>();
@@ -70,11 +70,11 @@ describe('installRewindOnPause Watch session lifecycle', () => {
     };
 
     const fakeLocation = { hash: '#/', search: '' };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: (ev: unknown) => void) => addTo(winListeners, type, fn),
     };
-    globals.document = {
+    globals['document'] = {
       querySelector: (sel: string) => (sel === 'video' ? videoEl : null),
     };
 
@@ -173,8 +173,8 @@ describe('installRewindOnPause Watch session lifecycle', () => {
     } finally {
       uninstallRewind();
       Date.now = prevDateNow;
-      globals.window = prevWindow;
-      globals.document = prevDocument;
+      globals['window'] = prevWindow;
+      globals['document'] = prevDocument;
     }
   });
 });

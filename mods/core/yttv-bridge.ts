@@ -20,8 +20,8 @@ function getYttvServicesMap(): Map<string, unknown> | null {
   // No cache: the scan is over a handful of entries, and a cached Map goes
   // silently stale if YouTube replaces entry.mappings on the same _yttv.
   for (const entry of Object.values(yttv)) {
-    if (isObjectLike(entry) && entry.mappings instanceof Map) {
-      return entry.mappings as Map<string, unknown>;
+    if (isObjectLike(entry) && entry['mappings'] instanceof Map) {
+      return entry['mappings'] as Map<string, unknown>;
     }
   }
   return null;
@@ -33,7 +33,7 @@ function getYttvServicesMap(): Map<string, unknown> | null {
  */
 export function getKabukiInnerTubeClient(): KabukiInnerTubeClient | null {
   const client = getYttvServicesMap()?.get('KabukiInnerTubeClient');
-  if (isObjectLike(client) && typeof client.fetch === 'function') {
+  if (isObjectLike(client) && typeof client['fetch'] === 'function') {
     return client as unknown as KabukiInnerTubeClient;
   }
   return null;
@@ -45,7 +45,7 @@ export function getKabukiInnerTubeClient(): KabukiInnerTubeClient | null {
  */
 export function getCurrentIdentityService(): CurrentIdentityService | null {
   const service = getYttvServicesMap()?.get('CurrentIdentityService');
-  if (isObjectLike(service) && typeof service.get === 'function') {
+  if (isObjectLike(service) && typeof service['get'] === 'function') {
     return service as unknown as CurrentIdentityService;
   }
   return null;
@@ -59,7 +59,7 @@ export function findResolveCommandHost(): YttvResolveCommandHost | null {
   const yttv = typeof window !== 'undefined' ? window._yttv : undefined;
   if (!yttv) return null;
   for (const entry of Object.values(yttv)) {
-    if (isObjectLike(entry) && isObjectLike(entry.instance) && typeof entry.instance.resolveCommand === 'function') {
+    if (isObjectLike(entry) && isObjectLike(entry['instance']) && typeof entry['instance']['resolveCommand'] === 'function') {
       return entry as unknown as YttvResolveCommandHost;
     }
   }

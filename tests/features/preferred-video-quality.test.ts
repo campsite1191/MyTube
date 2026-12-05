@@ -134,22 +134,22 @@ describe('extractShortsVideoIdFromRoute', () => {
 describe('getActiveShortsVideoId', () => {
   test('reads Shorts ids from the hash, falls back to the pathname, and tolerates a missing location', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
+    const prevWindow = globals['window'];
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
     });
 
-    globals.window = { location: { hash: '#/shorts/abc123', pathname: '' } };
+    globals['window'] = { location: { hash: '#/shorts/abc123', pathname: '' } };
     assert.equal(getActiveShortsVideoId(), 'abc123');
-    globals.window = { location: { hash: '', pathname: '/shorts/def456' } };
+    globals['window'] = { location: { hash: '', pathname: '/shorts/def456' } };
     assert.equal(getActiveShortsVideoId(), 'def456');
-    globals.window = { location: { hash: '#/watch?v=x', pathname: '' } };
+    globals['window'] = { location: { hash: '#/watch?v=x', pathname: '' } };
     assert.equal(getActiveShortsVideoId(), null);
-    globals.window = {};
+    globals['window'] = {};
     assert.equal(getActiveShortsVideoId(), null);
-    delete globals.window;
+    delete globals['window'];
     assert.equal(getActiveShortsVideoId(), null);
   });
 });
@@ -205,15 +205,15 @@ describe('selectPlaybackQuality', () => {
 describe('seedPreferredQualityStorage', () => {
   test('seeds missing, expired, or lower yt-player-quality entries to 2160p without overwriting valid >=2160p entries', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevStorage = globals.localStorage;
+    const prevStorage = globals['localStorage'];
     const store = new Map<string, string>();
 
     t.after(() => {
-      if (prevStorage === undefined) delete globals.localStorage;
-      else globals.localStorage = prevStorage;
+      if (prevStorage === undefined) delete globals['localStorage'];
+      else globals['localStorage'] = prevStorage;
     });
 
-    globals.localStorage = {
+    globals['localStorage'] = {
       getItem: (key: string) => store.get(key) ?? null,
       setItem: (key: string, value: string) => {
         store.set(key, value);
@@ -277,9 +277,9 @@ describe('seedPreferredQualityStorage', () => {
       },
     });
     assert.equal(seedPreferredQualityStorage(), false);
-    delete globals.localStorage;
+    delete globals['localStorage'];
 
-    globals.localStorage = {
+    globals['localStorage'] = {
       getItem: () => null,
       setItem: () => {
         throw new Error('QuotaExceededError');
@@ -292,18 +292,18 @@ describe('seedPreferredQualityStorage', () => {
 describe('seedPreferredAudioStorage', () => {
   test('seeds missing, expired, or invalid yt-player-drc-pref entries to 0 without overwriting valid 0/1 entries', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevStorage = globals.localStorage;
+    const prevStorage = globals['localStorage'];
     const store = new Map<string, string>();
 
     t.after(() => {
-      if (prevStorage === undefined) delete globals.localStorage;
-      else globals.localStorage = prevStorage;
+      if (prevStorage === undefined) delete globals['localStorage'];
+      else globals['localStorage'] = prevStorage;
     });
 
-    delete globals.localStorage;
+    delete globals['localStorage'];
     assert.equal(seedPreferredAudioStorage(), false);
 
-    globals.localStorage = {
+    globals['localStorage'] = {
       getItem: (key: string) => store.get(key) ?? null,
       setItem: (key: string, value: string) => {
         store.set(key, value);
@@ -339,7 +339,7 @@ describe('seedPreferredAudioStorage', () => {
       assert.equal((JSON.parse(store.get('yt-player-drc-pref') ?? '{}') as { data: string }).data, '0');
     }
 
-    globals.localStorage = {
+    globals['localStorage'] = {
       getItem: () => null,
       setItem: () => {
         throw new Error('QuotaExceededError');
@@ -449,30 +449,30 @@ describe('attachPreferredQualityController', () => {
 
   test('installPreferredVideoQuality seeds storage and locks quality once per Watch video and per Short', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevStorage = globals.localStorage;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevStorage = globals['localStorage'];
     const winListeners = new Map<string, Set<() => void>>();
     const store = new Map<string, string>();
     const fakeLocation = { hash: '#/', search: '', pathname: '' };
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevStorage === undefined) delete globals.localStorage;
-      else globals.localStorage = prevStorage;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevStorage === undefined) delete globals['localStorage'];
+      else globals['localStorage'] = prevStorage;
     });
 
     const mock = createMockMedia({ playerState: { isOrWillBePlaying: false } });
-    globals.localStorage = {
+    globals['localStorage'] = {
       getItem: (key: string) => store.get(key) ?? null,
       setItem: (key: string, value: string) => {
         store.set(key, value);
       },
     };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         let set = winListeners.get(type);
@@ -483,7 +483,7 @@ describe('attachPreferredQualityController', () => {
         set.add(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       querySelector: (selector: string) => (selector === '.html5-video-player' ? mock.player : null),
@@ -583,7 +583,7 @@ describe('attachPreferredQualityController', () => {
     uninstallPreferredQuality();
     assert.equal(mock.playerListenerCount(), 0);
 
-    delete globals.localStorage;
+    delete globals['localStorage'];
     assert.equal(seedPreferredQualityStorage(), false);
 
     const now = Date.now();
@@ -595,7 +595,7 @@ describe('attachPreferredQualityController', () => {
       JSON.stringify({ expiration: now + 10_000, creation: now, data: { quality: 'bad' } }),
     ]) {
       store.set('yt-player-quality', raw);
-      globals.localStorage = {
+      globals['localStorage'] = {
         getItem: (k: string) => store.get(k) ?? null,
         setItem: (k: string, v: string) => {
           store.set(k, v);

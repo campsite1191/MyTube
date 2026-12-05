@@ -55,8 +55,8 @@ export function patchPlaybackContextBody(rawBody: string): string | null {
   try {
     const body = rawJsonParse(rawBody);
     const contentCtx = readRecordPath(body, 'playbackContext', 'contentPlaybackContext');
-    if (!contentCtx || contentCtx.isInlinePlaybackNoAd) return null;
-    contentCtx.isInlinePlaybackNoAd = true;
+    if (!contentCtx || contentCtx['isInlinePlaybackNoAd']) return null;
+    contentCtx['isInlinePlaybackNoAd'] = true;
     return JSON.stringify(body);
   } catch (e) {
     console.error('[InnertubeInterceptor] Failed to patch request body:', e);
@@ -105,8 +105,8 @@ export function syncYttvPreviewAndJson(transformPayload: (payload: unknown) => u
     if (entry instanceof Map && entry.has('ENABLE_PREVIEWS_WITH_SOUND')) {
       entry.set('ENABLE_PREVIEWS_WITH_SOUND', true);
     }
-    if (isObjectLike(entry) && isObjectLike(entry.JSON) && typeof entry.JSON.parse === 'function') {
-      entry.JSON.parse = wrapJsonParseFn(entry.JSON.parse as typeof JSON.parse, transformPayload);
+    if (isObjectLike(entry) && isObjectLike(entry['JSON']) && typeof entry['JSON']['parse'] === 'function') {
+      entry['JSON']['parse'] = wrapJsonParseFn(entry['JSON']['parse'] as typeof JSON.parse, transformPayload);
     }
   }
 }
@@ -120,9 +120,9 @@ export function syncYttvPreviewAndJson(transformPayload: (payload: unknown) => u
 function restoreYttvJsonParsers(): void {
   if (typeof window === 'undefined' || !window._yttv) return;
   for (const entry of Object.values(window._yttv)) {
-    if (isObjectLike(entry) && isObjectLike(entry.JSON) && typeof entry.JSON.parse === 'function') {
-      const original = wrappedJsonParsers.get(entry.JSON.parse as typeof JSON.parse);
-      if (original !== undefined) entry.JSON.parse = original;
+    if (isObjectLike(entry) && isObjectLike(entry['JSON']) && typeof entry['JSON']['parse'] === 'function') {
+      const original = wrappedJsonParsers.get(entry['JSON']['parse'] as typeof JSON.parse);
+      if (original !== undefined) entry['JSON']['parse'] = original;
     }
   }
 }

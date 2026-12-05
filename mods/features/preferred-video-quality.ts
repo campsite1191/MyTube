@@ -63,9 +63,9 @@ function parseStoredEntry(raw: string | null, now: number): StoredEntry | null {
   try {
     const parsed: unknown = JSON.parse(raw);
     if (!isRecord(parsed)) return null;
-    if (typeof parsed.expiration !== 'number' || parsed.expiration <= now) return null;
-    if (typeof parsed.creation !== 'number') return null;
-    return { data: parsed.data, expiration: parsed.expiration, creation: parsed.creation };
+    if (typeof parsed['expiration'] !== 'number' || parsed['expiration'] <= now) return null;
+    if (typeof parsed['creation'] !== 'number') return null;
+    return { data: parsed['data'], expiration: parsed['expiration'], creation: parsed['creation'] };
   } catch {
     return null;
   }
@@ -90,7 +90,7 @@ function readStoredQualityHeight(raw: string | null, now: number): number | null
   if (!entry || entry.creation <= now - PLAYER_QUALITY_MAX_AGE_MS) return null;
   const payload = parseStoredPayload(entry);
   if (!isRecord(payload)) return null;
-  return typeof payload.quality === 'number' ? payload.quality : null;
+  return typeof payload['quality'] === 'number' ? payload['quality'] : null;
 }
 
 function readStoredDrcPref(raw: string | null, now: number): number | null {

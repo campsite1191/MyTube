@@ -397,7 +397,7 @@ describe('innertube-response synchronous transforms', () => {
       pivotContents[0] as { shelfRenderer?: { content?: { items?: Array<Record<string, unknown>> } } }
     )?.shelfRenderer?.content?.items;
     assert.equal(pivotItems?.length, 1);
-    assert.equal((pivotItems?.[0]?.tileRenderer as Record<string, unknown>)?.onFocusCommand, undefined);
+    assert.equal((pivotItems?.[0]?['tileRenderer'] as Record<string, unknown>)?['onFocusCommand'], undefined);
 
     assert.equal(payload.continuationContents.sectionListContinuation.contents.length, 1);
     assert.equal(payload.continuationContents.horizontalListContinuation.items.length, 1);
@@ -516,7 +516,7 @@ describe('innertube-response synchronous transforms', () => {
     transformInnertubeResponseSync(complexPayload);
     const navTabs =
       (
-        complexPayload.tvBrowseContent as {
+        complexPayload['tvBrowseContent'] as {
           tvSecondaryNavRenderer: {
             sections: Array<{ tvSecondaryNavSectionRenderer: { tabs: Array<{ tabRenderer: { title: string } }> } }>;
           };
@@ -528,12 +528,12 @@ describe('innertube-response synchronous transforms', () => {
     );
     assert.equal(
       'item' in
-        (complexPayload.onResponseReceivedCommand as { replaceEnclosingAction: Record<string, unknown> })
+        (complexPayload['onResponseReceivedCommand'] as { replaceEnclosingAction: Record<string, unknown> })
           .replaceEnclosingAction,
       false
     );
     const firstAction = (
-      complexPayload.onResponseReceivedActions as Array<{ replaceEnclosingAction: Record<string, unknown> }>
+      complexPayload['onResponseReceivedActions'] as Array<{ replaceEnclosingAction: Record<string, unknown> }>
     )[0];
     assert.equal(firstAction ? 'item' in firstAction.replaceEnclosingAction : true, false);
 
@@ -603,18 +603,18 @@ describe('innertube-response synchronous transforms', () => {
 
   test('gates inline preview injection off during active Watch/Shorts playback and on Watch/next continuations', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
 
     const fakeLocation = { hash: '#/watch?v=mainVid', search: '' };
-    globals.window = { location: fakeLocation };
-    globals.document = { body: { classList: { contains: () => false } } };
+    globals['window'] = { location: fakeLocation };
+    globals['document'] = { body: { classList: { contains: () => false } } };
 
     const makeTile = (
       videoId: string
@@ -760,11 +760,11 @@ describe('innertube-response synchronous transforms', () => {
 
     transformInnertubeResponseSync(edgePayload);
     transformInnertubeResponseSync({ tvBrowseContent: { sectionListRenderer: { contents: [] } } });
-    const actions = edgePayload.onResponseReceivedActions as Array<{
+    const actions = edgePayload['onResponseReceivedActions'] as Array<{
       replaceEnclosingAction?: Record<string, unknown>;
     }>;
     assert.equal('item' in (actions[2]?.replaceEnclosingAction ?? {}), false);
-    assert.ok(actions[3]?.replaceEnclosingAction?.item);
+    assert.ok(actions[3]?.replaceEnclosingAction?['item']);
 
     // Browse payloads do not invoke injectChapters on feed frameworkUpdates; videoDetails payloads do.
     let browseFwRead = false;
@@ -788,7 +788,7 @@ describe('innertube-response synchronous transforms', () => {
       },
     };
     transformInnertubeResponseSync(playerWithChapters);
-    assert.ok(playerWithChapters.frameworkUpdates);
+    assert.ok(playerWithChapters['frameworkUpdates']);
   });
 
   test('a throwing stage logs its name and does not stop later stages', () => {
@@ -813,8 +813,8 @@ describe('innertube-response synchronous transforms', () => {
       // disableAutoCaptions stage still ran.
       assert.equal(errors.length, 1);
       assert.ok(errors.some((args) => typeof args[0] === 'string' && args[0].includes('streamingFormats')));
-      const tracklist = (payload.captions as Record<string, Record<string, unknown>>).playerCaptionsTracklistRenderer;
-      assert.equal(tracklist?.captionsInitialState, 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED');
+      const tracklist = (payload['captions'] as Record<string, Record<string, unknown>>)['playerCaptionsTracklistRenderer'];
+      assert.equal(tracklist?['captionsInitialState'], 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED');
     } finally {
       console.error = origError;
     }
@@ -882,27 +882,27 @@ describe('innertube-response synchronous transforms', () => {
 
   test('stages still run (without timing) when performance is unavailable', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const origPerformance = globals.performance;
+    const origPerformance = globals['performance'];
     const origWarn = console.warn;
     const warnings: unknown[][] = [];
     console.warn = (...args: unknown[]) => {
       warnings.push(args);
     };
     t.after(() => {
-      if (origPerformance === undefined) delete globals.performance;
-      else globals.performance = origPerformance;
+      if (origPerformance === undefined) delete globals['performance'];
+      else globals['performance'] = origPerformance;
       console.warn = origWarn;
     });
 
     const payload = { contents: { sectionListRenderer: { contents: [] } } };
 
     // performance entirely absent (e.g. a vm sandbox without the API).
-    delete globals.performance;
+    delete globals['performance'];
     assert.equal(transformInnertubeResponseSync(payload), payload);
     assert.equal(warnings.length, 0);
 
     // performance present but without a now() function.
-    globals.performance = {};
+    globals['performance'] = {};
     const payload2 = { contents: { sectionListRenderer: { contents: [] } } };
     assert.equal(transformInnertubeResponseSync(payload2), payload2);
     assert.equal(warnings.length, 0);

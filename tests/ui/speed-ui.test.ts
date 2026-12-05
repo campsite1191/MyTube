@@ -22,8 +22,8 @@ interface ModalItem {
 describe('speed-ui', () => {
   test('setPlaybackSpeed validates 0.25x-3x range, avoids redundant writes, and speedSettings builds 12 options', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
 
     let rateWrites = 0;
     let playbackRateValue = 1;
@@ -40,7 +40,7 @@ describe('speed-ui', () => {
     };
 
     const resolvedCmds: unknown[] = [];
-    globals.window = {
+    globals['window'] = {
       location: { hash: '#/', search: '' },
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -55,16 +55,16 @@ describe('speed-ui', () => {
         },
       },
     };
-    globals.document = {
+    globals['document'] = {
       querySelector: (sel: string) => (sel === 'video' ? fakeVideo : null),
     };
 
     t.after(() => {
       setPlaybackSpeed(1);
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
 
     // Rejects invalid or >3x speeds
@@ -143,8 +143,8 @@ describe('speed-ui', () => {
 
   test('getActivePlaybackSpeed and formatPlaybackSpeedLabel reflect the active video without carryover', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
 
     let playbackRateValue = 1;
     const fakeVideo = {
@@ -157,7 +157,7 @@ describe('speed-ui', () => {
     };
 
     const resolvedCmds: unknown[] = [];
-    globals.window = {
+    globals['window'] = {
       location: { hash: '#/watch?v=speedVid1', search: '' },
       addEventListener: () => {},
       removeEventListener: () => {},
@@ -172,15 +172,15 @@ describe('speed-ui', () => {
         },
       },
     };
-    globals.document = {
+    globals['document'] = {
       querySelector: (sel: string) => (sel === 'video' ? fakeVideo : null),
     };
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
     });
 
     assert.equal(getActivePlaybackSpeed(), 1);
@@ -227,7 +227,7 @@ describe('speed-ui', () => {
 
     // Missing video element falls back cleanly to Normal (1x)
     const subtitleEl = { isConnected: true, textContent: 'Normal' };
-    globals.document = {
+    globals['document'] = {
       activeElement: {
         querySelector: (sel: string) => (sel.includes('yt-formatted-string + div') ? subtitleEl : null),
       },
@@ -242,7 +242,7 @@ describe('speed-ui', () => {
     assert.equal(subtitleEl.textContent, '1.5x');
     assert.equal(formatPlaybackSpeedLabel(Number.NaN), 'Normal');
 
-    delete globals.document;
+    delete globals['document'];
     assert.doesNotThrow(() => speedSettings());
   });
 });

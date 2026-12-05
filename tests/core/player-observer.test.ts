@@ -6,19 +6,19 @@ import { onPlayer } from '../../mods/core/player-observer.ts';
 describe('player-observer document-start guard', () => {
   test('defers MutationObserver until DOMContentLoaded when body and documentElement are null', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevDocument = globals['document'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
 
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
 
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     let domContentLoadedCb: (() => void) | undefined;
@@ -27,12 +27,12 @@ describe('player-observer document-start guard', () => {
     const observedTargets: unknown[] = [];
     let disconnected = 0;
 
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       cb();
       return 1;
     };
 
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       observe(target: unknown): void {
         observedTargets.push(target);
       }
@@ -49,7 +49,7 @@ describe('player-observer document-start guard', () => {
         if (event === 'DOMContentLoaded') domContentLoadedCb = cb;
       },
     };
-    globals.document = fakeDoc;
+    globals['document'] = fakeDoc;
 
     let receivedPlayer: unknown = null;
     onPlayer((player) => {
@@ -64,7 +64,7 @@ describe('player-observer document-start guard', () => {
 
     // Simulate DOM ready with player element present.
     const fakeBody = { nodeName: 'BODY' };
-    fakeDoc.body = fakeBody;
+    fakeDoc['body'] = fakeBody;
     playerReady = true;
     domContentLoadedCb?.();
 
@@ -88,17 +88,17 @@ describe('player-observer document-start guard', () => {
 
   test('supports AbortSignal cancellation, deferred onVideo queues, setTimeout fallback, and waiter error isolation', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevMutationObserver = globals.MutationObserver;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevDocument = globals['document'];
+    const prevMutationObserver = globals['MutationObserver'];
+    const prevRaf = globals['requestAnimationFrame'];
 
     t.after(() => {
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     let observerCallback: (() => void) | null = null;
@@ -107,8 +107,8 @@ describe('player-observer document-start guard', () => {
     let videoReady = false;
     const fakeVideo = { nodeName: 'VIDEO' };
 
-    delete globals.requestAnimationFrame;
-    globals.MutationObserver = class {
+    delete globals['requestAnimationFrame'];
+    globals['MutationObserver'] = class {
       constructor(cb: () => void) {
         observerCallback = cb;
       }
@@ -117,7 +117,7 @@ describe('player-observer document-start guard', () => {
         disconnectCalls++;
       }
     };
-    globals.document = {
+    globals['document'] = {
       body: { nodeName: 'BODY' },
       documentElement: { nodeName: 'HTML' },
       querySelector: (sel: string) => (sel === 'video' && videoReady ? fakeVideo : null),

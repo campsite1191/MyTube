@@ -130,18 +130,18 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
             'results',
             'results'
           );
-          const items = Array.isArray(innerResults?.contents) ? innerResults.contents : undefined;
+          const items = Array.isArray(innerResults?['contents']) ? innerResults['contents'] : undefined;
           if (!items) return;
 
           for (const section of items) {
             const sectionRenderer = readRecordPath(section, 'itemSectionRenderer');
-            const sectionContents = Array.isArray(sectionRenderer?.contents) ? sectionRenderer.contents : undefined;
+            const sectionContents = Array.isArray(sectionRenderer?['contents']) ? sectionRenderer['contents'] : undefined;
             const metadataEntry = sectionContents?.find(
-              (item) => isRecord(item) && isRecord(item.videoMetadataRenderer)
+              (item) => isRecord(item) && isRecord(item['videoMetadataRenderer'])
             );
             const ownerRenderer = readRecordPath(metadataEntry, 'videoMetadataRenderer', 'owner', 'videoOwnerRenderer');
-            if (ownerRenderer?.navigationEndpoint) {
-              dispatchYttvCommand(ownerRenderer.navigationEndpoint);
+            if (ownerRenderer?['navigationEndpoint']) {
+              dispatchYttvCommand(ownerRenderer['navigationEndpoint']);
               return;
             }
           }
@@ -173,7 +173,7 @@ const MAX_FEEDBACK_TOKEN_DEPTH = 12;
 export function findFeedbackToken(obj: unknown, depth = 0): string | null {
   if (!obj || typeof obj !== 'object' || depth > MAX_FEEDBACK_TOKEN_DEPTH) return null;
   const record = obj as Record<string, unknown>;
-  if (typeof record.feedbackToken === 'string') return record.feedbackToken;
+  if (typeof record['feedbackToken'] === 'string') return record['feedbackToken'];
   for (const value of Object.values(record)) {
     const token = findFeedbackToken(value, depth + 1);
     if (token) return token;
@@ -205,12 +205,12 @@ async function fetchInnertube(path: string, payload: Record<string, unknown>): P
 export async function getFeedbackPanelTokens(panelId: string, params: string): Promise<string[]> {
   const response = await fetchInnertube('/youtubei/v1/get_panel', { panelId, params });
   const listVm = readRecordPath(response, 'content', 'engagementPanelSectionListRenderer', 'content', 'listViewModel');
-  const listItems = listVm?.listItems;
+  const listItems = listVm?['listItems'];
   if (!Array.isArray(listItems)) return [];
   const tokens: string[] = [];
   for (const item of listItems) {
     if (!isRecord(item)) continue;
-    const token = findFeedbackToken(item.listItemViewModel);
+    const token = findFeedbackToken(item['listItemViewModel']);
     if (token) tokens.push(token);
   }
   return tokens;

@@ -28,19 +28,19 @@ describe('shorts-tile-dom', () => {
 
   test('updateMountedTileDom batches labels into one requestAnimationFrame and writes them into the tiles', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevDocument = globals['document'];
+    const prevRaf = globals['requestAnimationFrame'];
     t.after(() => {
       abortPendingTileDomLabels();
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     let rafCalls = 0;
     const capturedFlushes: Array<() => void> = [];
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       rafCalls++;
       capturedFlushes.push(cb);
       return rafCalls;
@@ -63,7 +63,7 @@ describe('shorts-tile-dom', () => {
       closest: (sel: string) => (sel === SHORT_CARD_SELECTOR ? tileB : null),
     };
     let scanCount = 0;
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: (sel: string) => {
         scanCount++;
         const found: unknown[] = [];
@@ -93,19 +93,19 @@ describe('shorts-tile-dom', () => {
 
   test('abortPendingTileDomLabels drops queued labels and lets later flushes schedule again', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevDocument = globals['document'];
+    const prevRaf = globals['requestAnimationFrame'];
     t.after(() => {
       abortPendingTileDomLabels();
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     let rafCalls = 0;
     const capturedFlushes: Array<() => void> = [];
-    globals.requestAnimationFrame = (cb: () => void) => {
+    globals['requestAnimationFrame'] = (cb: () => void) => {
       rafCalls++;
       capturedFlushes.push(cb);
       return rafCalls;
@@ -120,7 +120,7 @@ describe('shorts-tile-dom', () => {
       closest: (sel: string) => (sel === SHORT_CARD_SELECTOR ? tileA : null),
     };
     let scanCount = 0;
-    globals.document = {
+    globals['document'] = {
       querySelectorAll: (sel: string) => {
         scanCount++;
         return sel.includes('/tileDomA001/') ? [thumbA] : [];
@@ -143,22 +143,22 @@ describe('shorts-tile-dom', () => {
 
   test('a flush with no document or no querySelectorAll drops labels without throwing', (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevDocument = globals.document;
-    const prevRaf = globals.requestAnimationFrame;
+    const prevDocument = globals['document'];
+    const prevRaf = globals['requestAnimationFrame'];
     t.after(() => {
       abortPendingTileDomLabels();
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      if (prevRaf === undefined) delete globals.requestAnimationFrame;
-      else globals.requestAnimationFrame = prevRaf;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevRaf === undefined) delete globals['requestAnimationFrame'];
+      else globals['requestAnimationFrame'] = prevRaf;
     });
 
     // No requestAnimationFrame: the flush runs synchronously.
-    delete globals.requestAnimationFrame;
-    delete globals.document;
+    delete globals['requestAnimationFrame'];
+    delete globals['document'];
     assert.doesNotThrow(() => updateMountedTileDom('tileDomA001', '1.2M views • 1 day ago'));
 
-    globals.document = {};
+    globals['document'] = {};
     assert.doesNotThrow(() => updateMountedTileDom('tileDomA001', '1.2M views • 1 day ago'));
   });
 });

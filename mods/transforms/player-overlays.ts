@@ -25,17 +25,17 @@ export function transformPlayerOverlays(r: Record<string, unknown>): void {
   const overlayRenderer = readRecordPath(r, 'playerOverlays', 'playerOverlayRenderer');
   if (!overlayRenderer) return;
 
-  if (Array.isArray(overlayRenderer.timelyActionRenderers)) {
-    overlayRenderer.timelyActionRenderers = overlayRenderer.timelyActionRenderers.filter((a) => {
+  if (Array.isArray(overlayRenderer['timelyActionRenderers'])) {
+    overlayRenderer['timelyActionRenderers'] = overlayRenderer['timelyActionRenderers'].filter((a) => {
       const inner = readRecordPath(a, 'timelyActionRenderer');
-      return inner?.type !== 'TIMELY_ACTION_TYPE_SHOPPING' && inner?.type !== 'TIMELY_ACTION_TYPE_NFL_WATERMARK';
+      return inner?['type'] !== 'TIMELY_ACTION_TYPE_SHOPPING' && inner?['type'] !== 'TIMELY_ACTION_TYPE_NFL_WATERMARK';
     });
   } else {
     // Ensure the array exists: SponsorBlock appends to it below.
-    overlayRenderer.timelyActionRenderers = [];
+    overlayRenderer['timelyActionRenderers'] = [];
   }
 
-  const target = overlayRenderer.timelyActionRenderers as unknown[];
+  const target = overlayRenderer['timelyActionRenderers'] as unknown[];
   onSponsorBlockSegmentsReady(extractPayloadVideoId(r), (segments, isLateAsync) => {
     const beforeCount = target.length;
     appendSponsorBlockTimelyActions(target, segments);
@@ -65,7 +65,7 @@ export function recordTransportLikeCount(r: Record<string, unknown>): void {
       const lr = readRecordPath(item, 'button', 'likeButtonRenderer') ?? readRecordPath(item, 'likeButtonRenderer');
       if (!lr) continue;
       // The count field name changes with the like state; try each in turn.
-      const text = readFormattedText(lr.likeCountText ?? lr.likeCountWithLikeText ?? lr.likeCountWithUnlikeText);
+      const text = readFormattedText(lr['likeCountText'] ?? lr['likeCountWithLikeText'] ?? lr['likeCountWithUnlikeText']);
       const normalized = normalizeVoteCount(text);
       if (normalized) {
         setWatchLikeCount(videoId, normalized);

@@ -54,7 +54,7 @@ describe('computeSegmentBarGeometry', () => {
     assert.deepEqual(computeSegmentBarGeometry(sponsor, 120), {
       leftPercent: 25,
       widthPercent: 25,
-      color: BAR_TYPES.sponsor?.color ?? '#00d400',
+      color: BAR_TYPES['sponsor']?.color ?? '#00d400',
       opacity: '0.7',
     });
 
@@ -96,15 +96,15 @@ describe('computeSegmentBarGeometry', () => {
 describe('fetchSponsorBlockSegments', () => {
   test('requests actionTypes=["skip","poi"] for enabled categories and skips fetch when empty', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevFetch = globals.fetch;
+    const prevFetch = globals['fetch'];
     const requestedUrls: string[] = [];
     let status = 200;
 
     t.after(() => {
-      globals.fetch = prevFetch;
+      globals['fetch'] = prevFetch;
     });
 
-    globals.fetch = (async (input: unknown): Promise<Response> => {
+    globals['fetch'] = (async (input: unknown): Promise<Response> => {
       requestedUrls.push(String(input));
       if (status !== 200) return new Response(null, { status });
       return new Response(
@@ -151,12 +151,12 @@ describe('fetchSponsorBlockSegments', () => {
 
   test('[M2] fetchSponsorBlockSegments drops non-record entries and malformed segments instead of trusting them', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevFetch = globals.fetch;
+    const prevFetch = globals['fetch'];
     t.after(() => {
-      globals.fetch = prevFetch;
+      globals['fetch'] = prevFetch;
     });
 
-    globals.fetch = (async () =>
+    globals['fetch'] = (async () =>
       new Response(
         JSON.stringify([
           null,
@@ -184,46 +184,46 @@ describe('fetchSponsorBlockSegments', () => {
     assert.equal(loaded[0]?.actionType, 'skip');
 
     // A non-array `segments` field yields [] instead of a TypeError mid-render.
-    globals.fetch = (async () =>
+    globals['fetch'] = (async () =>
       new Response(JSON.stringify([{ videoID: 'm2Vid2', segments: 'oops' }]), { status: 200 })) as typeof fetch;
     assert.deepEqual(await fetchSponsorBlockSegments('m2Vid2'), []);
   });
 
   test('installSponsorBlock injects timely actions and highlight button even when /next parses before SponsorBlock responds', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const fakeLocation = { hash: '#/', search: '' };
     let resolveFetch: ((resp: Response) => void) | undefined;
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       observe(): void {}
       disconnect(): void {}
     };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -249,7 +249,7 @@ describe('fetchSponsorBlockSegments', () => {
       duration: 200,
       addEventListener: () => {},
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
@@ -275,7 +275,7 @@ describe('fetchSponsorBlockSegments', () => {
         return null;
       },
     };
-    globals.fetch = (() =>
+    globals['fetch'] = (() =>
       new Promise<Response>((resolve) => {
         resolveFetch = resolve;
       })) as typeof fetch;
@@ -302,10 +302,10 @@ describe('fetchSponsorBlockSegments', () => {
     transformPlayerOverlays(nextPayload);
     transformTransportControls(nextPayload);
 
-    const timelyList = (nextPayload.playerOverlays as { playerOverlayRenderer: { timelyActionRenderers: unknown[] } })
+    const timelyList = (nextPayload['playerOverlays'] as { playerOverlayRenderer: { timelyActionRenderers: unknown[] } })
       .playerOverlayRenderer.timelyActionRenderers;
     const promotedList = (
-      nextPayload.transportControls as { transportControlsRenderer: { promotedActions: unknown[] } }
+      nextPayload['transportControls'] as { transportControlsRenderer: { promotedActions: unknown[] } }
     ).transportControlsRenderer.promotedActions;
     assert.equal(timelyList.length, 0);
     assert.equal(promotedList.length, 0);
@@ -345,39 +345,39 @@ describe('fetchSponsorBlockSegments', () => {
 
   test('installSponsorBlock fetches segments and draws bars for each Short, bars only', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const fakeLocation = { hash: '#/', search: '', pathname: '/' };
     const fetchCalls: Array<{ url: string; resolve: (resp: Response) => void }> = [];
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       observe(): void {}
       disconnect(): void {}
     };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -403,7 +403,7 @@ describe('fetchSponsorBlockSegments', () => {
       duration: 60,
       addEventListener: () => {},
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
@@ -429,7 +429,7 @@ describe('fetchSponsorBlockSegments', () => {
         return null;
       },
     };
-    globals.fetch = ((url: unknown) =>
+    globals['fetch'] = ((url: unknown) =>
       new Promise<Response>((resolve) => {
         fetchCalls.push({ url: String(url), resolve });
       })) as typeof fetch;
@@ -506,11 +506,11 @@ describe('fetchSponsorBlockSegments', () => {
 
   test('auto-skips sponsor/intro/outro/interaction/selfpromo on timeupdate, never skips POI', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const videoListeners = new Map<string, Set<() => void>>();
@@ -519,28 +519,28 @@ describe('fetchSponsorBlockSegments', () => {
     let currentTime = 0;
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       observe(): void {}
       disconnect(): void {}
     };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -578,7 +578,7 @@ describe('fetchSponsorBlockSegments', () => {
         opts?.signal?.addEventListener('abort', () => set.delete(fn), { once: true });
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
@@ -604,7 +604,7 @@ describe('fetchSponsorBlockSegments', () => {
         return null;
       },
     };
-    globals.fetch = ((url: unknown) =>
+    globals['fetch'] = ((url: unknown) =>
       new Promise<Response>((resolve) => {
         fetchCalls.push({ url: String(url), resolve });
       })) as typeof fetch;
@@ -678,11 +678,11 @@ describe('fetchSponsorBlockSegments', () => {
 
   test('handles A->B /next-before-hashchange race, durationchange bar rescaling, host re-attach, waitingForTrack, and errors', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const videoListeners = new Map<string, Set<() => void>>();
@@ -738,24 +738,24 @@ describe('fetchSponsorBlockSegments', () => {
     };
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly cb: (m: unknown[]) => void;
       constructor(cb: (m: unknown[]) => void) {
         this.cb = cb;
@@ -765,7 +765,7 @@ describe('fetchSponsorBlockSegments', () => {
       }
       disconnect(): void {}
     };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -776,7 +776,7 @@ describe('fetchSponsorBlockSegments', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
@@ -813,7 +813,7 @@ describe('fetchSponsorBlockSegments', () => {
     const resolvers = new Map<string, (resp: Response) => void>();
     let rejectNext = false;
     let abortMidDigest = false;
-    globals.fetch = ((url: unknown, init?: { signal?: AbortSignal }) => {
+    globals['fetch'] = ((url: unknown, init?: { signal?: AbortSignal }) => {
       if (rejectNext) {
         rejectNext = false;
         return Promise.reject(new Error('network down'));
@@ -847,7 +847,7 @@ describe('fetchSponsorBlockSegments', () => {
     });
 
     // Switch to raceVidB with body=null to cover document.documentElement observer fallback.
-    (globals.document as { body: unknown }).body = null;
+    (globals['document'] as { body: unknown }).body = null;
     fakeLocation.hash = '#/watch?v=raceVidB';
     for (const fn of winListeners.get('hashchange') ?? []) fn();
 
@@ -880,11 +880,11 @@ describe('fetchSponsorBlockSegments', () => {
     mountTrack = true;
     for (const obs of observers.filter(
       (o) =>
-        o.target === globals.document || o.target === (globals.document as { documentElement: unknown }).documentElement
+        o.target === globals['document'] || o.target === (globals['document'] as { documentElement: unknown }).documentElement
     )) {
       obs.cb([]);
     }
-    (globals.document as { body: unknown }).body = {};
+    (globals['document'] as { body: unknown }).body = {};
     assert.equal(appendedOverlays.length, 1);
     const overlay = appendedOverlays[0];
     assert.ok(overlay);
@@ -910,7 +910,7 @@ describe('fetchSponsorBlockSegments', () => {
     barVisible = 'false';
     hostObs.cb([{ removedNodes: [] }]);
     hostObs.cb([{ removedNodes: [] }]);
-    assert.equal(overlay.style.display, 'none');
+    assert.equal(overlay.style['display'], 'none');
     mountTrack = true;
     trackRect = { left: 10, top: 5, width: 800, height: 8 };
     hostRect = { left: 0, top: 0, width: 1000, height: 20 };
@@ -946,7 +946,7 @@ describe('fetchSponsorBlockSegments', () => {
       assert.equal(warnCount, 1);
 
       let abortDispatched = false;
-      globals.fetch = (async () => {
+      globals['fetch'] = (async () => {
         abortDispatched = true;
         throw new DOMException('aborted', 'AbortError');
       }) as typeof fetch;
@@ -956,9 +956,9 @@ describe('fetchSponsorBlockSegments', () => {
       await new Promise<void>((r) => setImmediate(r));
       assert.equal(warnCount, 1);
 
-      globals.fetch = (async () => new Response('null', { status: 200 })) as typeof fetch;
+      globals['fetch'] = (async () => new Response('null', { status: 200 })) as typeof fetch;
       assert.deepEqual(await fetchSponsorBlockSegments('nonArrayVid'), []);
-      globals.fetch = (async () =>
+      globals['fetch'] = (async () =>
         new Response(JSON.stringify([{ videoID: 'noSegs' }]), { status: 200 })) as typeof fetch;
       assert.deepEqual(await fetchSponsorBlockSegments('noSegs'), []);
 
@@ -985,11 +985,11 @@ describe('fetchSponsorBlockSegments', () => {
 
   test("A resolving first must not swallow B's queued listener (per-videoId buckets)", async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const fakeLocation = { hash: '#/', search: '' };
@@ -999,28 +999,28 @@ describe('fetchSponsorBlockSegments', () => {
     };
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       observe(): void {}
       disconnect(): void {}
     };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -1031,7 +1031,7 @@ describe('fetchSponsorBlockSegments', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
@@ -1047,7 +1047,7 @@ describe('fetchSponsorBlockSegments', () => {
     };
 
     const resolvers = new Map<string, (resp: Response) => void>();
-    globals.fetch = ((url: unknown) => {
+    globals['fetch'] = ((url: unknown) => {
       const key = String(url);
       return new Promise<Response>((resolve) => {
         resolvers.set(key, resolve);
@@ -1119,11 +1119,11 @@ describe('fetchSponsorBlockSegments', () => {
 
   test('[M2] getActiveSponsorBlockSegments(null) returns [], late SponsorBlock resolution dispatches live update after /next consumption, and progress-bar childList rebuild resyncs layout', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const observers: Array<{
@@ -1154,24 +1154,24 @@ describe('fetchSponsorBlockSegments', () => {
     };
 
     t.after(() => {
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     });
 
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       private readonly rec: {
         target: unknown;
         options?: MutationObserverInit;
@@ -1191,7 +1191,7 @@ describe('fetchSponsorBlockSegments', () => {
         this.rec.disconnected = true;
       }
     };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -1212,7 +1212,7 @@ describe('fetchSponsorBlockSegments', () => {
         },
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
@@ -1240,7 +1240,7 @@ describe('fetchSponsorBlockSegments', () => {
     };
 
     let resolveFetch: ((resp: Response) => void) | undefined;
-    globals.fetch = (() =>
+    globals['fetch'] = (() =>
       new Promise<Response>((resolve) => {
         resolveFetch = resolve;
       })) as typeof fetch;
@@ -1321,11 +1321,11 @@ describe('property: SponsorBlock per-videoId buckets', () => {
 
   async function runSponsorBlockSequence(ops: SbOp[]): Promise<void> {
     const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals.window;
-    const prevDocument = globals.document;
-    const prevFetch = globals.fetch;
-    const prevCssStyleSheet = globals.CSSStyleSheet;
-    const prevMutationObserver = globals.MutationObserver;
+    const prevWindow = globals['window'];
+    const prevDocument = globals['document'];
+    const prevFetch = globals['fetch'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    const prevMutationObserver = globals['MutationObserver'];
 
     const winListeners = new Map<string, Set<() => void>>();
     const fakeLocation = { hash: '#/', search: '' };
@@ -1337,17 +1337,17 @@ describe('property: SponsorBlock per-videoId buckets', () => {
     const resolvers = new Map<string, (resp: Response) => void>();
     let fetchCalls = 0;
 
-    globals.CSSStyleSheet = class {
+    globals['CSSStyleSheet'] = class {
       cssText = '';
       replaceSync(text: string): void {
         this.cssText = text;
       }
     };
-    globals.MutationObserver = class {
+    globals['MutationObserver'] = class {
       observe(): void {}
       disconnect(): void {}
     };
-    globals.window = {
+    globals['window'] = {
       location: fakeLocation,
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
@@ -1358,7 +1358,7 @@ describe('property: SponsorBlock per-videoId buckets', () => {
         winListeners.get(type)?.delete(fn);
       },
     };
-    globals.document = {
+    globals['document'] = {
       body: {},
       documentElement: {},
       adoptedStyleSheets: [],
@@ -1372,7 +1372,7 @@ describe('property: SponsorBlock per-videoId buckets', () => {
       }),
       querySelector: (sel: string) => (sel === 'video' ? videoEl : null),
     };
-    globals.fetch = ((url: unknown, init?: { signal?: AbortSignal }) => {
+    globals['fetch'] = ((url: unknown, init?: { signal?: AbortSignal }) => {
       fetchCalls++;
       const key = String(url);
       return new Promise<Response>((resolve, reject) => {
@@ -1520,15 +1520,15 @@ describe('property: SponsorBlock per-videoId buckets', () => {
       // Drain pending onVideo flushes while this run's fake document is still installed.
       await flushAsync();
       uninstallSponsorBlock();
-      if (prevWindow === undefined) delete globals.window;
-      else globals.window = prevWindow;
-      if (prevDocument === undefined) delete globals.document;
-      else globals.document = prevDocument;
-      globals.fetch = prevFetch;
-      if (prevCssStyleSheet === undefined) delete globals.CSSStyleSheet;
-      else globals.CSSStyleSheet = prevCssStyleSheet;
-      if (prevMutationObserver === undefined) delete globals.MutationObserver;
-      else globals.MutationObserver = prevMutationObserver;
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      globals['fetch'] = prevFetch;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
+      if (prevMutationObserver === undefined) delete globals['MutationObserver'];
+      else globals['MutationObserver'] = prevMutationObserver;
     }
   }
 
