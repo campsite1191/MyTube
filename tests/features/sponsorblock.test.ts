@@ -541,8 +541,16 @@ describe('fetchSponsorBlockSegments', () => {
       observe(): void {}
       disconnect(): void {}
     };
+    const toastCommands: unknown[] = [];
     globals['window'] = {
       location: fakeLocation,
+      _yttv: {
+        router: {
+          instance: {
+            resolveCommand: (command: unknown) => toastCommands.push(command),
+          },
+        },
+      },
       addEventListener: (type: string, fn: () => void) => {
         const set = winListeners.get(type) ?? new Set();
         set.add(fn);
@@ -642,15 +650,19 @@ describe('fetchSponsorBlockSegments', () => {
     currentTime = 10;
     fireTimeupdate();
     assert.equal(currentTime, 15, 'sponsor auto-skips to its end');
+    assert.equal(toastCommands.length, 1, 'auto-skip shows a toast');
+    assert.match(JSON.stringify(toastCommands[0]), /Skipped sponsored segment/);
 
     // Rewinding into the already-skipped segment must not skip it again.
     currentTime = 10;
     fireTimeupdate();
     assert.equal(currentTime, 10, 'rewound into a skipped segment, no re-skip');
+    assert.equal(toastCommands.length, 1, 'no toast without a skip');
 
     currentTime = 35;
     fireTimeupdate();
     assert.equal(currentTime, 40, 'interaction auto-skips to its end');
+    assert.match(JSON.stringify(toastCommands[1]), /Skipped interaction reminder/);
 
     currentTime = 2;
     fireTimeupdate();
@@ -671,6 +683,7 @@ describe('fetchSponsorBlockSegments', () => {
     currentTime = 56;
     fireTimeupdate();
     assert.equal(currentTime, 58, 'outro auto-skips to its end');
+    assert.match(JSON.stringify(toastCommands[2]), /Skipped outro/);
 
     currentTime = Number.NaN;
     fireTimeupdate();

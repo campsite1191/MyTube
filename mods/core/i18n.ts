@@ -32,6 +32,7 @@ export const EN_TRANSLATIONS = {
   'sponsorblock.segments.sponsor': 'sponsored segment',
   'sponsorblock.toasts.skip': 'Skip {{segment}}',
   'sponsorblock.toasts.skipToHighlight': 'Skip to highlight',
+  'sponsorblock.toasts.skipped': 'Skipped {{segment}}',
   'toasts.feedbackSent': 'Feedback sent.',
   'videoMenu.dontRecommendChannel': "Don't recommend channel",
   'videoMenu.goToChannel': 'Go to channel',

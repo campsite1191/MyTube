@@ -9,6 +9,7 @@ import { t } from '../core/i18n.ts';
 import { NOOP, observeDom, onAbort, onNavigation, onWatchSession } from '../core/lifecycle.ts';
 import { isPlayerBarVisible, observePlayerBar, onVideo, PLAYER_BAR_SELECTOR } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
+import { showToast } from '../core/yttv-bridge.ts';
 import { isRecord } from '../utils/type-guards.ts';
 import { getActiveShortsVideoId } from './preferred-video-quality.ts';
 import { isValidSegment } from './sponsorblock-segments.ts';
@@ -172,14 +173,10 @@ class SponsorBlockHandler {
   private autoSkipped = new Set<string>();
 
   /**
-   * Auto-skips segments in `AUTO_SKIP_CATEGORIES` when the playhead enters
-   * one: seeks straight to the segment end, so the viewer never sees a
-   * prompt for it. Only `skip` segments auto-skip; POI markers are points,
-   * not ranges. Runs on `timeupdate` while the video plays. Each segment
-   * skips at most once per video: after an auto-skip, rewinding back into
-   * that segment leaves the playhead alone — the viewer went back on
-   * purpose. The `now < end` check is what stops the seek from
-   * re-triggering itself: after the seek the playhead sits exactly at `end`.
+   * Auto-skips `AUTO_SKIP_CATEGORIES` segments when the playhead enters one:
+   * seeks to the end and toasts the category. Only `skip` segments apply
+   * (POI markers are points); each skips once per video, and the
+   * `now < end` check stops the seek re-triggering at `end`.
    */
   private checkAutoSkip(video: HTMLVideoElement): void {
     const now = video.currentTime;
@@ -192,6 +189,8 @@ class SponsorBlockHandler {
       if (now >= start && now < end) {
         this.autoSkipped.add(segment.UUID);
         video.currentTime = end;
+        const segmentName = t(`sponsorblock.segments.${segment.category}`);
+        showToast('SponsorBlock', t('sponsorblock.toasts.skipped', { segment: segmentName }));
         return;
       }
     }
