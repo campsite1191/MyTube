@@ -199,15 +199,22 @@ describe('Repository, CI workflow & module invariants', () => {
     assert.equal(hasStaticVersionCodeOnly, false, 'APK builds must not ship a static version_code = "1"');
   });
 
-  test('[M7] pinned cobalt SHA stays single-sourced: verify-patches.py owns the pin and workflows never mirror a divergent copy', () => {
+  test('[M7] upstream cobalt ref stays dynamic: verify-patches resolves 27.lts.stable HEAD and nothing defaults to a pinned SHA', () => {
     const verifyScript = fs.readFileSync(path.join(ROOT_DIR, 'scripts', 'verify-patches.py'), 'utf8');
-    const pinMatch = verifyScript.match(/^\s*default="([0-9a-f]{40})"/m);
-    assert.ok(pinMatch, 'verify-patches.py must default to a full 40-char pinned cobalt SHA');
-    const pinnedSha = pinMatch[1] ?? '';
+    assert.equal(
+      /^\s*default="[0-9a-f]{40}"/m.test(verifyScript),
+      false,
+      'verify-patches.py must not default to a hardcoded commit SHA'
+    );
+    assert.match(
+      verifyScript,
+      /ls-remote/,
+      'verify-patches.py must resolve the upstream HEAD at run time via git ls-remote'
+    );
 
     const workflowsDir = path.join(ROOT_DIR, '.github', 'workflows');
     const buildApkLines = fs.readFileSync(path.join(workflowsDir, 'build_apk.yml'), 'utf8').split('\n');
-    const keyIndex = buildApkLines.findIndex((line) => /^      cobalt_sha:$/.test(line));
+    const keyIndex = buildApkLines.findIndex((line) => /^ {6}cobalt_sha:$/.test(line));
     assert.ok(keyIndex >= 0, 'build_apk.yml must declare a cobalt_sha input');
     let workflowDefault = '';
     for (const line of buildApkLines.slice(keyIndex + 1)) {
@@ -218,16 +225,17 @@ describe('Repository, CI workflow & module invariants', () => {
         break;
       }
     }
-    assert.ok(
-      workflowDefault === '' || workflowDefault === pinnedSha,
-      `build_apk.yml cobalt_sha default "${workflowDefault}" must stay empty (resolved at runtime) or equal the pinned SHA ${pinnedSha}`
+    assert.equal(
+      workflowDefault,
+      '',
+      'build_apk.yml must resolve the cobalt ref at run time, never default to a pinned SHA'
     );
 
     const lintPatchesYml = fs.readFileSync(path.join(workflowsDir, 'lint_patches.yml'), 'utf8');
     assert.match(
       lintPatchesYml,
       /run: python3? scripts\/verify-patches\.py\s*$/m,
-      'lint_patches.yml must run verify-patches.py without overriding the pinned ref'
+      'lint_patches.yml must run verify-patches.py without overriding the resolved ref'
     );
   });
 

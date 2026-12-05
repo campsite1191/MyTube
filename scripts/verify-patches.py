@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tier 2 Cobalt patch verifier against upstream youtube/cobalt (27.lts.stable, pinned SHA 2696eee8).
+"""Tier 2 Cobalt patch verifier against upstream youtube/cobalt (27.lts.stable, HEAD resolved at run time).
 
 Enforces:
 - CP-INV-01: Clean sequential git apply with strict zero hunk offset (--unidiff-zero)
@@ -289,15 +289,31 @@ def verify_patches(cobalt_ref: str) -> None:
         print(f"All 8 patches (28 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
 
 
+def resolve_upstream_ref() -> str:
+    """Resolve the current upstream branch HEAD. Deliberately unpinned: scheduled
+    runs pick up new upstream changes, and drift surfaces as a CI failure to fix."""
+    proc = subprocess.run(
+        ["git", "ls-remote", "https://github.com/youtube/cobalt.git", "refs/heads/27.lts.stable"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    )
+    parts = proc.stdout.split()
+    if not parts or len(parts[0]) != 40:
+        raise SystemExit("Failed to resolve youtube/cobalt 27.lts.stable HEAD")
+    return parts[0]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--cobalt-ref",
-        default="2696eee848323a48fb4812923b61f63e7ed94409",
-        help="Upstream youtube/cobalt branch or commit SHA (default: pinned 27.lts.stable SHA 2696eee8; this default is the single source of truth — build_apk.yml resolves upstream HEAD at run time and only takes an explicit cobalt_sha input override)",
+        default=None,
+        help="Upstream youtube/cobalt branch or commit SHA (default: resolve the current 27.lts.stable HEAD — nothing is pinned; upstream drift fails CI and gets fixed)",
     )
     args = parser.parse_args()
-    verify_patches(args.cobalt_ref)
+    verify_patches(args.cobalt_ref or resolve_upstream_ref())
 
 
 if __name__ == "__main__":
