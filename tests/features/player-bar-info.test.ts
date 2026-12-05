@@ -323,6 +323,18 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
       ]);
       for (const cb of [...observerCbs]) cb();
       assert.equal(durationEl.textContent, '720p • 2:00');
+
+      // A throwing codec lookup must degrade to "no codecs" instead of breaking the render.
+      durationEl.textContent = '2:00';
+      Object.defineProperty(videoEl, 'videoHeight', {
+        get: () => {
+          throw new Error('videoHeight unavailable');
+        },
+      });
+      recordStreamingFormats('remVid1', [{ mimeType: 'video/webm; codecs="vp09.00.51.08"', qualityLabel: '720p' }]);
+      assert.doesNotThrow(() => {
+        for (const cb of [...observerCbs]) cb();
+      });
     } finally {
       uninstallPlayerBar();
       delete globals.window;

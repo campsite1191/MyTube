@@ -468,6 +468,17 @@ describe('return-youtube-dislike', () => {
     setWatchLikeCount('protoSkipVid', '9.2K');
     assert.equal(minInst.checkFocus(0, 10), true);
     assert.equal(minInst.checkFocus(1, 10), false);
+
+    // Patched predicate edge cases: non-numeric index, missing buttons list, throwing buttons getter.
+    assert.equal(minInst.checkFocus('1' as unknown as number, 10), true);
+    assert.equal(minInst.checkFocus(0.5, 10), true);
+    assert.equal(minInst.checkFocus.call({} as MinifiedControls, 0, 10), true);
+    const throwingThis = {
+      get buttons(): never {
+        throw new Error('buttons unavailable');
+      },
+    } as unknown as MinifiedControls;
+    assert.equal(minInst.checkFocus.call(throwingThis, 0, 10), true);
   });
 
   test('handles Shorts swipe transitions without waiting on hashchange, avoids sibling Dislike fallback, and clears on exit', async (t) => {
