@@ -115,7 +115,7 @@ describe('transport-controls', () => {
     assert.match(css, /display:\s*none\s*!important/);
   });
 
-  test('transformTransportControls strips Thanks buttons by type, icon, and label', () => {
+  test('transformTransportControls strips Thanks and Shop buttons by type, icon, and label', () => {
     const kept = { button: { buttonRenderer: { icon: { iconType: 'CAPTIONS' }, text: { simpleText: 'Captions' } } } };
     const payload: Record<string, unknown> = {
       transportControls: {
@@ -125,6 +125,9 @@ describe('transport-controls', () => {
             { button: { buttonRenderer: { icon: { iconType: 'MONEY_HEART' } } } },
             { button: { buttonRenderer: { text: { simpleText: ' Thanks ' } } } },
             { button: { buttonRenderer: { text: { runs: [{ text: 'Super Thanks' }] } } } },
+            { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SHOPPING' },
+            { button: { buttonRenderer: { icon: { iconType: 'BAG' } } } },
+            { button: { buttonRenderer: { text: { runs: [{ text: 'Shop' }] } } } },
             kept,
           ],
         },
