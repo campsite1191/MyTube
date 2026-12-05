@@ -115,6 +115,29 @@ describe('transport-controls', () => {
     assert.match(css, /display:\s*none\s*!important/);
   });
 
+  test('transformTransportControls strips Thanks buttons by type, icon, and label', () => {
+    const kept = { button: { buttonRenderer: { icon: { iconType: 'CAPTIONS' }, text: { simpleText: 'Captions' } } } };
+    const payload: Record<string, unknown> = {
+      transportControls: {
+        transportControlsRenderer: {
+          actions: [
+            { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_THANKS' },
+            { button: { buttonRenderer: { icon: { iconType: 'MONEY_HEART' } } } },
+            { button: { buttonRenderer: { text: { simpleText: ' Thanks ' } } } },
+            { button: { buttonRenderer: { text: { runs: [{ text: 'Super Thanks' }] } } } },
+            kept,
+          ],
+        },
+      },
+    };
+    transformTransportControls(payload);
+    assert.deepEqual(
+      (payload.transportControls as { transportControlsRenderer: { actions: unknown[] } }).transportControlsRenderer
+        .actions,
+      [kept]
+    );
+  });
+
   test('transformTransportControls returns early without a renderer', () => {
     const payload: Record<string, unknown> = { videoDetails: { videoId: 'noRenderer01' } };
     assert.doesNotThrow(() => transformTransportControls(payload));

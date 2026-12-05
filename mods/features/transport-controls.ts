@@ -83,6 +83,14 @@ function isUnwantedTransportButton(btn: unknown): boolean {
   if (iconType === 'SKIP_PREVIOUS' || (iconType === 'SKIP_NEXT' && !nav?.customAction)) {
     return true;
   }
+  // Thanks (Super Thanks) heart-with-dollar button: matched by type, MONEY_* icon, or label.
+  if (
+    /(?:THANKS|DONATION)/i.test(btnType) ||
+    /^MONEY/i.test(iconType) ||
+    /^(?:super )?thanks$/i.test(readFormattedText(br?.text).trim())
+  ) {
+    return true;
+  }
   if (/(?:REPORT|FEEDBACK)/i.test(btnType) || isReportOrFeedbackIcon(icon?.iconType)) {
     return true;
   }
