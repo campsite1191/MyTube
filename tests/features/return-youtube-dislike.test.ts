@@ -225,10 +225,13 @@ describe('return-youtube-dislike', () => {
     assert.equal(likeWrapper.dataset['ttCount'], undefined);
     assert.equal(likeOuterHost.dataset['ttCount'], undefined);
     assert.equal(dislikeButton.dataset['ttCount'], '420');
-    assert.equal(likeOuterHost.inert, true);
+    // Ancestor containers get focus attributes only — `inert` on an ancestor
+    // would make the whole Watch transport row unreachable. Leaf buttons are
+    // inert so D-pad walks past them to Comments/Settings.
+    assert.equal(likeOuterHost.inert, false);
     assert.equal(likeOuterHost.attrs['hybridnavfocusable'], 'false');
     assert.equal(likeOuterHost.attrs['tabindex'], '-1');
-    assert.equal(likeWrapper.inert, true);
+    assert.equal(likeWrapper.inert, false);
     assert.equal(likeButton.inert, true);
     assert.equal(dislikeButton.inert, true);
     assert.equal(likeWrapper.attrs['hybridnavfocusable'], 'false');
@@ -384,9 +387,9 @@ describe('return-youtube-dislike', () => {
     await new Promise((resolve) => setTimeout(resolve, 15));
 
     assert.equal(shortLikeBtn.dataset['ttCount'], '385K');
-    // Shorts vote buttons are inert display-only labels, like Watch:
-    // YouTube's own focus container skips inert elements, so focus flows
-    // to the other action-bar buttons instead of landing on a dead button.
+    // Shorts vote buttons are inert display-only labels, like Watch: YouTube's
+    // focus container skips them, so focus flows to the other action-bar buttons
+    // instead of landing on a dead button.
     assert.equal(shortLikeBtn.inert, true);
     assert.equal(shortLikeBtn.attrs['hybridnavfocusable'], 'false');
     assert.equal(shortLikeBtn.attrs['tabindex'], '-1');
@@ -395,90 +398,10 @@ describe('return-youtube-dislike', () => {
     assert.equal(shortDislikeBtn.attrs['hybridnavfocusable'], 'false');
     assert.equal(shortDislikeBtn.attrs['tabindex'], '-1');
     // The comment button was never touched: it stays focusable, so D-pad
-    // navigation can reach it past the inert vote buttons.
+    // navigation can reach it past the vote buttons.
     assert.equal(shortCommentBtn.inert, false);
     assert.equal(shortCommentBtn.attrs['hybridnavfocusable'], 'true');
     assert.equal(shortCommentBtn.attrs['tabindex'], '0');
-  });
-
-  test('patchTransportFocusSkip wraps prototype-based and own-property transport focus predicates', (t) => {
-    const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals['window'];
-    const prevDocument = globals['document'];
-    t.after(() => {
-      if (prevWindow === undefined) delete globals['window'];
-      else globals['window'] = prevWindow;
-      if (prevDocument === undefined) delete globals['document'];
-      else globals['document'] = prevDocument;
-    });
-
-    class ClosureTransportControls {
-      buttons: Array<{ inert?: boolean; getAttribute?: (k: string) => string | null }>;
-      constructor(buttons: Array<{ inert?: boolean; getAttribute?: (k: string) => string | null }>) {
-        this.buttons = buttons;
-      }
-      navigateNext(idx: number): boolean {
-        if (this.canFocusButton(idx)) {
-          return Boolean(this.buttons[idx]);
-        }
-        return false;
-      }
-      canFocusButton(idx: number): boolean {
-        return idx >= 0 && idx < this.buttons.length + 3;
-      }
-    }
-
-    const focusableBtn = { inert: false, getAttribute: () => 'true' };
-    const lockedLikeBtn = { inert: true, getAttribute: () => 'false' };
-    const inst = new ClosureTransportControls([focusableBtn, lockedLikeBtn]);
-    const tcEl = { __instance: inst };
-
-    globals['window'] = { location: { hash: '#/watch?v=protoSkipVid', search: '' } };
-    globals['document'] = {
-      querySelector: (sel: string) => (sel.includes('transport-controls') ? tcEl : null),
-      querySelectorAll: () => [],
-    };
-
-    setWatchLikeCount('protoSkipVid', '9.1K');
-
-    assert.equal(inst.canFocusButton(0), true);
-    assert.equal(inst.canFocusButton(1), false);
-
-    // Fallback regex heuristic + multi-arg forwarding + missing predicate guard.
-    class MinifiedControls {
-      buttons: Array<{ inert?: boolean; getAttribute?: (k: string) => string | null }>;
-      constructor(buttons: Array<{ inert?: boolean; getAttribute?: (k: string) => string | null }>) {
-        this.buttons = buttons;
-      }
-      step(i: number) {
-        if (this.checkFocus(i)) {
-          return Boolean(this.buttons[i]);
-        }
-        return false;
-      }
-      checkFocus(i: number, bonus = 10) {
-        return i >= 0 && bonus === 10;
-      }
-    }
-    const minInst = new MinifiedControls([focusableBtn, lockedLikeBtn]);
-    globals['document'] = {
-      querySelector: (sel: string) => (sel.includes('transport-controls') ? { __instance: minInst } : null),
-      querySelectorAll: () => [],
-    };
-    setWatchLikeCount('protoSkipVid', '9.2K');
-    assert.equal(minInst.checkFocus(0, 10), true);
-    assert.equal(minInst.checkFocus(1, 10), false);
-
-    // Patched predicate edge cases: non-numeric index, missing buttons list, throwing buttons getter.
-    assert.equal(minInst.checkFocus('1' as unknown as number, 10), true);
-    assert.equal(minInst.checkFocus(0.5, 10), true);
-    assert.equal(minInst.checkFocus.call({} as MinifiedControls, 0, 10), true);
-    const throwingThis = {
-      get buttons(): never {
-        throw new Error('buttons unavailable');
-      },
-    } as unknown as MinifiedControls;
-    assert.equal(minInst.checkFocus.call(throwingThis, 0, 10), true);
   });
 
   test('handles Shorts swipe transitions without waiting on hashchange, avoids sibling Dislike fallback, and clears on exit', async (t) => {
@@ -1005,20 +928,12 @@ describe('return-youtube-dislike', () => {
     // Late observer callback on old session hits signal.aborted guard in syncTargetObserverAndLabels.
     ancObs.cb([]);
 
-    // Exercise Shorts null/body=null/documentElement=null/abort-before-rAF paths + transport predicate out-of-range arg.
-    const instWithPred = {
-      buttons: [outerLike],
-      isFocusable(i: number) {
-        return this.buttons.length + 3 > i;
-      },
-    };
+    // Exercise Shorts null/body=null/documentElement=null/abort-before-rAF paths.
+    // A transport-controls element with no instance must not break Watch updates.
     useQueryAll = true;
-    tcEl = { __instance: instWithPred };
+    tcEl = {};
     fakeLocation.hash = '#/watch?v=rydPred1';
     for (const fn of winListeners.get('hashchange') ?? []) fn();
-    assert.equal(instWithPred.isFocusable('bad' as unknown as number), false);
-    assert.equal(instWithPred.isFocusable(5), false);
-    assert.equal(instWithPred.isFocusable(2), true);
 
     setShortsOverlayStats(null, '10');
     currentBody = null;
@@ -1276,51 +1191,5 @@ describe('return-youtube-dislike', () => {
     const fresh = installReturnYouTubeDislike();
     assert.notEqual(fresh, NOOP);
     cleanup = fresh;
-  });
-
-  test('patchTransportFocusSkip warns when no focus predicate matches the transport instance', (t) => {
-    const globals = globalThis as Record<string, unknown>;
-    const prevWindow = globals['window'];
-    const prevDocument = globals['document'];
-    const prevWarn = console.warn;
-    t.after(() => {
-      if (prevWindow === undefined) delete globals['window'];
-      else globals['window'] = prevWindow;
-      if (prevDocument === undefined) delete globals['document'];
-      else globals['document'] = prevDocument;
-      console.warn = prevWarn;
-    });
-
-    // Instance whose methods mention neither a `.length + 3` focus check nor a
-    // `this.xxx(index)` predicate call, so neither the primary regex nor the
-    // `this.buttons` fallback heuristic finds a predicate to wrap.
-    class UnrecognizedControls {
-      buttons: Array<{ inert?: boolean; getAttribute?: (k: string) => string | null }>;
-      constructor(buttons: Array<{ inert?: boolean; getAttribute?: (k: string) => string | null }>) {
-        this.buttons = buttons;
-      }
-      moveSelection(i: number): boolean {
-        return i >= 0;
-      }
-    }
-
-    const warnings: unknown[][] = [];
-    console.warn = (...args: unknown[]) => {
-      warnings.push(args);
-    };
-
-    const inst = new UnrecognizedControls([{ inert: false, getAttribute: () => 'true' }]);
-    const tcEl = { __instance: inst };
-
-    globals['window'] = { location: { hash: '#/watch?v=noPredVid', search: '' } };
-    globals['document'] = {
-      querySelector: (sel: string) => (sel.includes('transport-controls') ? tcEl : null),
-      querySelectorAll: () => [],
-    };
-
-    setWatchLikeCount('noPredVid', '9.1K');
-
-    assert.equal(warnings.length, 1);
-    assert.match(String(warnings[0]?.[0]), /No transport focus predicate found/);
   });
 });

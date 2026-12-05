@@ -2,9 +2,13 @@
  * Return YouTube Dislike for TV: live like + RYD dislike counts as display-only labels,
  * rendered via `data-tt-count` + CSS (`::after`); the vote buttons are inert and
  * non-focusable on Watch and Shorts alike, so D-pad navigation skips them instead of
- * landing on a dead button (the Watch transport focus predicate is patched for the
- * same reason). On Shorts the count renders below the icon, so it adds no width to
- * the right-edge action bar and cannot push the ⋮ button off-screen.
+ * landing on a dead button. `inert` is applied ONLY to the leaf vote buttons —
+ * never to an ancestor container (e.g. `ytlr-like-button-renderer` or
+ * `[idomkey="like-dislike-container"]`): making an ancestor inert kills focus for
+ * the whole Watch transport row, so D-pad skips Description/Comments/Settings and
+ * jumps straight to the related-videos grid. On Shorts the count renders below the
+ * icon, so it adds no width to the right-edge action bar and cannot push the ⋮
+ * button off-screen.
  */
 import {
   getActiveWatchVideoId,
@@ -38,7 +42,6 @@ let currentShorts: ShortsOverlayCounts | null = null;
 let activeShortsAbort: AbortController | null = null;
 let stylesInstalled = false;
 let rydInstalled = false;
-const patchedFocusSkipInstances = new WeakSet<object>();
 
 const VOTE_TARGET =
   ':is(ytlr-like-button-renderer, [idomkey="like-dislike-container"], [idomkey="like-button"], [idomkey="dislike-button"])';
@@ -144,7 +147,9 @@ function queryElements(selector: string): HTMLElement[] {
 }
 
 function disableFocus(node: HTMLElement): void {
-  if (!node.inert) node.inert = true;
+  // Focus attributes only: `inert` belongs on leaf vote buttons (see
+  // `applyButtonLabels`). An inert ANCESTOR makes YouTube's whole Watch
+  // transport row unfocusable, skipping Description/Comments/Settings.
   if (node.getAttribute?.('hybridnavfocusable') !== 'false') {
     node.setAttribute?.('hybridnavfocusable', 'false');
   }
@@ -161,71 +166,14 @@ function disableFocus(node: HTMLElement): void {
   }
 }
 
-function collectInstanceMethodKeys(inst: Record<string, unknown>): string[] {
-  const keys = new Set<string>(Object.getOwnPropertyNames(inst));
-  let proto: unknown = Object.getPrototypeOf(inst);
-  while (proto && typeof proto === 'object' && proto !== Object.prototype) {
-    for (const key of Object.getOwnPropertyNames(proto)) {
-      if (key !== 'constructor') keys.add(key);
-    }
-    proto = Object.getPrototypeOf(proto);
-  }
-  return [...keys];
-}
-
-/** Patches the transport focus predicate so D-pad skips inert like/dislike buttons. No public predicate exists, so it is found by sniffing minified source for `.length + 3` or a `this.buttons` check; if the shape changes it warns and leaves focus alone. */
-function patchTransportFocusSkip(): void {
-  const tcEl = document.querySelector(TRANSPORT_CONTROLS_DOM_SELECTOR) as
-    | (Element & { __instance?: Record<string, unknown> })
-    | null;
-  const inst = tcEl?.__instance;
-  if (!inst || patchedFocusSkipInstances.has(inst)) return;
-  patchedFocusSkipInstances.add(inst);
-
-  let predicateKey: string | null = null;
-  for (const key of collectInstanceMethodKeys(inst)) {
-    const fn = inst[key];
-    if (typeof fn !== 'function') continue;
-    const src = Function.prototype.toString.call(fn);
-    if (src.includes('this.buttons') && /\.length[\s\S]*\+\s*3\b/.test(src)) {
-      predicateKey = key;
-      break;
-    }
-    if (!predicateKey && src.includes('this.buttons')) {
-      const match = src.match(/if\s*\(\s*this\.(\w+)\s*\(\s*\w+\s*\)/);
-      if (match?.[1] && typeof inst[match[1]] === 'function') {
-        predicateKey = match[1];
-      }
-    }
-  }
-  if (!predicateKey) {
-    console.warn(
-      '[ReturnYouTubeDislike] No transport focus predicate found on the transport controls instance; ' +
-        'YouTube may have changed the transport controls code shape.'
-    );
-    return;
-  }
-
-  const origPredicate = inst[predicateKey] as (...args: unknown[]) => boolean;
-  inst[predicateKey] = function (this: { buttons?: ArrayLike<HTMLElement> }, ...args: unknown[]): boolean {
-    const idx = typeof args[0] === 'number' ? args[0] : Number.NaN;
-    const result = origPredicate.apply(this, args);
-    if (result !== true) return result;
-    try {
-      const btn = Number.isInteger(idx) ? this.buttons?.[idx] : undefined;
-      if (btn && (btn.inert || btn.getAttribute?.('hybridnavfocusable') === 'false')) return false;
-    } catch {
-      // never let the patch break the transport controls
-    }
-    return result;
-  };
-}
-
 function applyButtonLabels(selector: string, count: string | null, lockFocus = true): HTMLElement[] {
   const matches = queryElements(selector);
   for (const el of matches) {
     if (lockFocus) {
       disableFocus(el);
+      // Inert only the leaves. Watch's transport row contains like/dislike inside
+      // ancestor containers; inerting those containers skips the entire row.
+      if (!el.inert) el.inert = true;
     }
 
     const hasInnerMatch = matches.some((other) => other !== el && el.contains?.(other));
@@ -270,7 +218,6 @@ export function setWatchLikeCount(videoId: string | null, count: string | null):
   if (videoId === getActiveWatchVideoId() && typeof document !== 'undefined') {
     for (const container of queryElements(VOTE_CONTAINER_SELECTOR)) disableFocus(container);
     applyButtonLabels(LIKE_BUTTON_SELECTOR, compact);
-    patchTransportFocusSkip();
   }
 }
 
@@ -411,7 +358,6 @@ export function installReturnYouTubeDislike(): () => void {
         DISLIKE_BUTTON_SELECTOR,
         currentDislike?.videoId === videoId ? currentDislike.count : null
       );
-      patchTransportFocusSkip();
       return { likeEls, dislikeEls };
     };
 
