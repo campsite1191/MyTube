@@ -4,11 +4,11 @@
   "type": "module",
   "description": "Custom Cobalt APK builder with TypeScript ESNext userscript targeting Chromium 138 and native Cobalt patch overlay",
   "engines": {
-    "node": ">=24"
+    "node": ">=26"
   },
   "scripts": {
-    "test": "node --experimental-strip-types --test 'tests/**/*.test.ts'",
-    "test:coverage": "node --experimental-strip-types --experimental-test-coverage --test-coverage-include='mods/**/*.ts' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tests/helpers/coverage-verifier.ts --test-reporter-destination=stdout --test 'tests/**/*.test.ts'",
+    "test": "node --test 'tests/**/*.test.ts'",
+    "test:coverage": "node --experimental-test-coverage --test-coverage-include='mods/**/*.ts' --test-coverage-lines=100 --test-coverage-branches=100 --test-coverage-functions=100 --test-reporter=spec --test-reporter-destination=stdout --test-reporter=./tests/helpers/coverage-verifier.ts --test-reporter-destination=stdout --test 'tests/**/*.test.ts'",
     "lint:coverage": "npm run test:coverage",
     "lint:biome": "./mods/node_modules/.bin/biome check --diagnostic-level=warn",
     "lint:knip": "./mods/node_modules/.bin/knip",
