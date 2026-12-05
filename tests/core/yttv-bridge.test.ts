@@ -376,4 +376,42 @@ describe('whenYttvReady watcher paths', () => {
       (globalThis as { document?: unknown }).document = origDoc;
     }
   });
+
+  test('[H4] unsubscribe drops its own waiter, keeps other waiters alive, and is safe after a flush', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+
+    t.after(() => {
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+    });
+
+    const fakeWindow: Record<string, unknown> = { addEventListener: () => {}, removeEventListener: () => {} };
+    globals.window = fakeWindow;
+    globals.document = { addEventListener: () => {}, removeEventListener: () => {}, documentElement: {} };
+
+    let firstCalled = 0;
+    let secondCalled = 0;
+    const unsubscribeFirst = whenYttvReady(() => {
+      firstCalled++;
+    });
+    whenYttvReady(() => {
+      secondCalled++;
+    });
+
+    // Removing one of two waiters must not stop the shared watcher for the other.
+    unsubscribeFirst();
+
+    fakeWindow._yttv = { host: { instance: { resolveCommand: () => true } } };
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    assert.equal(firstCalled, 0, 'unsubscribed waiter must never fire');
+    assert.equal(secondCalled, 1, 'remaining waiter still fires once the runtime is ready');
+
+    // The flush already stopped the watcher; unsubscribing again is a safe no-op.
+    unsubscribeFirst();
+    assert.equal(secondCalled, 1);
+  });
 });

@@ -149,6 +149,46 @@ describe('fetchSponsorBlockSegments', () => {
     assert.deepEqual(await fetchSponsorBlockSegments('sb404', undefined, ['sponsor']), []);
   });
 
+  test('[M2] fetchSponsorBlockSegments drops non-record entries and malformed segments instead of trusting them', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevFetch = globals.fetch;
+    t.after(() => {
+      globals.fetch = prevFetch;
+    });
+
+    globals.fetch = (async () =>
+      new Response(
+        JSON.stringify([
+          null,
+          { videoID: 'otherVid' },
+          {
+            videoID: 'm2Vid',
+            segments: [
+              null,
+              { UUID: 7, category: 'sponsor', segment: [0, 1] },
+              { UUID: 'nan', category: 'sponsor', segment: [Number.NaN, 1] },
+              { UUID: 'inverted', category: 'sponsor', segment: [10, 5] },
+              { UUID: 'ok', category: 'sponsor', actionType: 'skip', segment: [1, 2] },
+            ],
+          },
+        ]),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )) as typeof fetch;
+
+    // A null results element must not throw; only the well-formed segment survives.
+    const loaded = await fetchSponsorBlockSegments('m2Vid');
+    assert.deepEqual(
+      loaded.map((seg) => seg.UUID),
+      ['ok']
+    );
+    assert.equal(loaded[0]?.actionType, 'skip');
+
+    // A non-array `segments` field yields [] instead of a TypeError mid-render.
+    globals.fetch = (async () =>
+      new Response(JSON.stringify([{ videoID: 'm2Vid2', segments: 'oops' }]), { status: 200 })) as typeof fetch;
+    assert.deepEqual(await fetchSponsorBlockSegments('m2Vid2'), []);
+  });
+
   test('installSponsorBlock injects timely actions and highlight button even when /next parses before SponsorBlock responds', async (t) => {
     const globals = globalThis as Record<string, unknown>;
     const prevWindow = globals.window;

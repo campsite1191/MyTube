@@ -8,8 +8,10 @@ on:
         required: false
         default: ''
 
+# Least privilege by default: only the release job escalates to contents:
+# write for publishing; the build job stays read-only.
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: hotswap-${{ inputs.release_tag || 'latest' }}
@@ -24,22 +26,22 @@ jobs:
     name: "Hotswap android-arm (gold)"
     runs-on: ubuntu-latest
     timeout-minutes: 10
+    outputs:
+      base_tag: ${{ steps.download.outputs.base_tag }}
+      base_cobalt_sha: ${{ steps.download.outputs.base_cobalt_sha }}
     steps:
       - name: Checkout Builder Patches
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Node.js
         uses: actions/setup-node@v7
         with:
           node-version: '24'
 
-      - name: Set up Java
-        uses: actions/setup-java@v6
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-
       - name: Download Base APK from Release
+        id: download
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
@@ -64,9 +66,9 @@ jobs:
           BASE_NOTES=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body -q .body 2>/dev/null || echo "")
           BASE_COBALT=$(echo "$BASE_NOTES" | sed -n 's/^cobalt_sha=\([0-9a-f]*\).*/\1/p' | head -n 1)
           {
-            echo "BASE_TAG=${TAG}"
-            echo "BASE_COBALT_SHA=${BASE_COBALT:-unknown}"
-          } >> "$GITHUB_ENV"
+            echo "base_tag=${TAG}"
+            echo "base_cobalt_sha=${BASE_COBALT:-unknown}"
+          } >> "$GITHUB_OUTPUT"
           echo "Downloading $ASSET from $TAG..."
           gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$ASSET" --output base.apk
           ls -lh base.apk
@@ -89,12 +91,43 @@ jobs:
           (cd stage && zip -0 ../base.apk assets/userscript.js)
           unzip -lv base.apk | grep userscript.js
 
+      - name: Upload Unsigned APK Artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: unsigned-apk
+          path: base.apk
+          retention-days: 1
+          archive: false
+
+  # Signing needs the keystore secrets and publishing needs contents: write,
+  # so both live only in this job, which never executes repository code.
+  release:
+    name: Publish Release
+    needs: hotswap
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Download Unsigned APK Artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: unsigned-apk
+
       - name: Re-sign APK with Keystore Secret
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          BASE_TAG: ${{ needs.hotswap.outputs.base_tag }}
+          BASE_COBALT_SHA: ${{ needs.hotswap.outputs.base_cobalt_sha }}
         run: |
           set -euo pipefail
           trap 'rm -f /tmp/release.keystore /tmp/uber-apk-signer.jar' EXIT

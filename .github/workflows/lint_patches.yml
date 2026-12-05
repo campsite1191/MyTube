@@ -10,6 +10,9 @@ on:
       - 'scripts/verify-patches.py'
       - '.github/workflows/lint_patches.yml'
 
+permissions:
+  contents: read
+
 jobs:
   verify_patches:
     name: "Verify Cobalt Patches & Manifest"
@@ -18,6 +21,8 @@ jobs:
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
+        with:
+          persist-credentials: false
 
       - name: Set up Python
         uses: actions/setup-python@v7

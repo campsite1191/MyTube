@@ -9,7 +9,9 @@ import { t } from '../core/i18n.ts';
 import { NOOP, observeDom, onAbort, onNavigation, onWatchSession } from '../core/lifecycle.ts';
 import { isPlayerBarVisible, observePlayerBar, onVideo, PLAYER_BAR_SELECTOR } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
+import { isRecord } from '../utils/type-guards.ts';
 import { getActiveShortsVideoId } from './preferred-video-quality.ts';
+import { isValidSegment } from './sponsorblock-segments.ts';
 
 // Segment colors and opacities matching upstream ajayyy/SponsorBlock (`src/config.ts`).
 const CATEGORY_SPECS = {
@@ -120,7 +122,11 @@ export function computeSegmentBarGeometry(segment: SponsorBlockSegment, videoDur
   };
 }
 
-/** Fetches sorted SponsorBlock segments (`skip`, `poi`) for enabled categories. */
+/**
+ * Fetches sorted SponsorBlock segments (`skip`, `poi`) for enabled categories.
+ * Untrusted response entries and segments that fail `isValidSegment` are
+ * dropped instead of trusted.
+ */
 export async function fetchSponsorBlockSegments(
   videoId: string,
   signal?: AbortSignal,
@@ -138,9 +144,13 @@ export async function fetchSponsorBlockSegments(
   const resp = await fetch(`${SPONSORBLOCK_API_URL}/skipSegments/${videoHash}?${query}`, { signal });
   if (!resp.ok) return [];
 
-  const results = (await resp.json()) as Array<{ videoID: string; segments?: SponsorBlockSegment[] }>;
-  const entry = Array.isArray(results) ? results.find((v) => v.videoID === videoId) : undefined;
-  return (entry?.segments ?? [])
+  const results: unknown = await resp.json();
+  const entry = Array.isArray(results)
+    ? results.find((item): item is Record<string, unknown> => isRecord(item) && item.videoID === videoId)
+    : undefined;
+  const rawSegments = entry?.segments;
+  const segments = Array.isArray(rawSegments) ? rawSegments.filter(isValidSegment) : [];
+  return segments
     .map((seg) => ({ ...seg, actionType: resolveSegmentActionType(seg) }))
     .toSorted((a, b) => a.segment[0] - b.segment[0]);
 }

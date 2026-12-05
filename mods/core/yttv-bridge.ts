@@ -8,7 +8,7 @@
  */
 import type { CurrentIdentityService, KabukiInnerTubeClient, YttvResolveCommandHost } from '../types/yttv.ts';
 import { isObjectLike } from '../utils/type-guards.ts';
-import { scheduleAbortableTimeout } from './lifecycle.ts';
+import { NOOP, scheduleAbortableTimeout } from './lifecycle.ts';
 
 /**
  * Returns the `_yttv` service map (the `mappings` Map of whichever entry
@@ -68,9 +68,29 @@ export function findResolveCommandHost(): YttvResolveCommandHost | null {
 
 const yttvReadyCallbacks = new Set<() => void>();
 let yttvWatcherActive = false;
+let yttvWatcherAbort: AbortController | null = null;
 
 function isYttvPopulated(): boolean {
   return Boolean(findResolveCommandHost());
+}
+
+/** Aborts the shared watcher's event listeners and pending poll, marking it inactive. */
+function stopYttvWatcher(): void {
+  yttvWatcherAbort?.abort();
+  yttvWatcherAbort = null;
+  yttvWatcherActive = false;
+}
+
+/**
+ * Drops one waiter from the shared set and, when it was the last waiter,
+ * stops the watcher — so an uninstall before `_yttv` initializes leaves no
+ * poll or event listener behind. Safe to call more than once.
+ */
+function removeYttvReadyCallback(callback: () => void): void {
+  yttvReadyCallbacks.delete(callback);
+  if (yttvWatcherActive && yttvReadyCallbacks.size === 0) {
+    stopYttvWatcher();
+  }
 }
 
 /**
@@ -81,26 +101,28 @@ function isYttvPopulated(): boolean {
  * fire (best effort) rather than being dropped silently, but if `_yttv`
  * never appears at all the callbacks are discarded. A failing callback is
  * logged and does not block the others.
+ *
+ * @returns Unsubscribe function removing `callback` from the pending waiters
+ * (stopping the shared watcher when the last waiter leaves); `NOOP` when the
+ * callback already ran or no DOM is available to watch.
  */
-export function whenYttvReady(callback: () => void): void {
+export function whenYttvReady(callback: () => void): () => void {
   if (isYttvPopulated()) {
     callback();
-    return;
+    return NOOP;
   }
-  if (typeof window === 'undefined' || typeof document === 'undefined') return;
+  if (typeof window === 'undefined' || typeof document === 'undefined') return NOOP;
 
   yttvReadyCallbacks.add(callback);
-  if (yttvWatcherActive) return;
+  const unsubscribe = (): void => removeYttvReadyCallback(callback);
+  if (yttvWatcherActive) return unsubscribe;
   yttvWatcherActive = true;
 
   let attempts = 0;
   const maxAttempts = 150;
   const readyAbort = new AbortController();
+  yttvWatcherAbort = readyAbort;
   let pollId: ReturnType<typeof setTimeout> | null = null;
-
-  const cleanup = (): void => {
-    readyAbort.abort();
-  };
 
   const schedulePoll = (delayMs: number): void => {
     if (pollId !== null) clearTimeout(pollId);
@@ -108,8 +130,7 @@ export function whenYttvReady(callback: () => void): void {
   };
 
   const flush = (): void => {
-    cleanup();
-    yttvWatcherActive = false;
+    stopYttvWatcher();
     const callbacks = [...yttvReadyCallbacks];
     yttvReadyCallbacks.clear();
     for (const cb of callbacks) {
@@ -131,8 +152,7 @@ export function whenYttvReady(callback: () => void): void {
       if (window._yttv && Object.keys(window._yttv).length > 0) {
         flush();
       } else {
-        cleanup();
-        yttvWatcherActive = false;
+        stopYttvWatcher();
         yttvReadyCallbacks.clear();
       }
       return;
@@ -143,6 +163,7 @@ export function whenYttvReady(callback: () => void): void {
   window.addEventListener('load', check, { once: true, signal: readyAbort.signal });
   document.addEventListener('DOMContentLoaded', check, { once: true, signal: readyAbort.signal });
   schedulePoll(50);
+  return unsubscribe;
 }
 
 let commandDispatcher: ((command: unknown) => unknown) | null = null;

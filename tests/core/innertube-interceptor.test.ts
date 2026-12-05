@@ -78,7 +78,8 @@ describe('innertube-interceptor hooks', () => {
     });
 
     // _yttv JSON wrapper & ENABLE_PREVIEWS_WITH_SOUND were synced synchronously when host was ready;
-    // calling syncYttvPreviewAndJson a second time reuses the already-wrapped parser without double-wrapping.
+    // calling syncYttvPreviewAndJson a second time unwraps and re-wraps the original parser,
+    // so transforms never stack on one another.
     syncYttvPreviewAndJson(transformStub);
     assert.equal(flagsMap.get('ENABLE_PREVIEWS_WITH_SOUND'), true);
 
@@ -180,5 +181,241 @@ describe('innertube-interceptor hooks', () => {
     delete globals.XMLHttpRequest;
     const restoreMinimal = installInnertubeInterceptor((x) => x);
     restoreMinimal();
+  });
+
+  test('[H4] uninstall restores _yttv parsers and reinstall wraps every global again', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevXhr = globals.XMLHttpRequest;
+    const prevJsonParse = JSON.parse;
+    const prevResponseJson = Response.prototype.json;
+
+    t.after(() => {
+      JSON.parse = prevJsonParse;
+      Response.prototype.json = prevResponseJson;
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevXhr === undefined) delete globals.XMLHttpRequest;
+      else globals.XMLHttpRequest = prevXhr;
+    });
+
+    const nativeParse = JSON.parse;
+    const yttvNativeParse = (text: string): unknown => nativeParse(text);
+    const markTransform = (payload: unknown): unknown => {
+      if (payload && typeof payload === 'object') (payload as Record<string, unknown>).__wrapped = true;
+      return payload;
+    };
+
+    class MockXhr {
+      send(_body?: unknown): void {}
+    }
+    const originalFetch = async (): Promise<Response> => new Response('{}', { status: 200 });
+    const fakeWindow: Record<string, unknown> = {
+      fetch: originalFetch,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      _yttv: {
+        jsonMod: { JSON: { parse: yttvNativeParse } },
+        host: { instance: { resolveCommand: () => true } },
+      },
+    };
+    globals.window = fakeWindow;
+    globals.XMLHttpRequest = MockXhr;
+    const jsonMod = (fakeWindow._yttv as { jsonMod: { JSON: { parse: typeof JSON.parse } } }).jsonMod;
+    const originalXhrSend = MockXhr.prototype.send;
+
+    // First install wraps the global parser and the _yttv-scoped parser.
+    const restoreFirst = installInnertubeInterceptor(markTransform);
+    const wrappedGlobal = JSON.parse;
+    const wrappedYttv = jsonMod.JSON.parse;
+    assert.notEqual(wrappedGlobal, nativeParse);
+    assert.notEqual(wrappedYttv, yttvNativeParse);
+
+    // Uninstall restores every patched global — including the _yttv-scoped
+    // parser, which used to stay wrapped with the stale transform.
+    restoreFirst();
+    assert.equal(JSON.parse, nativeParse);
+    assert.equal(jsonMod.JSON.parse, yttvNativeParse);
+    assert.equal(fakeWindow.fetch, originalFetch);
+    assert.equal(MockXhr.prototype.send, originalXhrSend);
+
+    // Reinstall must wrap fresh: the native parser is no longer mistaken for
+    // one already wrapped, so the transform actually applies again.
+    const restoreSecond = installInnertubeInterceptor(markTransform);
+    assert.notEqual(JSON.parse, nativeParse);
+    assert.notEqual(JSON.parse, wrappedGlobal);
+    assert.notEqual(jsonMod.JSON.parse, yttvNativeParse);
+    assert.notEqual(jsonMod.JSON.parse, wrappedYttv);
+    assert.deepEqual(JSON.parse('{"k":1}'), { k: 1, __wrapped: true });
+    assert.deepEqual(jsonMod.JSON.parse('{"k":2}'), { k: 2, __wrapped: true });
+    restoreSecond();
+    assert.equal(JSON.parse, nativeParse);
+    assert.equal(jsonMod.JSON.parse, yttvNativeParse);
+  });
+
+  test('[H4] uninstalling before _yttv initializes cancels the pending runtime sync', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevDocument = globals.document;
+    const prevJsonParse = JSON.parse;
+    const prevResponseJson = Response.prototype.json;
+
+    t.after(() => {
+      JSON.parse = prevJsonParse;
+      Response.prototype.json = prevResponseJson;
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevDocument === undefined) delete globals.document;
+      else globals.document = prevDocument;
+    });
+
+    const nativeParse = JSON.parse;
+    const yttvNativeParse = (text: string): unknown => nativeParse(text);
+    const fakeWindow: Record<string, unknown> = {
+      fetch: async (): Promise<Response> => new Response('{}', { status: 200 }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    globals.window = fakeWindow;
+    globals.document = { addEventListener: () => {}, removeEventListener: () => {}, documentElement: {} };
+
+    const restore = installInnertubeInterceptor((payload) => payload);
+    assert.notEqual(JSON.parse, nativeParse);
+    restore();
+    assert.equal(JSON.parse, nativeParse);
+
+    // _yttv only appears after uninstall: the queued sync must never run, so
+    // the _yttv-scoped parser stays untouched (no half-installed interceptor).
+    fakeWindow._yttv = {
+      jsonMod: { JSON: { parse: yttvNativeParse } },
+      host: { instance: { resolveCommand: () => true } },
+    };
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    const jsonMod = (fakeWindow._yttv as { jsonMod: { JSON: { parse: typeof JSON.parse } } }).jsonMod;
+    assert.equal(jsonMod.JSON.parse, yttvNativeParse);
+  });
+
+  test('[L3] uninstall leaves foreign patches layered over ours in place', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevXhr = globals.XMLHttpRequest;
+    const prevJsonParse = JSON.parse;
+    const prevResponseJson = Response.prototype.json;
+
+    t.after(() => {
+      JSON.parse = prevJsonParse;
+      Response.prototype.json = prevResponseJson;
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+      if (prevXhr === undefined) delete globals.XMLHttpRequest;
+      else globals.XMLHttpRequest = prevXhr;
+    });
+
+    const nativeParse = JSON.parse;
+    const yttvNativeParse = (text: string): unknown => nativeParse(text);
+
+    class MockXhr {
+      send(_body?: unknown): void {}
+    }
+    const originalFetch = async (): Promise<Response> => new Response('{}', { status: 200 });
+    const fakeWindow: Record<string, unknown> = {
+      fetch: originalFetch,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      _yttv: {
+        jsonMod: { JSON: { parse: yttvNativeParse } },
+        host: { instance: { resolveCommand: () => true } },
+      },
+    };
+    globals.window = fakeWindow;
+    globals.XMLHttpRequest = MockXhr;
+    const jsonMod = (fakeWindow._yttv as { jsonMod: { JSON: { parse: typeof JSON.parse } } }).jsonMod;
+
+    const restore = installInnertubeInterceptor((payload) => payload);
+
+    // Another script replaces every patched global while we are installed.
+    const foreignParse = (text: string): unknown => nativeParse(text);
+    const foreignResponseJson = (async () => ({ foreign: true })) as unknown as typeof Response.prototype.json;
+    const foreignFetch = async (): Promise<Response> => new Response('{}', { status: 200 });
+    const foreignXhrSend = (_body?: unknown): void => {};
+    JSON.parse = foreignParse as typeof JSON.parse;
+    Response.prototype.json = foreignResponseJson;
+    fakeWindow.fetch = foreignFetch;
+    MockXhr.prototype.send = foreignXhrSend;
+    jsonMod.JSON.parse = foreignParse as typeof JSON.parse;
+
+    restore();
+
+    // Uninstall must not clobber patches it no longer owns.
+    assert.equal(JSON.parse, foreignParse);
+    assert.equal(Response.prototype.json, foreignResponseJson);
+    assert.equal(fakeWindow.fetch, foreignFetch);
+    assert.equal(MockXhr.prototype.send, foreignXhrSend);
+    assert.equal(jsonMod.JSON.parse, foreignParse);
+  });
+
+  test('[M3] Response.json exempts external addon hosts by exact hostname only', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals.window;
+    const prevJsonParse = JSON.parse;
+    const prevResponseJson = Response.prototype.json;
+
+    t.after(() => {
+      JSON.parse = prevJsonParse;
+      Response.prototype.json = prevResponseJson;
+      if (prevWindow === undefined) delete globals.window;
+      else globals.window = prevWindow;
+    });
+
+    // No window/document: only JSON.parse and Response.json get patched and
+    // the ready-watcher never starts, keeping this test about host matching.
+    delete globals.window;
+
+    // Node's undici Response.json funnels through the global JSON.parse,
+    // which the interceptor also patches; mimic V8's native JSON path (as
+    // the first test does) so the hostname check alone decides exemption.
+    Response.prototype.json = async function (this: Response) {
+      return (prevJsonParse as (text: string) => unknown)(await this.text());
+    } as typeof Response.prototype.json;
+
+    const markTransform = (payload: unknown): unknown => {
+      if (payload && typeof payload === 'object') (payload as Record<string, unknown>).__transformed = true;
+      return payload;
+    };
+    const restore = installInnertubeInterceptor(markTransform);
+    try {
+      const parsedVia = async (url: string, body: Record<string, unknown>): Promise<Record<string, unknown>> => {
+        const resp = new Response(JSON.stringify(body));
+        Object.defineProperty(resp, 'url', { value: url });
+        return (await resp.json()) as Record<string, unknown>;
+      };
+
+      // Exact addon hostnames (URL-normalized, so case does not matter) stay untouched.
+      assert.deepEqual(await parsedVia('https://sponsor.ajay.app/api/branding', { k: 'sb' }), { k: 'sb' });
+      assert.deepEqual(await parsedVia('https://returnyoutubedislikeapi.com/votes', { k: 'ryd' }), { k: 'ryd' });
+      assert.deepEqual(await parsedVia('https://SPONSOR.ajay.app/api', { k: 'upper' }), { k: 'upper' });
+
+      // Lookalike hosts and URLs merely embedding the name are transformed.
+      assert.deepEqual(await parsedVia('https://sponsor.ajay.app.evil.example/api', { k: 'lookalike' }), {
+        k: 'lookalike',
+        __transformed: true,
+      });
+      assert.deepEqual(await parsedVia('https://evil.example/?next=sponsor.ajay.app', { k: 'query' }), {
+        k: 'query',
+        __transformed: true,
+      });
+
+      // Unparseable URLs (including the empty Response.url) are transformed.
+      assert.deepEqual(await parsedVia('not a url', { k: 'malformed' }), {
+        k: 'malformed',
+        __transformed: true,
+      });
+      assert.deepEqual(await new Response(JSON.stringify({ k: 'nourl' })).json(), {
+        k: 'nourl',
+        __transformed: true,
+      });
+    } finally {
+      restore();
+    }
   });
 });
