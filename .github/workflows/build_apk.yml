@@ -475,10 +475,12 @@ jobs:
             echo "release_title=${RELEASE_TITLE}"
           } >> "$GITHUB_OUTPUT"
 
+      # With archive: false the uploaded file's name becomes the artifact
+      # name (the name input is ignored), so the release job downloads it
+      # under needs.build.outputs.apk_name.
       - name: Upload APK Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: apk
           path: ${{ steps.sign.outputs.apk_name }}
           retention-days: 1
           archive: false
@@ -498,7 +500,7 @@ jobs:
       - name: Download APK Artifact
         uses: actions/download-artifact@v8
         with:
-          name: apk
+          name: ${{ needs.build.outputs.apk_name }}
 
       - name: Regenerate Release Notes
         env:

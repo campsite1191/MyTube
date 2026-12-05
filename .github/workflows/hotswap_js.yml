@@ -91,10 +91,12 @@ jobs:
           (cd stage && zip -0 ../base.apk assets/userscript.js)
           unzip -lv base.apk | grep userscript.js
 
+      # With archive: false the uploaded file's name becomes the artifact
+      # name (the name input is ignored), so the release job downloads it
+      # as base.apk.
       - name: Upload Unsigned APK Artifact
         uses: actions/upload-artifact@v7
         with:
-          name: unsigned-apk
           path: base.apk
           retention-days: 1
           archive: false
@@ -118,7 +120,7 @@ jobs:
       - name: Download Unsigned APK Artifact
         uses: actions/download-artifact@v8
         with:
-          name: unsigned-apk
+          name: base.apk
 
       - name: Re-sign APK with Keystore Secret
         env:
