@@ -3,7 +3,7 @@
 
 Enforces:
 - CP-INV-01: Clean sequential git apply with strict zero hunk offset (--unidiff-zero)
-- CP-INV-02: Strict single-owner file disjointness across 01–08 (28 unique files)
+- CP-INV-02: Strict single-owner file disjointness across 01–08 (27 unique files)
 - Post-patch semantic invariants across all 8 domains (CP-01..CP-08) and exclusions (rationale in the private MySpecs repo)
 """
 
@@ -57,14 +57,22 @@ def verify_patches(cobalt_ref: str) -> None:
                     )
                     owner_by_target[rel] = pname
 
-    assert len(owner_by_target) == 28, (
-        f"Expected 28 disjoint target files, found {len(owner_by_target)}"
+    assert len(owner_by_target) == 27, (
+        f"Expected 27 disjoint target files, found {len(owner_by_target)}"
     )
+    assert (
+        "starboard/shared/starboard/player/decoded_audio_internal.cc"
+        not in owner_by_target
+    ), "SIMD must stay behind the experiment key; do not patch the compile-time default"
 
     base_url = f"https://raw.githubusercontent.com/youtube/cobalt/{cobalt_ref}/"
     with tempfile.TemporaryDirectory() as tmpdir:
         subprocess.run(["git", "init", "-q"], cwd=tmpdir, check=True)
-        for rel in sorted(owner_by_target):
+        simd_source_path = (
+            "starboard/shared/starboard/player/decoded_audio_internal.cc"
+        )
+        download_targets = set(owner_by_target) | {simd_source_path}
+        for rel in sorted(download_targets):
             dest = os.path.join(tmpdir, rel)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with urllib.request.urlopen(base_url + rel, timeout=30) as resp:
@@ -332,6 +340,11 @@ def verify_patches(cobalt_ref: str) -> None:
         )
         assert 'kMediaEnableAv1StartupOptimization("Media.EnableAv1StartupOptimization",\n                                       true);' in exp_features_src
         assert '"Media.EnableSimdBasedAudioFormatSwitching", true);' in exp_features_src
+        simd_src = read_text(tmpdir, simd_source_path)
+        assert (
+            "constexpr bool kIsSimdBasedAudioFormatSwitchingDefaultEnabled = false;"
+            in simd_src
+        ), "SIMD compile-time fallback must stay false so the experiment key can disable it"
         assert '"Media.SkipAudioResamplingOnUnchangedSampleRate",\n        true);' in exp_features_src
         assert 'kMediaNdkVideo("Media.NdkVideo",\n                                                            true);' in exp_features_src
         assert '"Media.EnableTrivialOptimizations", true);' in exp_features_src
@@ -339,7 +352,7 @@ def verify_patches(cobalt_ref: str) -> None:
         assert '"Media.SkipFlushOnDecoderTeardown", true);' in exp_features_src
         assert 'kMediaEnableFlushDuringSeek(\n    "Media.EnableFlushDuringSeek");' in exp_features_src
 
-        print(f"All 8 patches (28 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
+        print(f"All 8 patches (27 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
 
 
 def resolve_upstream_ref() -> str:

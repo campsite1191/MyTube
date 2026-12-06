@@ -115,16 +115,3 @@ index 4af464f..152205a 100644
  
  inline constexpr ExperimentalFeatureKey<bool> kMediaSkipVideoFramesOver60Fps(
      "Media.SkipVideoFramesOver60Fps");
-diff --git a/starboard/shared/starboard/player/decoded_audio_internal.cc b/starboard/shared/starboard/player/decoded_audio_internal.cc
-index 0bf9da1..fa4608b 100644
---- a/starboard/shared/starboard/player/decoded_audio_internal.cc
-+++ b/starboard/shared/starboard/player/decoded_audio_internal.cc
-@@ -36,7 +36,7 @@ namespace starboard {
- 
- namespace {
- 
--constexpr bool kIsSimdBasedAudioFormatSwitchingDefaultEnabled = false;
-+constexpr bool kIsSimdBasedAudioFormatSwitchingDefaultEnabled = true;
- 
- static_assert(std::is_trivially_destructible<std::atomic<bool>>::value,
-               "g_enable_simd_based_audio_format_switching must be trivially "
