@@ -1,0 +1,81 @@
+diff --git a/cobalt/browser/features.cc b/cobalt/browser/features.cc
+index 4820de2..5603562 100644
+--- a/cobalt/browser/features.cc
++++ b/cobalt/browser/features.cc
+@@ -63,7 +63,7 @@ BASE_FEATURE(kHangWatchThreadPoolDump,
+ 
+ BASE_FEATURE(kHangWatchRendererThreadDump,
+              "HangWatchRendererThreadDump",
+-             base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kHangWatcherLongHangDetection,
+              "HangWatcherLongHangDetection",
+@@ -88,7 +88,7 @@ const base::FeatureParam<int> kMemoryMetricsIntervalParam{
+ 
+ BASE_FEATURE(kCobaltVirtualAddressSpaceMetrics,
+              "CobaltVirtualAddressSpaceMetrics",
+-             base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ const base::FeatureParam<double> kVirtualAddressSpaceSampleProbabilityParam{
+     &kCobaltVirtualAddressSpaceMetrics, "sample_probability", 0.01};
+@@ -110,7 +110,7 @@ const base::FeatureParam<int> kInMemoryUpdatesMemoryBufferParam{
+ 
+ BASE_FEATURE(kDisableSplashScreen,
+              "DisableSplashScreen",
+-             base::FEATURE_DISABLED_BY_DEFAULT);
++             base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ #if BUILDFLAG(IS_IOS_TVOS)
+ BASE_FEATURE(kForceVideoSplashScreen,
+@@ -149,7 +149,7 @@ BASE_FEATURE_PARAM(std::string,
+ #if BUILDFLAG(IS_ANDROID)
+ BASE_FEATURE(kEnablePictureInPicture,
+              "PictureInPicture",
+-             base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
+ #else   // BUILDFLAG(IS_ANDROID)
+ BASE_FEATURE(kEnablePictureInPicture,
+              "PictureInPicture",
+@@ -183,7 +183,7 @@ const base::FeatureParam<base::TimeDelta> kGpuMemoryAblationDelayParam{
+ 
+ BASE_FEATURE(kEnableCobaltMemoryPressureEvaluator,
+              "EnableCobaltMemoryPressureEvaluator",
+-             base::FEATURE_DISABLED_BY_DEFAULT);
++             base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ const base::FeatureParam<double> kCobaltMemoryPressureModerateFractionParam{
+     &kEnableCobaltMemoryPressureEvaluator, "moderate_fraction", 0.85};
+@@ -199,11 +199,11 @@ BASE_FEATURE(kEnableCobaltMemoryPressureEvaluator,
+
+ BASE_FEATURE(kCobaltSkipTrustedHeaderClient,
+              "CobaltSkipTrustedHeaderClient",
+-             base::FEATURE_DISABLED_BY_DEFAULT);
++             base::FEATURE_ENABLED_BY_DEFAULT);
+
+ BASE_FEATURE(kCobaltFreezeOnBackground,
+              "CobaltFreezeOnBackground",
+-             base::FEATURE_DISABLED_BY_DEFAULT);
++             base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ // Finch flattens params across features into one namespace, so the param name
+ // is prefixed with the feature name (go/cobalt-finch-setup#naming-style-guide).
+@@ -213,7 +213,7 @@ const base::FeatureParam<int> kCobaltFreezeOnBackgroundDelayMs{
+ #if BUILDFLAG(IS_ANDROID)
+ BASE_FEATURE(kCobaltProcessStateSummary,
+              "CobaltProcessStateSummary",
+-             base::FEATURE_ENABLED_BY_DEFAULT);
++             base::FEATURE_DISABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE_PARAM(base::TimeDelta,
+                    kProcessStateSummaryMinFlushIntervalParam,
+@@ -228,7 +228,7 @@ BASE_FEATURE(kCobaltStabilityMetricsDeduplication,
+ 
+ BASE_FEATURE(kCobaltStartupPreconnect,
+              "CobaltStartupPreconnect",
+-             base::FEATURE_DISABLED_BY_DEFAULT);
++             base::FEATURE_ENABLED_BY_DEFAULT);
+ 
+ BASE_FEATURE(kCobaltFlushHttpServerPropertiesOnPause,
+              "CobaltFlushHttpServerPropertiesOnPause",

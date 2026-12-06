@@ -1,0 +1,30 @@
+{
+  "name": "@custom-cobalt/mods",
+  "version": "1.0.0",
+  "description": "",
+  "main": "index.ts",
+  "type": "module",
+  "scripts": {
+    "build": "esbuild index.ts --bundle --format=iife --target=chrome138 --minify --charset=ascii --outfile=dist/userscript.js",
+    "typecheck": "tsc -p ../tsconfig.json --noEmit"
+  },
+  "keywords": [],
+  "license": "GPL-3.0-only",
+  "engines": {
+    "node": ">=26"
+  },
+  "dependencies": {
+    "p-limit": "7.3.3"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.10",
+    "@types/node": "26.6.11",
+    "esbuild": "0.28.2",
+    "fast-check": "4.11.0",
+    "knip": "6.52.0",
+    "typescript": "7.0.2"
+  },
+  "allowScripts": {
+    "esbuild@0.28.2": true
+  }
+}

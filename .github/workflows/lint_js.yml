@@ -1,0 +1,66 @@
+name: Lint & Bundle JS
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'mods/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'tsconfig.json'
+      - 'knip.json'
+      - 'biome.json'
+      - '.github/workflows/lint_js.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  lint_js:
+    name: "Lint & Bundle JS"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      - name: Install Build & Type Dependencies
+        run: npm --prefix mods install --no-package-lock --no-audit --no-fund
+
+      # The repo does not track a lockfile (see .gitignore), so the audit runs
+      # against a throwaway lockfile generated outside the working tree.
+      - name: Audit Dependencies for High/Critical Vulnerabilities
+        run: |
+          set -euo pipefail
+          AUDIT_DIR="$(mktemp -d)"
+          trap 'rm -rf "$AUDIT_DIR"' EXIT
+          cp mods/package.json "$AUDIT_DIR/package.json"
+          cd "$AUDIT_DIR"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit --audit-level=high
+
+      - name: Typecheck TypeScript
+        run: npm run typecheck
+
+      - name: Check Dead Files, Exports & Types with Knip
+        run: npm run lint:knip
+
+      - name: Lint & Format Check with Biome
+        run: npm run lint:biome
+
+      - name: Build Userscript Bundle
+        run: |
+          npm run build:js
+          ls -lh mods/dist/userscript.js
+
+      - name: Run Regression & E2E Tests with 100% Coverage
+        run: npm run lint:coverage

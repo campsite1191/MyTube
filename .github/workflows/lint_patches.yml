@@ -1,0 +1,36 @@
+name: Verify Cobalt Patches
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'patches/**'
+      - 'scripts/verify-patches.py'
+      - '.github/workflows/lint_patches.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify_patches:
+    name: "Verify Cobalt Patches & Manifest"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      - name: Install Jinja2
+        run: python -m pip install --retries 5 --timeout 30 --quiet jinja2
+
+      - name: Verify Patch Application & Manifest Invariants (Strict Zero-Offset)
+        run: python scripts/verify-patches.py

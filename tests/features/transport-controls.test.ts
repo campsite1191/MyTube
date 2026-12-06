@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict';
+import { describe, test } from 'node:test';
+import {
+  extractPayloadVideoId,
+  getTransportControlsRenderer,
+  installTransportControlsStyles,
+  TRANSPORT_BUTTON_LIST_KEYS,
+  transformTransportControls,
+} from '../../mods/features/transport-controls.ts';
+
+describe('transport-controls', () => {
+  test('exposes the transport button list keys', () => {
+    assert.deepEqual([...TRANSPORT_BUTTON_LIST_KEYS], ['promotedActions', 'actions', 'buttons', 'engagementActions']);
+  });
+
+  test('getTransportControlsRenderer resolves direct and nested renderers', () => {
+    const direct = { promotedActions: [] };
+    assert.equal(getTransportControlsRenderer({ transportControls: { transportControlsRenderer: direct } }), direct);
+
+    const nested = { promotedActions: [] };
+    assert.equal(
+      getTransportControlsRenderer({
+        playerOverlays: {
+          playerOverlayRenderer: { transportControls: { transportControlsRenderer: nested } },
+        },
+      }),
+      nested
+    );
+
+    assert.equal(getTransportControlsRenderer({}), undefined);
+    assert.equal(getTransportControlsRenderer({ transportControls: {} }), undefined);
+    assert.equal(getTransportControlsRenderer({ playerOverlays: { playerOverlayRenderer: {} } }), undefined);
+  });
+
+  test('extractPayloadVideoId prefers watch endpoint, then videoDetails, then playerResponse', () => {
+    assert.equal(
+      extractPayloadVideoId({
+        currentVideoEndpoint: { watchEndpoint: { videoId: 'watchVid01' } },
+        videoDetails: { videoId: 'detailsVid01' },
+        playerResponse: { videoDetails: { videoId: 'playerVid01' } },
+      }),
+      'watchVid01'
+    );
+    assert.equal(
+      extractPayloadVideoId({
+        videoDetails: { videoId: 'detailsVid01' },
+        playerResponse: { videoDetails: { videoId: 'playerVid01' } },
+      }),
+      'detailsVid01'
+    );
+    assert.equal(
+      extractPayloadVideoId({ playerResponse: { videoDetails: { videoId: 'playerVid01' } } }),
+      'playerVid01'
+    );
+    assert.equal(
+      extractPayloadVideoId({
+        currentVideoEndpoint: { watchEndpoint: { videoId: 123 } },
+        videoDetails: { videoId: 'detailsVid01' },
+      }),
+      'detailsVid01'
+    );
+    assert.equal(
+      extractPayloadVideoId({
+        currentVideoEndpoint: { watchEndpoint: { videoId: '' } },
+        videoDetails: { videoId: 'detailsVid01' },
+      }),
+      'detailsVid01'
+    );
+    assert.equal(extractPayloadVideoId({}), null);
+  });
+
+  test('extractPayloadVideoId falls back to the active watch video id', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals['window'];
+    t.after(() => {
+      if (prevWindow === undefined) delete globals['window'];
+      else globals['window'] = prevWindow;
+    });
+
+    globals['window'] = { location: { hash: '#/watch?v=hashVid01', search: '' } };
+    assert.equal(extractPayloadVideoId({}), 'hashVid01');
+  });
+
+  test('installTransportControlsStyles injects static display:none CSS once and no-ops without document', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevDocument = globals['document'];
+    const prevCssStyleSheet = globals['CSSStyleSheet'];
+    t.after(() => {
+      if (prevDocument === undefined) delete globals['document'];
+      else globals['document'] = prevDocument;
+      if (prevCssStyleSheet === undefined) delete globals['CSSStyleSheet'];
+      else globals['CSSStyleSheet'] = prevCssStyleSheet;
+    });
+
+    delete globals['document'];
+    installTransportControlsStyles();
+
+    globals['CSSStyleSheet'] = class {
+      cssText = '';
+      replaceSync(text: string): void {
+        this.cssText = text;
+      }
+    };
+    const fakeDoc = { adoptedStyleSheets: [] as Array<{ cssText: string }> };
+    globals['document'] = fakeDoc;
+
+    installTransportControlsStyles();
+    installTransportControlsStyles();
+
+    assert.equal(fakeDoc.adoptedStyleSheets.length, 1);
+    const css = fakeDoc.adoptedStyleSheets[0]?.cssText ?? '';
+    assert.match(css, /\[idomkey="skipPrevious"\]/);
+    assert.match(css, /\[idomkey="skipNext"\]/);
+    assert.doesNotMatch(css, /WEB_PAGE_TYPE_SHORTS/);
+    assert.match(css, /display:\s*none\s*!important/);
+  });
+
+  test('transformTransportControls strips Thanks and Shop buttons by type, icon, and label', () => {
+    const kept = { button: { buttonRenderer: { icon: { iconType: 'CAPTIONS' }, text: { simpleText: 'Captions' } } } };
+    const payload: Record<string, unknown> = {
+      transportControls: {
+        transportControlsRenderer: {
+          actions: [
+            { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_THANKS' },
+            { button: { buttonRenderer: { icon: { iconType: 'MONEY_HEART' } } } },
+            { button: { buttonRenderer: { text: { simpleText: ' Thanks ' } } } },
+            { button: { buttonRenderer: { text: { runs: [{ text: 'Super Thanks' }] } } } },
+            { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SHOPPING' },
+            { button: { buttonRenderer: { icon: { iconType: 'BAG' } } } },
+            { button: { buttonRenderer: { text: { runs: [{ text: 'Shop' }] } } } },
+            kept,
+          ],
+        },
+      },
+    };
+    transformTransportControls(payload);
+    assert.deepEqual(
+      (payload['transportControls'] as { transportControlsRenderer: { actions: unknown[] } }).transportControlsRenderer
+        .actions,
+      [kept]
+    );
+  });
+
+  test('transformTransportControls returns early without a renderer', () => {
+    const payload: Record<string, unknown> = { videoDetails: { videoId: 'noRenderer01' } };
+    assert.doesNotThrow(() => transformTransportControls(payload));
+    assert.deepEqual(payload, { videoDetails: { videoId: 'noRenderer01' } });
+  });
+
+  test('transformTransportControls deletes direct prev/next keys and skips non-array lists', () => {
+    const payload: Record<string, unknown> = {
+      transportControls: {
+        transportControlsRenderer: {
+          skipPreviousButton: { foo: 1 },
+          skipNextButton: { foo: 2 },
+          actions: [{ type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SUBSCRIBE' }],
+          buttons: 'not-an-array',
+          engagementActions: null,
+        },
+      },
+    };
+    transformTransportControls(payload);
+    assert.deepEqual(
+      (payload['transportControls'] as { transportControlsRenderer: Record<string, unknown> })
+        .transportControlsRenderer,
+      {
+        actions: [],
+        buttons: 'not-an-array',
+        engagementActions: null,
+      }
+    );
+  });
+
+  test('transformTransportControls strips prev/next types, play-next signals, and skip icons', () => {
+    const keptHighlight = { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT' };
+    const keptSkipNextCustom = {
+      button: {
+        buttonRenderer: { icon: { iconType: 'SKIP_NEXT' }, navigationEndpoint: { customAction: {} } },
+      },
+    };
+    const keptCaptions = { button: { buttonRenderer: { icon: { iconType: 'CAPTIONS' } } } };
+    const payload: Record<string, unknown> = {
+      transportControls: {
+        transportControlsRenderer: {
+          promotedActions: [
+            { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_PREVIOUS' },
+            { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_NEXT' },
+            {
+              button: {
+                buttonRenderer: {
+                  navigationEndpoint: { signalAction: { signal: 'PLAYER_PLAY_NEXT' } },
+                },
+              },
+            },
+            { button: { buttonRenderer: { icon: { iconType: 'SKIP_PREVIOUS' } } } },
+            keptSkipNextCustom,
+            keptHighlight,
+            keptCaptions,
+          ],
+        },
+      },
+    };
+    transformTransportControls(payload);
+    assert.deepEqual(
+      (
+        payload['transportControls'] as {
+          transportControlsRenderer: { promotedActions: unknown[] };
+        }
+      ).transportControlsRenderer.promotedActions,
+      [keptSkipNextCustom, keptHighlight, keptCaptions]
+    );
+  });
+});
