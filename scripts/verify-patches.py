@@ -113,6 +113,8 @@ def verify_patches(cobalt_ref: str) -> None:
 
         common_gn = read_text(tmpdir, "cobalt/build/configs/common.gn")
         assert "enable_hevc_parser_and_hw_decoder = true" in common_gn
+        assert "enable_platform_dolby_vision = true" in common_gn
+        assert "enable_platform_dolby_vision = false" not in common_gn
         assert "enable_vectorized_html_scanning = true" in common_gn
         assert "enable_printing = false" in common_gn
 

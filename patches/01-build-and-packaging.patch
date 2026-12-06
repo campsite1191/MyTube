@@ -84,10 +84,10 @@ index 61f94d8..77d7ec2 100644
 +default_target_sdk_version = "31"
 +android_ndk_api_level = 29
 diff --git a/cobalt/build/configs/common.gn b/cobalt/build/configs/common.gn
-index 6fcf0ca..9f7febc 100644
+index 6fcf0ca..61c47d0 100644
 --- a/cobalt/build/configs/common.gn
 +++ b/cobalt/build/configs/common.gn
-@@ -54,7 +54,7 @@ v8_use_external_startup_data = false
+@@ -54,11 +54,11 @@ v8_use_external_startup_data = false
  enable_hls_demuxer = false
  
  # Many of these come from media_options.gni.
@@ -96,6 +96,11 @@ index 6fcf0ca..9f7febc 100644
  enable_av1_decoder = true
  enable_dav1d_decoder = false
  enable_libaom = false
+-enable_platform_dolby_vision = false
++enable_platform_dolby_vision = true
+ enable_platform_mpeg_h_audio = false
+ media_use_libvpx = false
+ media_use_openh264 = false
 @@ -95,10 +95,12 @@ enable_rust_png = false
  enable_backup_ref_ptr_support = false
  enable_backup_ref_ptr_feature_flag = false

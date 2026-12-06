@@ -95,4 +95,13 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(buildGn, 'if (android_ndk_api_level >= 26) {'), true);
     assert.equal(hasAddedLineContaining(buildGn, 'libs = [ "aaudio" ]'), true);
   });
+
+  test('[CP-01-09] enables platform Dolby Vision demuxing on top of HEVC', () => {
+    const commonGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/build/configs/common.gn');
+    assert.equal(hasRemovedLineContaining(commonGn, 'enable_platform_dolby_vision = false'), true);
+    assert.equal(hasAddedLineContaining(commonGn, 'enable_platform_dolby_vision = true'), true);
+    assert.equal(hasAddedLineContaining(commonGn, 'enable_platform_encrypted_dolby_vision'), false);
+    // Dolby Vision profiles 4/5/7/8 decode over HEVC, so the parser must stay on.
+    assert.equal(hasAddedLineContaining(commonGn, 'enable_hevc_parser_and_hw_decoder = true'), true);
+  });
 });
