@@ -32,10 +32,13 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(defaults, 'PreciseMemoryInfo'), false);
   });
 
-  test('[CP-07-03] enables V8 MinorMS and bytecode flushing while retaining 64/512 MB old-space limits', () => {
+  test('[CP-07-03] keeps MinorMS and bytecode flushing behind their upstream experiment gates while retaining 64/512 MB old-space limits', () => {
     const flagMap = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/android/androidtv_flag_map.cc');
-    assert.equal(hasAddedLineContaining(flagMap, 'js_flags.push_back(v8_switches::kMinorMs);'), true);
-    assert.equal(hasAddedLineContaining(flagMap, 'js_flags.push_back(v8_switches::kFlushBytecode);'), true);
+    assert.equal(hasAddedLineContaining(flagMap, 'js_flags.push_back(v8_switches::kMinorMs);'), false);
+    assert.equal(hasContextLineContaining(flagMap, 'js_flags.push_back(v8_switches::kMinorMs);'), true);
+    assert.equal(hasContextLineContaining(flagMap, 'flags::kUseMinorMsForMinorGc'), true);
+    assert.equal(hasAddedLineContaining(flagMap, 'kFlushBytecode'), false);
+    assert.equal(hasRemovedLineContaining(flagMap, 'kFlushBytecode'), false);
     assert.equal(hasContextLineContaining(flagMap, 'constexpr char kDefaultMaxOldSpaceSizeMb[] = "512";'), true);
   });
 
@@ -87,23 +90,26 @@ describe(PATCH_NAME, () => {
     assert.equal(hasRemovedLineContaining(flagMap, 'flags::kCobaltBypassHtmlPreloadScanner'), false);
   });
 
-  test('[CP-07-08] enables MmapFontCache, AreaBasedVideoBufferBudget, Av1StartupOptimization, and foreground/moderate memory pressure without evicting MemoryCache', () => {
+  test('[CP-07-08] forces MmapFontCache and Av1StartupOptimization while keeping area budget and memory pressure experiment-gated', () => {
     const flagMap = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/android/androidtv_flag_map.cc');
     assert.equal(hasAddedLineContaining(flagMap, 'enable_features.emplace_back(kCobaltMmapFontCacheFeature);'), true);
-    assert.equal(
-      hasAddedLineContaining(flagMap, 'enable_features.emplace_back(kAreaBasedVideoBufferBudgetFeature);'),
-      true
-    );
     assert.equal(
       hasAddedLineContaining(flagMap, 'enable_features.emplace_back(kEnableAv1StartupOptimizationFeature);'),
       true
     );
     assert.equal(
-      hasAddedLineContaining(flagMap, 'cmd_line, switches::kAllowCriticalMemoryPressureHandlingInForeground);'),
-      true
+      hasAddedLineContaining(flagMap, 'enable_features.emplace_back(kAreaBasedVideoBufferBudgetFeature);'),
+      false
     );
-    assert.equal(hasRemovedLineContaining(flagMap, 'flags::kEnableModerateMemoryPressure,'), true);
-    assert.equal(hasContextLineContaining(flagMap, 'base::features::kCobaltEnableModerateMemoryPressure.name);'), true);
-    assert.equal(hasContextLineContaining(flagMap, 'flags::kEvictMemoryCacheOnCriticalMemoryPressure,'), true);
+    assert.equal(hasRemovedLineContaining(flagMap, 'kAreaBasedVideoBufferBudgetFeature'), false);
+    assert.equal(hasContextLineContaining(flagMap, 'flags::kAreaBasedVideoBufferBudget,'), true);
+    assert.equal(
+      hasAddedLineContaining(flagMap, 'cmd_line, switches::kAllowCriticalMemoryPressureHandlingInForeground);'),
+      false
+    );
+    assert.equal(hasRemovedLineContaining(flagMap, 'kAllowCriticalMemoryPressureHandlingInForeground'), false);
+    assert.equal(hasAddedLineContaining(flagMap, 'kEnableModerateMemoryPressure'), false);
+    assert.equal(hasRemovedLineContaining(flagMap, 'kEnableModerateMemoryPressure'), false);
+    assert.equal(hasAddedLineContaining(flagMap, 'base::features::kCobaltEnableModerateMemoryPressure.name'), false);
   });
 });

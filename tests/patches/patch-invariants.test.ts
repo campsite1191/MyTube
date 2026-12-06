@@ -144,6 +144,11 @@ describe('Cobalt patch overlay global invariants (CP-INV-01..07 & exclusions; ra
       'kMediaIgnoreStaleRenderedFramesAfterSeek',
       'kCobaltBypassResourceLoadScheduler.name);',
       'kCobaltBypassHTMLPreloadScanner.name);',
+      // Removed Dec 6, 2026: keep these four defaults behind upstream gates.
+      'js_flags.push_back(v8_switches::kMinorMs);',
+      'js_flags.push_back(v8_switches::kFlushBytecode);',
+      'enable_features.emplace_back(kAreaBasedVideoBufferBudgetFeature);',
+      'cmd_line, switches::kAllowCriticalMemoryPressureHandlingInForeground);',
     ];
 
     for (const patch of patches) {

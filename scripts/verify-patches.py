@@ -255,6 +255,51 @@ def verify_patches(cobalt_ref: str) -> None:
         assert "flags::kCobaltBypassResourceLoadScheduler" in flag_map_src
         assert "flags::kCobaltBypassHtmlPreloadScanner" in flag_map_src
 
+        # Removed Dec 6, 2026: MinorMS, bytecode flushing, area-based video
+        # budget, and moderate memory pressure stay behind their upstream
+        # experiment gates.
+        assert (
+            "  if (flag_map.Has(flags::kUseMinorMsForMinorGc)) {\n"
+            "    js_flags.push_back(v8_switches::kMinorMs);"
+        ) in flag_map_src
+        assert (
+            "  js_flags.push_back(v8_switches::kMinorMs);\n"
+            "  if (flag_map.Has(flags::kUseMinorMsForMinorGc)) {"
+        ) not in flag_map_src
+        assert (
+            "  } else {\n"
+            "    js_flags.push_back(v8_switches::kFlushBytecode);\n"
+            "  }"
+        ) not in flag_map_src
+        assert (
+            "  enable_feature_if_set(flags::kAreaBasedVideoBufferBudget,\n"
+            "                        kAreaBasedVideoBufferBudgetFeature);"
+        ) in flag_map_src
+        assert (
+            "  enable_features.emplace_back(kAreaBasedVideoBufferBudgetFeature);"
+            not in flag_map_src
+        )
+        assert (
+            "  append_switch_if_set(\n"
+            "      flags::kAllowCriticalMemoryPressureHandlingInForeground,\n"
+            "      switches::kAllowCriticalMemoryPressureHandlingInForeground);"
+        ) in flag_map_src
+        assert (
+            "  AppendSwitchIfAbsent(\n"
+            "      cmd_line, switches::kAllowCriticalMemoryPressureHandlingInForeground);"
+            not in flag_map_src
+        )
+        assert (
+            "  enable_feature_if_set(\n"
+            "      flags::kEnableModerateMemoryPressure,\n"
+            "      base::features::kCobaltEnableModerateMemoryPressure.name);"
+        ) in flag_map_src
+        assert (
+            "  enable_features.emplace_back(\n"
+            "      base::features::kCobaltEnableModerateMemoryPressure.name);"
+            not in flag_map_src
+        )
+
         java_switches_src = read_text(
             tmpdir, "cobalt/android/apk/app/src/main/java/dev/cobalt/util/JavaSwitches.java"
         )
@@ -276,7 +321,7 @@ def verify_patches(cobalt_ref: str) -> None:
         assert ".value_or(static_cast<int>(NdkAudioMode::kDisabled)));" not in factory_src
 
         feature_cfg_src = read_text(tmpdir, "starboard/extension/feature_config.h")
-        assert 'STARBOARD_FEATURE(kAreaBasedVideoBufferBudget,\n                  "AreaBasedVideoBufferBudget",\n                  true)' in feature_cfg_src
+        assert 'STARBOARD_FEATURE(kAreaBasedVideoBufferBudget,\n                  "AreaBasedVideoBufferBudget",\n                  false)' in feature_cfg_src
         assert 'STARBOARD_FEATURE(kEnableAv1StartupOptimization,\n                  "EnableAv1StartupOptimization",\n                  true)' in feature_cfg_src
         assert 'STARBOARD_FEATURE(kEnableExoPlayer, "EnableExoPlayer", true)' in feature_cfg_src
         assert 'STARBOARD_FEATURE(kForceFlushDecoderDuringReset,\n                  "ForceFlushDecoderDuringReset",\n                  false)' in feature_cfg_src

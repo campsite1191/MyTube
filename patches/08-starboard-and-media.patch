@@ -30,30 +30,23 @@ index 3e1886d..2af76a9 100644
        }
      }
 diff --git a/starboard/android/shared/player_components_factory.cc b/starboard/android/shared/player_components_factory.cc
-index 528e8ae..a32aa28 100644
+index bb9151a..0a7c5a9 100644
 --- a/starboard/android/shared/player_components_factory.cc
 +++ b/starboard/android/shared/player_components_factory.cc
-@@ -100,8 +100,8 @@ NdkAudioMode GetNdkAudioMode(
- }
- 
- NdkAudioMode GetNdkAudioMode(
+@@ -103,7 +103,7 @@ NdkAudioMode GetNdkAudioMode(
      const ExperimentalFeatures& experimental_features) {
    return static_cast<NdkAudioMode>(
        experimental_features.Get(kMediaNdkAudioMode)
 -          .value_or(static_cast<int>(NdkAudioMode::kDisabled)));
 +          .value_or(static_cast<int>(NdkAudioMode::kPullSink)));
  }
+ 
+ // On some platforms tunnel mode is only supported in the secure pipeline.  Set
 diff --git a/starboard/extension/feature_config.h b/starboard/extension/feature_config.h
-index 4bc78f0..53263e1 100644
+index 4bc78f0..affa79c 100644
 --- a/starboard/extension/feature_config.h
 +++ b/starboard/extension/feature_config.h
-@@ -105,15 +105,15 @@ FEATURE_LIST_START
- // Set to true to enable area-based video buffer budget calculation.
- STARBOARD_FEATURE(kAreaBasedVideoBufferBudget,
-                   "AreaBasedVideoBufferBudget",
--                  false)
-+                  true)
- 
+@@ -110,10 +110,10 @@ STARBOARD_FEATURE(kAreaBasedVideoBufferBudget,
  // Set the following variable to true to enable av1 startup optimization.
  STARBOARD_FEATURE(kEnableAv1StartupOptimization,
                    "EnableAv1StartupOptimization",

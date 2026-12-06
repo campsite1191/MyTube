@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { getFileDiff, hasAddedLineContaining, hasRemovedLineContaining, loadPatch } from '../helpers/patch-parser.ts';
+import {
+  getFileDiff,
+  hasAddedLineContaining,
+  hasContextLineContaining,
+  hasRemovedLineContaining,
+  loadPatch,
+} from '../helpers/patch-parser.ts';
 
 const PATCH_NAME = '08-starboard-and-media.patch';
 
@@ -31,16 +37,15 @@ describe(PATCH_NAME, () => {
     );
   });
 
-  test('[CP-08-02] enables AreaBasedVideoBufferBudget in starboard/extension/feature_config.h', () => {
+  test('[CP-08-02] keeps AreaBasedVideoBufferBudget disabled in starboard/extension/feature_config.h', () => {
     const featureConfig = getFileDiff(loadPatch(PATCH_NAME), 'starboard/extension/feature_config.h');
     assert.equal(featureConfig.hunks.length, 1);
     const hunk = featureConfig.hunks[0];
     assert.ok(hunk);
-    assert.equal(
-      hunk.rawLines.some((line) => line.includes('STARBOARD_FEATURE(kAreaBasedVideoBufferBudget,')),
-      true
-    );
-    assert.equal(hunk.added.filter((line) => line.trim() === 'true)').length, 2);
+    assert.equal(hasAddedLineContaining(featureConfig, 'AreaBasedVideoBufferBudget'), false);
+    assert.equal(hasRemovedLineContaining(featureConfig, 'AreaBasedVideoBufferBudget'), false);
+    assert.equal(hunk.added.filter((line) => line.trim() === 'true)').length, 1);
+    assert.equal(hasContextLineContaining(featureConfig, 'kEnableAv1StartupOptimization'), true);
   });
 
   test('[CP-08-06] enables the ExoPlayer-based SbPlayer and the NDK video decoder path', () => {
