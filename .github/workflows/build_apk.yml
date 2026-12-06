@@ -15,9 +15,19 @@ on:
         required: false
         default: ''
         type: string
+      build_type:
+        description: 'Cobalt build variant: gold (release) or qa (debuggable stack traces)'
+        required: false
+        default: 'gold'
+        type: choice
+        options:
+          - gold
+          - qa
 
+# Shared with hotswap_js.yml: both workflows draw their version codes from
+# one r-number sequence, so their runs must never overlap while allocating.
 concurrency:
-  group: build-android-arm-gold
+  group: mytube-release-sequence
   cancel-in-progress: false
 
 # Least privilege by default: only the release/publish job (and the
@@ -27,7 +37,7 @@ permissions:
 
 env:
   PLATFORM: android-arm
-  BUILD_TYPE: gold
+  BUILD_TYPE: ${{ inputs.build_type || 'gold' }}
   DEPOT_TOOLS_UPDATE: 0
   DEPOT_TOOLS_REPORT_BUILD: 0
 
@@ -96,9 +106,42 @@ jobs:
             echo "should_build=true" >> "$GITHUB_OUTPUT"
           fi
 
-  build:
-    name: "Build android-arm (gold #${{ inputs.attempt || '1' }})"
+  # Reserves the next number in the r-number sequence shared with
+  # hotswap_js.yml before any build work starts, so the APK can bake it into
+  # android:versionCode/versionName. The shared concurrency group guarantees
+  # no other release workflow is allocating at the same time; the tag guard
+  # also skips any number whose tag already exists without a release.
+  allocate:
+    name: Allocate Shared Build Number
     needs: check-upstream
+    if: needs.check-upstream.outputs.should_build == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      build_number: ${{ steps.alloc.outputs.build_number }}
+
+    steps:
+      - name: Reserve Next r-Number
+        id: alloc
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          BUILD_NUMBER=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 1000 \
+            --json tagName \
+            --jq '[.[] | .tagName | select(test("-r[0-9]+$")) | capture("-r(?<n>[0-9]+)$").n | tonumber] | max // 0')
+          BUILD_NUMBER=$((BUILD_NUMBER + 1))
+          while git ls-remote --exit-code --tags \
+              "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+              "refs/tags/*-r${BUILD_NUMBER}" >/dev/null 2>&1; do
+            echo "A tag ending -r${BUILD_NUMBER} already exists; advancing."
+            BUILD_NUMBER=$((BUILD_NUMBER + 1))
+          done
+          echo "Allocated shared build number r${BUILD_NUMBER}"
+          echo "build_number=${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
+
+  build:
+    name: "Build android-arm (${{ inputs.build_type || 'gold' }} #${{ inputs.attempt || '1' }})"
+    needs: [check-upstream, allocate]
     if: needs.check-upstream.outputs.should_build == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 360
@@ -200,13 +243,19 @@ jobs:
           cp -r "$GITHUB_WORKSPACE/builder/assets/res/." src/cobalt/shell/android/java/res/
 
       - name: Apply Custom Patches
+        env:
+          BUILD_NUMBER: ${{ needs.allocate.outputs.build_number }}
         run: |
           for p in "$GITHUB_WORKSPACE"/builder/patches/*.patch; do
             echo "Applying $p..."
             git -C src apply "$p"
           done
-          sed -i "s/version_code = \"1\"/version_code = \"${GITHUB_RUN_NUMBER:-1}\"/" src/cobalt/android/BUILD.gn
-          sed -i "s/version_name = \"1.0.0\"/version_name = \"1.0.${GITHUB_RUN_NUMBER:-0}\"/" src/cobalt/android/BUILD.gn
+          # The shared r-number (reserved before the build) is the APK's
+          # versionCode and the padded trailing component of versionName, so
+          # full builds and JS hotswaps install monotonically over each other.
+          VERSION_SUFFIX=$(printf '%04d' "$BUILD_NUMBER")
+          sed -i "s/version_code = \"1\"/version_code = \"${BUILD_NUMBER}\"/" src/cobalt/android/BUILD.gn
+          sed -i "s/version_name = \"1.0.0\"/version_name = \"1.0.0.${VERSION_SUFFIX}\"/" src/cobalt/android/BUILD.gn
           rm -rf src/cobalt/shell/android/java/res/values-*
           git -C src diff --stat
 
@@ -392,6 +441,7 @@ jobs:
       - name: Sign APK with Keystore Secret
         id: sign
         env:
+          BUILD_NUMBER: ${{ needs.allocate.outputs.build_number }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -461,7 +511,7 @@ jobs:
           PY
 
           STAMP=$(date -u +%Y%m%d)
-          APK_NAME="Cobalt-${PLATFORM}-${BUILD_TYPE}-${STAMP}-r${GITHUB_RUN_NUMBER}.apk"
+          APK_NAME="Cobalt-${PLATFORM}-${BUILD_TYPE}-${STAMP}-r${BUILD_NUMBER}.apk"
           cp "$APK_FILE" "./${APK_NAME}"
           ls -lh "./${APK_NAME}"
           echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
@@ -480,7 +530,7 @@ jobs:
   # downloads the signed artifact and never executes repository code.
   release:
     name: Publish Release
-    needs: [check-upstream, build]
+    needs: [check-upstream, build, allocate]
     if: needs.build.result == 'success'
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -493,35 +543,30 @@ jobs:
         with:
           name: ${{ needs.build.outputs.apk_name }}
 
-      - name: Compute Shared Build Number
+      # The r-number was reserved before the build and baked into the APK
+      # name, manifest and version fields; publishing only derives the tag and
+      # title from them (no second allocation, so the numbers cannot drift).
+      - name: Derive Release Identity
         id: shared
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           APK_NAME: ${{ needs.build.outputs.apk_name }}
+          BUILD_NUMBER: ${{ needs.allocate.outputs.build_number }}
         run: |
-          # One r-number sequence shared with the JS hotswap workflow, so the two
-          # kinds of release never drift apart: max(existing r) + 1, not this
-          # workflow's own run number. Computed here, seconds before publishing,
-          # rather than in the build job hours earlier.
           STAMP=$(echo "$APK_NAME" | sed -E 's/^.*-([0-9]{8})-r[0-9]+\.apk$/\1/')
-          BUILD_NUMBER=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 1000 \
-            --json tagName \
-            --jq '[.[] | .tagName | select(test("-r[0-9]+$")) | capture("-r(?<n>[0-9]+)$").n | tonumber] | max // 0')
-          BUILD_NUMBER=$((BUILD_NUMBER + 1))
+          if [[ ! "$STAMP" =~ ^[0-9]{8}$ ]]; then
+            echo "::error::Cannot derive a YYYYMMDD stamp from artifact name: ${APK_NAME}"
+            exit 1
+          fi
           DATE_ISO="${STAMP:0:4}-${STAMP:4:2}-${STAMP:6:2}"
-          SHARED_APK_NAME="Cobalt-${PLATFORM}-${BUILD_TYPE}-${STAMP}-r${BUILD_NUMBER}.apk"
-          mv "$APK_NAME" "$SHARED_APK_NAME"
           {
-            echo "apk_name=${SHARED_APK_NAME}"
-            echo "build_number=${BUILD_NUMBER}"
             echo "release_tag=custom-${PLATFORM}-${BUILD_TYPE}-${STAMP}-r${BUILD_NUMBER}"
             echo "release_title=Cobalt (${PLATFORM} / ${BUILD_TYPE}) - ${DATE_ISO} (r${BUILD_NUMBER})"
           } >> "$GITHUB_OUTPUT"
 
       - name: Regenerate Release Notes
         env:
-          APK_NAME: ${{ steps.shared.outputs.apk_name }}
-          BUILD_NUMBER: ${{ steps.shared.outputs.build_number }}
+          APK_NAME: ${{ needs.build.outputs.apk_name }}
+          BUILD_NUMBER: ${{ needs.allocate.outputs.build_number }}
           COBALT_SHA: ${{ needs.check-upstream.outputs.cobalt_sha }}
           BUILDER_SHA: ${{ needs.check-upstream.outputs.builder_sha }}
         run: |
@@ -532,7 +577,7 @@ jobs:
       - name: Publish Release
         uses: softprops/action-gh-release@v3
         with:
-          files: ${{ steps.shared.outputs.apk_name }}
+          files: ${{ needs.build.outputs.apk_name }}
           tag_name: ${{ steps.shared.outputs.release_tag }}
           name: ${{ steps.shared.outputs.release_title }}
           body_path: ./release_notes.md
@@ -586,7 +631,8 @@ jobs:
               --repo "${{ github.repository }}" \
               --ref "${{ github.ref_name }}" \
               -f attempt="${NEXT_ATTEMPT}" \
-              -f cobalt_sha="${COBALT_SHA}"
+              -f cobalt_sha="${COBALT_SHA}" \
+              -f build_type="${BUILD_TYPE}"
           else
             echo "Compile failed due to non-timeout error (elapsed=${ELAPSED_COMPILE}s); skipping auto-retry."
           fi
