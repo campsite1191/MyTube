@@ -274,6 +274,7 @@ def verify_patches(cobalt_ref: str) -> None:
         feature_cfg_src = read_text(tmpdir, "starboard/extension/feature_config.h")
         assert 'STARBOARD_FEATURE(kAreaBasedVideoBufferBudget,\n                  "AreaBasedVideoBufferBudget",\n                  true)' in feature_cfg_src
         assert 'STARBOARD_FEATURE(kEnableAv1StartupOptimization,\n                  "EnableAv1StartupOptimization",\n                  true)' in feature_cfg_src
+        assert 'STARBOARD_FEATURE(kEnableExoPlayer, "EnableExoPlayer", true)' in feature_cfg_src
         assert 'STARBOARD_FEATURE(kForceFlushDecoderDuringReset,\n                  "ForceFlushDecoderDuringReset",\n                  false)' in feature_cfg_src
         assert 'STARBOARD_FEATURE(kReleaseVideoFramesAfterAudioStarts,\n                  "ReleaseVideoFramesAfterAudioStarts",\n                  false)' in feature_cfg_src
 
@@ -283,6 +284,7 @@ def verify_patches(cobalt_ref: str) -> None:
         assert 'kMediaEnableAv1StartupOptimization("Media.EnableAv1StartupOptimization",\n                                       true);' in exp_features_src
         assert '"Media.EnableSimdBasedAudioFormatSwitching", true);' in exp_features_src
         assert '"Media.SkipAudioResamplingOnUnchangedSampleRate",\n        true);' in exp_features_src
+        assert 'kMediaNdkVideo("Media.NdkVideo",\n                                                            true);' in exp_features_src
         assert 'kMediaEnableCodecThreadImprovements("Media.EnableCodecThreadImprovements");' in exp_features_src
         assert 'kMediaEnableFlushDuringSeek(\n    "Media.EnableFlushDuringSeek");' in exp_features_src
 

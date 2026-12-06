@@ -43,6 +43,23 @@ describe(PATCH_NAME, () => {
     assert.equal(hunk.added.filter((line) => line.trim() === 'true)').length, 2);
   });
 
+  test('[CP-08-06] enables the ExoPlayer-based SbPlayer and the NDK video decoder path', () => {
+    const patch = loadPatch(PATCH_NAME);
+    const featureConfig = getFileDiff(patch, 'starboard/extension/feature_config.h');
+    assert.equal(
+      hasRemovedLineContaining(featureConfig, 'STARBOARD_FEATURE(kEnableExoPlayer, "EnableExoPlayer", false)'),
+      true
+    );
+    assert.equal(
+      hasAddedLineContaining(featureConfig, 'STARBOARD_FEATURE(kEnableExoPlayer, "EnableExoPlayer", true)'),
+      true
+    );
+
+    const expFeatures = getFileDiff(patch, 'starboard/shared/starboard/experimental_features.h');
+    assert.equal(hasRemovedLineContaining(expFeatures, 'kMediaNdkVideo("Media.NdkVideo");'), true);
+    assert.equal(hasAddedLineContaining(expFeatures, 'kMediaNdkVideo("Media.NdkVideo",'), true);
+  });
+
   test('[CP-08-03] enables Av1StartupOptimization in both feature_config.h and experimental_features.h', () => {
     const patch = loadPatch(PATCH_NAME);
     const featureConfig = getFileDiff(patch, 'starboard/extension/feature_config.h');
