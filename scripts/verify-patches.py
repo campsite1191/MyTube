@@ -248,7 +248,8 @@ def verify_patches(cobalt_ref: str) -> None:
         assert "::switches::kDisableQuic" not in flag_map_src
         assert 'constexpr char kDefaultForceGpuMemAvailableMb[] = "64";' in flag_map_src
         assert 'constexpr char kDefaultMaxOldSpaceSizeMb[] = "512";' in flag_map_src
-        assert 'constexpr char kDefaultImageDecodeCacheLimitMbs[] = "24";' in flag_map_src
+        assert "kDefaultImageDecodeCacheLimitMbs" not in flag_map_src
+        assert "append_numeric_switch(flags::kLimitImageDecodeCacheSizeMb," in flag_map_src
         assert "flags::kCobaltBypassResourceLoadScheduler" in flag_map_src
         assert "flags::kCobaltBypassHtmlPreloadScanner" in flag_map_src
 

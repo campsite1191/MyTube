@@ -55,12 +55,13 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(javaSwitches, 'ENABLE_LOW_END_DEVICE_MODE'), false);
   });
 
-  test('[CP-07-06] keeps 64 MB 32-bit GPU ceiling, caps CC decoded images at 24 MB + clipped scaling, and raises HTTP disk cache to 64 MiB', () => {
+  test('[CP-07-06] keeps 64 MB 32-bit GPU ceiling, leaves image-cache limits to upstream, and raises HTTP disk cache to 64 MiB', () => {
     const patch = loadPatch(PATCH_NAME);
     const flagMap = getFileDiff(patch, 'cobalt/android/androidtv_flag_map.cc');
     assert.equal(hasRemovedLineContaining(flagMap, 'kDefaultForceGpuMemAvailableMb[] = "64"'), false);
-    assert.equal(hasAddedLineContaining(flagMap, 'constexpr char kDefaultImageDecodeCacheLimitMbs[] = "24";'), true);
-    assert.equal(hasAddedLineContaining(flagMap, 'kDefaultImageDecodeCacheLimitMbs);'), true);
+    assert.equal(hasContextLineContaining(flagMap, '::switches::kCCImageCacheLimitMbs);'), true);
+    assert.equal(hasAddedLineContaining(flagMap, 'kDefaultImageDecodeCacheLimitMbs'), false);
+    assert.equal(hasAddedLineContaining(flagMap, 'kCCImageCacheLimitMbs'), false);
     assert.equal(
       hasAddedLineContaining(flagMap, 'AppendSwitchIfAbsent(cmd_line, ::switches::kEnableClippedImageScaling);'),
       true
