@@ -60,6 +60,12 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(expFeatures, 'kMediaNdkVideo("Media.NdkVideo",'), true);
   });
 
+  test('[CP-08-07] enables move-based trivial optimizations in the video decoder input path', () => {
+    const expFeatures = getFileDiff(loadPatch(PATCH_NAME), 'starboard/shared/starboard/experimental_features.h');
+    assert.equal(hasRemovedLineContaining(expFeatures, '"Media.EnableTrivialOptimizations");'), true);
+    assert.equal(hasAddedLineContaining(expFeatures, '"Media.EnableTrivialOptimizations", true);'), true);
+  });
+
   test('[CP-08-03] enables Av1StartupOptimization in both feature_config.h and experimental_features.h', () => {
     const patch = loadPatch(PATCH_NAME);
     const featureConfig = getFileDiff(patch, 'starboard/extension/feature_config.h');

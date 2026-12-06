@@ -285,6 +285,7 @@ def verify_patches(cobalt_ref: str) -> None:
         assert '"Media.EnableSimdBasedAudioFormatSwitching", true);' in exp_features_src
         assert '"Media.SkipAudioResamplingOnUnchangedSampleRate",\n        true);' in exp_features_src
         assert 'kMediaNdkVideo("Media.NdkVideo",\n                                                            true);' in exp_features_src
+        assert '"Media.EnableTrivialOptimizations", true);' in exp_features_src
         assert 'kMediaEnableCodecThreadImprovements("Media.EnableCodecThreadImprovements");' in exp_features_src
         assert 'kMediaEnableFlushDuringSeek(\n    "Media.EnableFlushDuringSeek");' in exp_features_src
 

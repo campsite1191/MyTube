@@ -67,7 +67,7 @@ index 4bc78f0..53263e1 100644
  // By default, Cobalt destroys and recreates AudioTrack during Seek().
  // Set the following variable to true to force it to Flush() AudioTrack
 diff --git a/starboard/shared/starboard/experimental_features.h b/starboard/shared/starboard/experimental_features.h
-index 4af464f..7b53a9a 100644
+index 4af464f..4771d78 100644
 --- a/starboard/shared/starboard/experimental_features.h
 +++ b/starboard/shared/starboard/experimental_features.h
 @@ -193,7 +193,8 @@ inline constexpr ExperimentalFeatureKey<bool> kMediaAllowAudioWritingOnPause(
@@ -80,7 +80,7 @@ index 4af464f..7b53a9a 100644
  
  inline constexpr ExperimentalFeatureKey<bool>
      kMediaEnableCodecThreadImprovements("Media.EnableCodecThreadImprovements");
-@@ -206,7 +207,7 @@ inline constexpr ExperimentalFeatureKey<bool> kMediaEnableResetAudioDecoder(
+@@ -206,10 +207,10 @@ inline constexpr ExperimentalFeatureKey<bool> kMediaEnableResetAudioDecoder(
  
  inline constexpr ExperimentalFeatureKey<bool>
      kMediaEnableSimdBasedAudioFormatSwitching(
@@ -88,7 +88,11 @@ index 4af464f..7b53a9a 100644
 +        "Media.EnableSimdBasedAudioFormatSwitching", true);
  
  inline constexpr ExperimentalFeatureKey<bool> kMediaEnableTrivialOptimizations(
-     "Media.EnableTrivialOptimizations");
+-    "Media.EnableTrivialOptimizations");
++    "Media.EnableTrivialOptimizations", true);
+ 
+ inline constexpr ExperimentalFeatureKey<bool>
+     kMediaEnableVideoRendererVspAdjustment(
 @@ -235,7 +236,8 @@ inline constexpr ExperimentalFeatureKey<bool>
  inline constexpr ExperimentalFeatureKey<int> kMediaNdkAudioMode(
      "Media.NdkAudioMode");
