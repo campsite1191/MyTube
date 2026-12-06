@@ -239,6 +239,94 @@ describe('Repository, CI workflow & module invariants', () => {
     );
   });
 
+  test('[M8] release workflows share one r-number sequence: shared concurrency group, allocate-before-build, no publish-time recompute', () => {
+    const workflowsDir = path.join(ROOT_DIR, '.github', 'workflows');
+    const buildApk = fs.readFileSync(path.join(workflowsDir, 'build_apk.yml'), 'utf8');
+    const hotswap = fs.readFileSync(path.join(workflowsDir, 'hotswap_js.yml'), 'utf8');
+
+    /** Text of one `jobs.<id>:` block, up to the next job key. */
+    const jobSection = (yml: string, job: string): string => {
+      const start = yml.indexOf(`\n  ${job}:`);
+      assert.notEqual(start, -1, `expected a ${job} job`);
+      const rest = yml.slice(start + 1);
+      const next = rest.search(/\n {2}[a-z][a-z-]*:\n/);
+      return next === -1 ? rest : rest.slice(0, next);
+    };
+
+    // Overlapping runs could both reserve the same r-number, so both
+    // workflows must sit in one concurrency group and must queue rather
+    // than cancel a run that is already allocating or building.
+    const groupOf = (yml: string): string => yml.match(/^concurrency:\n {2}group: (\S+)$/m)?.[1] ?? '';
+    assert.notEqual(groupOf(buildApk), '', 'build_apk.yml must declare a concurrency group');
+    assert.equal(groupOf(hotswap), groupOf(buildApk), 'release workflows must share one concurrency group');
+    for (const yml of [buildApk, hotswap]) {
+      assert.match(
+        yml,
+        /^concurrency:\n {2}group: .+\n {2}cancel-in-progress: false$/m,
+        'release runs must queue, never cancel in progress'
+      );
+    }
+
+    // Both workflows reserve from the identical formula: max published -r + 1.
+    for (const [name, yml] of [
+      ['build_apk.yml', buildApk],
+      ['hotswap_js.yml', hotswap],
+    ] as const) {
+      assert.ok(yml.includes('capture("-r(?<n>[0-9]+)$")'), `${name} must reserve via the shared r-number formula`);
+      assert.ok(yml.includes('BUILD_NUMBER=$((BUILD_NUMBER + 1))'), `${name} must increment the shared r-number`);
+    }
+
+    // Full builds bake the reserved number before compiling, and publishing
+    // consumes it instead of allocating a second time at release time.
+    assert.ok(buildApk.includes('needs: [check-upstream, allocate]'), 'build must wait for the reservation');
+    assert.ok(
+      buildApk.includes(`BUILD_NUMBER: \${{ needs.allocate.outputs.build_number }}`),
+      'build steps must bind the reservation via env'
+    );
+    assert.ok(
+      buildApk.includes(`s/version_code = \\"1\\"/version_code = \\"\${BUILD_NUMBER}\\"/`),
+      'versionCode must come from the reserved r-number'
+    );
+    assert.ok(
+      buildApk.includes(`s/version_name = \\"1.0.0\\"/version_name = \\"1.0.0.\${VERSION_SUFFIX}\\"/`),
+      'versionName must be baked from the reserved r-number'
+    );
+    assert.ok(
+      buildApk.includes(`Cobalt-\${PLATFORM}-\${BUILD_TYPE}-\${STAMP}-r\${BUILD_NUMBER}.apk`),
+      'artifact name must carry the reserved r-number'
+    );
+    const buildRelease = jobSection(buildApk, 'release');
+    assert.equal(buildRelease.includes('gh release list'), false, 'publish must not recompute the r-number');
+    assert.ok(
+      buildRelease.includes('needs.allocate.outputs.build_number'),
+      'publish must consume the reserved r-number'
+    );
+
+    // Hotswaps bump the base manifest before the artifact is uploaded (the
+    // release job only re-signs what it downloads), then publish consumes
+    // the same reservation for the name, tag and notes.
+    assert.ok(
+      hotswap.includes(`build_number: \${{ steps.allocate.outputs.build_number }}`),
+      'hotswap must expose its reservation as a job output'
+    );
+    const bumpAt = hotswap.indexOf('python3 scripts/set_apk_version.py bump base.apk "$BUILD_NUMBER"');
+    assert.notEqual(bumpAt, -1, 'hotswap must bump the base manifest in place');
+    assert.ok(
+      bumpAt < hotswap.indexOf('- name: Upload Unsigned APK Artifact'),
+      'version bump must happen before the APK is uploaded'
+    );
+    assert.ok(
+      hotswap.includes(`Cobalt-\${PLATFORM}-\${BUILD_TYPE}-js-\${STAMP}-r\${BUILD_NUMBER}.apk`),
+      'hotswap artifact name must carry the reserved r-number'
+    );
+    const hotswapRelease = jobSection(hotswap, 'release');
+    assert.equal(hotswapRelease.includes('gh release list'), false, 'publish must not recompute the r-number');
+    assert.ok(
+      hotswapRelease.includes('needs.hotswap.outputs.build_number'),
+      'publish must consume the reserved r-number'
+    );
+  });
+
   test('[L4] repository does not track package-lock.json and workflows install with --no-package-lock', () => {
     assert.equal(fs.existsSync(path.join(ROOT_DIR, 'package-lock.json')), false);
     assert.equal(fs.existsSync(path.join(ROOT_DIR, 'mods', 'package-lock.json')), false);
