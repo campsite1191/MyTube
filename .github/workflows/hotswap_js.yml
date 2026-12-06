@@ -124,6 +124,7 @@ jobs:
 
       - name: Re-sign APK with Keystore Secret
         env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
@@ -186,13 +187,19 @@ jobs:
           PY
           STAMP=$(date -u +%Y%m%d)
           DATE_ISO="${STAMP:0:4}-${STAMP:4:2}-${STAMP:6:2}"
-          APK_NAME="Cobalt-${PLATFORM}-${BUILD_TYPE}-js-${STAMP}-r${GITHUB_RUN_NUMBER}.apk"
-          RELEASE_TAG="custom-${PLATFORM}-${BUILD_TYPE}-js-${STAMP}-r${GITHUB_RUN_NUMBER}"
-          RELEASE_TITLE="Cobalt JS (${PLATFORM} / ${BUILD_TYPE}) - ${DATE_ISO} (js-r${GITHUB_RUN_NUMBER})"
+          # Same shared r-number sequence as the full APK workflow: max(existing) + 1,
+          # so hotswap and full builds never drift into separate counters.
+          BUILD_NUMBER=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 1000 \
+            --json tagName \
+            --jq '[.[] | .tagName | select(test("-r[0-9]+$")) | capture("-r(?<n>[0-9]+)$").n | tonumber] | max // 0')
+          BUILD_NUMBER=$((BUILD_NUMBER + 1))
+          APK_NAME="Cobalt-${PLATFORM}-${BUILD_TYPE}-js-${STAMP}-r${BUILD_NUMBER}.apk"
+          RELEASE_TAG="custom-${PLATFORM}-${BUILD_TYPE}-js-${STAMP}-r${BUILD_NUMBER}"
+          RELEASE_TITLE="Cobalt JS (${PLATFORM} / ${BUILD_TYPE}) - ${DATE_ISO} (js-r${BUILD_NUMBER})"
           cp "$SIGNED" "./${APK_NAME}"
           ls -lh "./${APK_NAME}"
-          printf "JS hotswap build (%s / %s).\n\nbuild_kind=js-hotswap\nbase_release=%s\nlatest_asset=%s\nrun_number=%s\nrun_id=%s\ncobalt_sha=%s\nhotswap_builder_sha=%s\n" \
-            "${PLATFORM}" "${BUILD_TYPE}" "${BASE_TAG}" "${APK_NAME}" "${{ github.run_number }}" "${{ github.run_id }}" \
+          printf "JS hotswap build (%s / %s).\n\nbuild_kind=js-hotswap\nbase_release=%s\nlatest_asset=%s\nrun_number=%s\nbuild_number=%s\nrun_id=%s\ncobalt_sha=%s\nhotswap_builder_sha=%s\n" \
+            "${PLATFORM}" "${BUILD_TYPE}" "${BASE_TAG}" "${APK_NAME}" "${{ github.run_number }}" "${BUILD_NUMBER}" "${{ github.run_id }}" \
             "${BASE_COBALT_SHA}" "${{ github.sha }}" > ./release_notes.md
           {
             echo "APK_NAME=${APK_NAME}"

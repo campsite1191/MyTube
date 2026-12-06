@@ -104,8 +104,6 @@ jobs:
     timeout-minutes: 360
     outputs:
       apk_name: ${{ steps.sign.outputs.apk_name }}
-      release_tag: ${{ steps.sign.outputs.release_tag }}
-      release_title: ${{ steps.sign.outputs.release_title }}
       compile_failed: ${{ steps.outcomes.outputs.compile_failed }}
       cache_saved: ${{ steps.outcomes.outputs.cache_saved }}
       timed_out: ${{ steps.outcomes.outputs.timed_out }}
@@ -463,17 +461,10 @@ jobs:
           PY
 
           STAMP=$(date -u +%Y%m%d)
-          DATE_ISO="${STAMP:0:4}-${STAMP:4:2}-${STAMP:6:2}"
           APK_NAME="Cobalt-${PLATFORM}-${BUILD_TYPE}-${STAMP}-r${GITHUB_RUN_NUMBER}.apk"
-          RELEASE_TAG="custom-${PLATFORM}-${BUILD_TYPE}-${STAMP}-r${GITHUB_RUN_NUMBER}"
-          RELEASE_TITLE="Cobalt (${PLATFORM} / ${BUILD_TYPE}) - ${DATE_ISO} (r${GITHUB_RUN_NUMBER})"
           cp "$APK_FILE" "./${APK_NAME}"
           ls -lh "./${APK_NAME}"
-          {
-            echo "apk_name=${APK_NAME}"
-            echo "release_tag=${RELEASE_TAG}"
-            echo "release_title=${RELEASE_TITLE}"
-          } >> "$GITHUB_OUTPUT"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
 
       # With archive: false the uploaded file's name becomes the artifact
       # name (the name input is ignored), so the release job downloads it
@@ -502,22 +493,48 @@ jobs:
         with:
           name: ${{ needs.build.outputs.apk_name }}
 
+      - name: Compute Shared Build Number
+        id: shared
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          APK_NAME: ${{ needs.build.outputs.apk_name }}
+        run: |
+          # One r-number sequence shared with the JS hotswap workflow, so the two
+          # kinds of release never drift apart: max(existing r) + 1, not this
+          # workflow's own run number. Computed here, seconds before publishing,
+          # rather than in the build job hours earlier.
+          STAMP=$(echo "$APK_NAME" | sed -E 's/^.*-([0-9]{8})-r[0-9]+\.apk$/\1/')
+          BUILD_NUMBER=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 1000 \
+            --json tagName \
+            --jq '[.[] | .tagName | select(test("-r[0-9]+$")) | capture("-r(?<n>[0-9]+)$").n | tonumber] | max // 0')
+          BUILD_NUMBER=$((BUILD_NUMBER + 1))
+          DATE_ISO="${STAMP:0:4}-${STAMP:4:2}-${STAMP:6:2}"
+          SHARED_APK_NAME="Cobalt-${PLATFORM}-${BUILD_TYPE}-${STAMP}-r${BUILD_NUMBER}.apk"
+          mv "$APK_NAME" "$SHARED_APK_NAME"
+          {
+            echo "apk_name=${SHARED_APK_NAME}"
+            echo "build_number=${BUILD_NUMBER}"
+            echo "release_tag=custom-${PLATFORM}-${BUILD_TYPE}-${STAMP}-r${BUILD_NUMBER}"
+            echo "release_title=Cobalt (${PLATFORM} / ${BUILD_TYPE}) - ${DATE_ISO} (r${BUILD_NUMBER})"
+          } >> "$GITHUB_OUTPUT"
+
       - name: Regenerate Release Notes
         env:
-          APK_NAME: ${{ needs.build.outputs.apk_name }}
+          APK_NAME: ${{ steps.shared.outputs.apk_name }}
+          BUILD_NUMBER: ${{ steps.shared.outputs.build_number }}
           COBALT_SHA: ${{ needs.check-upstream.outputs.cobalt_sha }}
           BUILDER_SHA: ${{ needs.check-upstream.outputs.builder_sha }}
         run: |
-          printf "Custom build of upstream Cobalt 27.lts.stable (%s / %s).\n\nbuild_kind=full\nlatest_asset=%s\nrun_number=%s\nrun_id=%s\ncobalt_sha=%s\nbuilder_sha=%s\n" \
-            "${PLATFORM}" "${BUILD_TYPE}" "${APK_NAME}" "${{ github.run_number }}" "${{ github.run_id }}" \
+          printf "Custom build of upstream Cobalt 27.lts.stable (%s / %s).\n\nbuild_kind=full\nlatest_asset=%s\nrun_number=%s\nbuild_number=%s\nrun_id=%s\ncobalt_sha=%s\nbuilder_sha=%s\n" \
+            "${PLATFORM}" "${BUILD_TYPE}" "${APK_NAME}" "${{ github.run_number }}" "${BUILD_NUMBER}" "${{ github.run_id }}" \
             "${COBALT_SHA}" "${BUILDER_SHA}" > ./release_notes.md
 
       - name: Publish Release
         uses: softprops/action-gh-release@v3
         with:
-          files: ${{ needs.build.outputs.apk_name }}
-          tag_name: ${{ needs.build.outputs.release_tag }}
-          name: ${{ needs.build.outputs.release_title }}
+          files: ${{ steps.shared.outputs.apk_name }}
+          tag_name: ${{ steps.shared.outputs.release_tag }}
+          name: ${{ steps.shared.outputs.release_title }}
           body_path: ./release_notes.md
           fail_on_unmatched_files: true
           make_latest: 'true'
