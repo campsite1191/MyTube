@@ -7,7 +7,7 @@
  */
 import { preconnectOrigins, schedulePostFirstPaint, waitForDomReady } from './core/idle-scheduler.ts';
 import { installInnertubeInterceptor } from './core/innertube-interceptor.ts';
-import { loadAiSlopListFromCache, refreshAiSlopList } from './features/ai-slop.ts';
+import { refreshAiSlopList } from './features/ai-slop.ts';
 import { installDeArrow } from './features/dearrow.ts';
 import { installDisableWhosWatching } from './features/disable-whos-watching.ts';
 import { installHdStoryboard } from './features/hd-storyboard.ts';
@@ -57,10 +57,12 @@ function runInstall(install: BootstrapInstall): void {
  * Installs that must run at document-start: the InnerTube interceptor has to be
  * in place before YouTube's first API call, and the UI hooks before the first
  * user interaction. Order matters only for the interceptor, which goes first.
+ * The list download starts here too: it is not cached, so every millisecond it
+ * starts earlier is a badge that lands on the first feed.
  */
 const SYNC_INSTALLS: BootstrapInstall[] = [
   { name: 'InnertubeInterceptor', run: () => installInnertubeInterceptor(transformInnertubeResponseSync) },
-  { name: 'AiSlopListCache', run: loadAiSlopListFromCache },
+  { name: 'AiSlopListFetch', run: () => void refreshAiSlopList() },
   { name: 'ThumbnailErrorFallback', run: installThumbnailErrorFallback },
   { name: 'TransportControlsStyles', run: installTransportControlsStyles },
   { name: 'VoteFocusGuard', run: installVoteFocusGuard },
@@ -77,7 +79,6 @@ const SYNC_INSTALLS: BootstrapInstall[] = [
  * DOM and would only slow down initial load if run eagerly.
  */
 const DEFERRED_INSTALLS: BootstrapInstall[] = [
-  { name: 'AiSlopListRefresh', run: () => void refreshAiSlopList() },
   { name: 'Clock', run: initClock },
   { name: 'PreferredVideoQuality', run: installPreferredVideoQuality },
   { name: 'PlaybackRecovery', run: installPlaybackRecovery },
@@ -108,10 +109,10 @@ export function bootstrapMods(
   void waitForDomReady().then(() => {
     // Warm the connections the deferred features will need: the SponsorBlock
     // API is fetched cross-origin, while DeArrow thumbnails load as plain
-    // images, so only the first preconnect carries `crossorigin`.
+    // images, so only the first preconnect carries `crossorigin`. The AiSList
+    // download is not here: it starts at document-start, before this runs.
     preconnectOrigins(['https://sponsor.ajay.app']);
     preconnectOrigins(['https://dearrow-thumb.ajay.app'], false);
-    preconnectOrigins(['https://raw.githubusercontent.com']);
     schedulePostFirstPaint(() => {
       for (const install of deferredInstalls) {
         runInstall(install);

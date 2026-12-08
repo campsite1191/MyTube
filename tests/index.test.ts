@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { AI_SLOP_BLOCKLIST_URL, AI_SLOP_WARNLIST_URL } from '../mods/features/ai-slop.ts';
 import { preserveGlobals } from './helpers/sandbox.ts';
 
 interface MockEl {
@@ -20,7 +21,7 @@ interface MockEl {
 describe('mods/index.ts entrypoint bootstrap', () => {
   test('wires synchronous hooks, seeds preferences, and schedules post-first-paint modules on ready', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    preserveGlobals(t, ['window', 'document', 'localStorage', 'MutationObserver', 'CSSStyleSheet'], () => {
+    preserveGlobals(t, ['window', 'document', 'localStorage', 'MutationObserver', 'CSSStyleSheet', 'fetch'], () => {
       for (const id of activeTimeouts) origClearTimeout(id);
       globals['setTimeout'] = origSetTimeout;
       globals['clearTimeout'] = origClearTimeout;
@@ -31,6 +32,14 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     const prevRespJson = Response.prototype.json;
     const origSetTimeout = globalThis.setTimeout;
     const origClearTimeout = globalThis.clearTimeout;
+
+    // The AiSList download starts at document-start and is never cached, so it
+    // must be stubbed here: a unit test never reaches the network.
+    const listFetches: string[] = [];
+    globals['fetch'] = (async (input: string | URL | Request) => {
+      listFetches.push(String(input));
+      return { ok: true, status: 200, text: async () => '@listed' } as unknown as Response;
+    }) as typeof globalThis.fetch;
 
     const headChildren: MockEl[] = [];
     const bodyChildren: MockEl[] = [];
@@ -161,13 +170,14 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     assert.equal(respEndscreen.endscreen, null);
 
     await new Promise((resolve) => setTimeout(resolve, 10));
-    assert.equal(headChildren.length, 3);
+    assert.equal(headChildren.length, 2);
     assert.equal(headChildren.find((el) => el.href === 'https://sponsor.ajay.app')?.crossOrigin, 'anonymous');
     assert.equal(headChildren.find((el) => el.href === 'https://dearrow-thumb.ajay.app')?.crossOrigin, undefined);
-    assert.equal(headChildren.find((el) => el.href === 'https://raw.githubusercontent.com')?.crossOrigin, 'anonymous');
 
-    // Fresh AiSList metadata: the deferred refresh returns before touching the network.
-    storageMap.set('mytube.aislist.meta', JSON.stringify({ fetchedAt: Date.now() }));
+    // Both lists are requested during the synchronous installs, before first
+    // paint: nothing is cached, so the download cannot wait for the deferred
+    // phase without leaving the first feed unbadged.
+    assert.deepEqual(listFetches, [AI_SLOP_BLOCKLIST_URL, AI_SLOP_WARNLIST_URL]);
     assert.equal(idleQueue.length, 1);
 
     // The startup marker is the line `adb logcat` is grepped for, so its
@@ -186,12 +196,14 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     assert.equal(markers.length, 1);
     assert.match(markers[0] ?? '', /^\[MyTube\] userscript active \(\d+ installs\)$/);
 
-    assert.equal(headChildren.length, 3);
+    assert.equal(headChildren.length, 2);
     assert.equal(
       headChildren.find((el) => el.href === 'https://returnyoutubedislikeapi.com'),
       undefined
     );
     assert.ok(bodyChildren.some((el) => el.id === 'custom-clock'));
+    // The deferred phase must not fetch the lists a second time.
+    assert.equal(listFetches.length, 2);
   });
 
   test('a failing install logs its name and does not stop the remaining installs', async (t) => {

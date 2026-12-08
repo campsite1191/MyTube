@@ -1,13 +1,15 @@
 /**
  * AiSList (aisloplist.com) feed markers: the community blocklist/warnlist of
- * AI-generated YouTube channels is cached in localStorage and refreshed at
- * most once a week.
+ * AI-generated YouTube channels, downloaded at every app start and kept in
+ * RAM only.
  *
- * The cache is read synchronously at document-start so the first InnerTube
- * payload can already be marked; the refresh runs after first paint and never
- * blocks feed load - the old list stays active until the new one is fully
- * parsed and swapped in. Listed items get a native "AI" (block) or "AI?"
- * (warn) badge; nothing is hidden.
+ * The published lists change constantly, so a persisted copy would be stale by
+ * the time it is read - and the parsed sets are the expensive part (the
+ * blocklist is 1.2 MB of text, ~6 MB of heap once parsed), so nothing is worth
+ * keeping on disk. The download starts at document-start and never blocks feed
+ * load: the previous sets stay active until the new ones are fully parsed and
+ * swapped in atomically. Listed items get a native "AI" (block) or "AI?" (warn)
+ * badge; nothing is hidden.
  *
  * The published lists are handle-only today, so matching accepts whichever
  * identity a payload exposes: channel handle and/or `UC...` channel id.
@@ -15,22 +17,12 @@
 import { LIST_REQUEST_TIMEOUT_MS, withRequestTimeout } from '../core/request-timeout.ts';
 import type { FeedItem } from '../types/innertube.ts';
 import { isDirectMediaCard, unwrapFeedItem } from '../utils/feed-helpers.ts';
-import { getLocalStorage } from '../utils/storage.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
 export const AI_SLOP_BLOCKLIST_URL =
   'https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_blocklist.txt';
 export const AI_SLOP_WARNLIST_URL =
   'https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_warnlist.txt';
-export const AI_SLOP_REFRESH_INTERVAL_MS = 7 * 24 * 60 * 60 * 1000;
-
-/** localStorage keys: the two list texts as served, plus refresh metadata. */
-export const AI_SLOP_STORAGE_KEYS = {
-  block: 'mytube.aislist.blocklist',
-  warn: 'mytube.aislist.warnlist',
-  meta: 'mytube.aislist.meta',
-} as const;
-
 export type AiSlopSeverity = 'block' | 'warn';
 
 const BADGE_LABELS: Record<AiSlopSeverity, string> = { block: 'AI', warn: 'AI?' };
@@ -167,113 +159,30 @@ export function getAiSlopSeverity(identity: ChannelIdentity): AiSlopSeverity | n
   return null;
 }
 
-function readStorageItem(key: string): string | null {
-  try {
-    return getLocalStorage()?.getItem(key) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-function writeStorageItem(key: string, value: string): void {
-  try {
-    getLocalStorage()?.setItem(key, value);
-  } catch {
-    // Quota exceeded or storage unavailable: the in-memory list still works.
-  }
-}
-
-/**
- * Rebuilds the in-memory lists from the localStorage cache. Runs at
- * document-start, before the first InnerTube response is transformed.
- */
-export function loadAiSlopListFromCache(): void {
-  blocklist = parseAiSlopList(readStorageItem(AI_SLOP_STORAGE_KEYS.block));
-  warnlist = parseAiSlopList(readStorageItem(AI_SLOP_STORAGE_KEYS.warn));
-}
-
-interface AiSlopCacheMeta {
-  fetchedAt: number;
-  blockEtag?: string;
-  warnEtag?: string;
-}
-
-function readCacheMeta(): AiSlopCacheMeta | null {
-  const raw = readStorageItem(AI_SLOP_STORAGE_KEYS.meta);
-  if (!raw) return null;
-  try {
-    const parsed: unknown = JSON.parse(raw);
-    if (!isRecord(parsed) || typeof parsed['fetchedAt'] !== 'number' || !Number.isFinite(parsed['fetchedAt'])) {
-      return null;
-    }
-    const meta: AiSlopCacheMeta = { fetchedAt: parsed['fetchedAt'] };
-    if (typeof parsed['blockEtag'] === 'string') meta.blockEtag = parsed['blockEtag'];
-    if (typeof parsed['warnEtag'] === 'string') meta.warnEtag = parsed['warnEtag'];
-    return meta;
-  } catch {
-    return null;
-  }
-}
-
-interface ListFetchResult {
-  /** New list text, or null when the server answered 304 (cached copy is current). */
-  text: string | null;
-  etag?: string;
-}
-
-async function fetchAiSlopList(url: string, etag?: string): Promise<ListFetchResult | null> {
-  const headers: Record<string, string> = {};
-  if (etag) headers['If-None-Match'] = etag;
-  const response = await fetch(url, { headers, signal: withRequestTimeout(undefined, LIST_REQUEST_TIMEOUT_MS) });
-  if (response.status === 304) return etag === undefined ? { text: null } : { text: null, etag };
+async function fetchAiSlopList(url: string): Promise<string | null> {
+  const response = await fetch(url, { signal: withRequestTimeout(undefined, LIST_REQUEST_TIMEOUT_MS) });
   if (!response.ok) return null;
-  const responseEtag = response.headers ? (response.headers.get('ETag') ?? undefined) : undefined;
-  const text = await response.text();
-  if (responseEtag === undefined) return { text };
-  return { text, etag: responseEtag };
+  return response.text();
 }
 
 /**
- * Downloads both lists when the cache is missing or at least a week old and
- * swaps them in atomically. Failures keep the old lists and the old cache.
- * Called once at startup after first paint; never awaited by the feed path.
+ * Downloads both lists and swaps them in atomically. A list that fails keeps
+ * whatever is already in memory, so a bad network never empties a working
+ * list. Called once at startup, from the document-start phase; the feed path
+ * never awaits it.
  */
-export async function refreshAiSlopList(now = Date.now()): Promise<void> {
+export async function refreshAiSlopList(): Promise<void> {
   if (typeof fetch !== 'function') return;
 
-  const meta = readCacheMeta();
-  const cacheIsFresh = meta !== null && now >= meta.fetchedAt && now - meta.fetchedAt < AI_SLOP_REFRESH_INTERVAL_MS;
-  if (cacheIsFresh) return;
-
-  const [blockResult, warnResult] = await Promise.allSettled([
-    fetchAiSlopList(AI_SLOP_BLOCKLIST_URL, meta?.blockEtag),
-    fetchAiSlopList(AI_SLOP_WARNLIST_URL, meta?.warnEtag),
+  const [block, warn] = await Promise.allSettled([
+    fetchAiSlopList(AI_SLOP_BLOCKLIST_URL),
+    fetchAiSlopList(AI_SLOP_WARNLIST_URL),
   ]);
 
-  const block = blockResult.status === 'fulfilled' ? blockResult.value : null;
-  const warn = warnResult.status === 'fulfilled' ? warnResult.value : null;
-
-  if (block && block.text !== null) {
-    blocklist = parseAiSlopList(block.text);
-    writeStorageItem(AI_SLOP_STORAGE_KEYS.block, block.text);
-  }
-  if (warn && warn.text !== null) {
-    warnlist = parseAiSlopList(warn.text);
-    writeStorageItem(AI_SLOP_STORAGE_KEYS.warn, warn.text);
-  }
-
-  // A list that answered (200 or 304) keeps its ETag for the next check;
-  // a failed one falls back to the previously cached ETag.
-  const nextMeta: AiSlopCacheMeta = { fetchedAt: now };
-  const blockEtag = block?.etag ?? meta?.blockEtag;
-  if (blockEtag) nextMeta.blockEtag = blockEtag;
-  const warnEtag = warn?.etag ?? meta?.warnEtag;
-  if (warnEtag) nextMeta.warnEtag = warnEtag;
-
-  // The timestamp only moves when both lists answered: a partial failure
-  // then retries on the next startup instead of waiting another week.
-  if (!block || !warn) return;
-  writeStorageItem(AI_SLOP_STORAGE_KEYS.meta, JSON.stringify(nextMeta));
+  const blockText = block.status === 'fulfilled' ? block.value : null;
+  const warnText = warn.status === 'fulfilled' ? warn.value : null;
+  if (blockText !== null) blocklist = parseAiSlopList(blockText);
+  if (warnText !== null) warnlist = parseAiSlopList(warnText);
 }
 
 /** Items already badged, so a re-processed object never gets duplicate badges. */

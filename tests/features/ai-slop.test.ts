@@ -3,98 +3,66 @@ import { describe, test } from 'node:test';
 
 import {
   AI_SLOP_BLOCKLIST_URL,
-  AI_SLOP_REFRESH_INTERVAL_MS,
-  AI_SLOP_STORAGE_KEYS,
   AI_SLOP_WARNLIST_URL,
   applyAiSlopBadge,
   applyAiSlopBadgesToItems,
   extractChannelIdentity,
   getAiSlopSeverity,
-  loadAiSlopListFromCache,
   normalizeChannelHandle,
   normalizeChannelId,
   parseAiSlopList,
   refreshAiSlopList,
 } from '../../mods/features/ai-slop.ts';
 import type { FeedItem } from '../../mods/types/innertube.ts';
-import { preserveGlobals } from '../helpers/sandbox.ts';
 
 const CHANNEL_ID = 'UCabcdefghijklmnopqrstuv';
 const EMPTY_IDENTITY = { handles: [], channelIds: [] };
-// Real-world scale so `now - fetchedAt` compares against the one-week gate.
-const NOW = 2_000_000_000_000;
 
-/** Installs a Map-backed localStorage stand-in and returns it with a restore hook. */
-function installMockLocalStorage(initial: Record<string, string> = {}): {
-  map: Map<string, string>;
-  restore: () => void;
-} {
-  const globals = globalThis as Record<string, unknown>;
-  const prevStorage = globals['localStorage'];
-  const map = new Map<string, string>(Object.entries(initial));
-  globals['localStorage'] = {
-    getItem: (key: string) => map.get(key) ?? null,
-    setItem: (key: string, value: string) => {
-      map.set(key, value);
-    },
-  };
-  return {
-    map,
-    restore: () => {
-      if (prevStorage === undefined) delete globals['localStorage'];
-      else globals['localStorage'] = prevStorage;
-    },
-  };
-}
-
-/** Replaces global fetch with `handler`, recording the requested URLs and headers. */
+/** Replaces global fetch with `handler`, recording the requested URLs. */
 function installMockFetch(handler: (url: string) => Response | Promise<Response>): {
   urls: string[];
-  headers: Array<Record<string, string> | undefined>;
   restore: () => void;
 } {
   const originalFetch = globalThis.fetch;
   const urls: string[] = [];
-  const headers: Array<Record<string, string> | undefined> = [];
-  globalThis.fetch = (async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+  globalThis.fetch = (async (input: string | URL | Request): Promise<Response> => {
     urls.push(String(input));
-    headers.push(init?.headers as Record<string, string> | undefined);
     return handler(String(input));
   }) as typeof globalThis.fetch;
   return {
     urls,
-    headers,
     restore: () => {
       globalThis.fetch = originalFetch;
     },
   };
 }
 
-function makeResponse(options: { status?: number; body?: string; etag?: string | null } = {}): Response {
+function makeResponse(options: { status?: number; body?: string; unreadable?: boolean } = {}): Response {
   const status = options.status ?? 200;
-  let headers: { get: (name: string) => string | null } | undefined;
-  if (options.etag === null) {
-    headers = { get: () => null };
-  } else if (options.etag !== undefined) {
-    const etag = options.etag;
-    headers = { get: (name: string) => (name === 'ETag' ? etag : null) };
-  }
   return {
     ok: status >= 200 && status < 300,
     status,
-    headers,
-    text: async () => options.body ?? '',
+    text: async () => {
+      if (options.unreadable) throw new Error('body stream failed');
+      return options.body ?? '';
+    },
   } as unknown as Response;
 }
 
-/** Stores the given list texts and rebuilds the in-memory lists from them. */
-function loadLists(blockText: string, warnText = ''): { map: Map<string, string>; restore: () => void } {
-  const storage = installMockLocalStorage({
-    [AI_SLOP_STORAGE_KEYS.block]: blockText,
-    [AI_SLOP_STORAGE_KEYS.warn]: warnText,
-  });
-  loadAiSlopListFromCache();
-  return storage;
+/**
+ * Seeds the in-memory lists through the real download path, which is the only
+ * way in: nothing is persisted. Both lists are always set, so one test cannot
+ * inherit another's lists.
+ */
+async function seedLists(blockText: string, warnText = ''): Promise<void> {
+  const mockFetch = installMockFetch((url) =>
+    makeResponse({ body: url === AI_SLOP_BLOCKLIST_URL ? blockText : warnText })
+  );
+  try {
+    await refreshAiSlopList();
+  } finally {
+    mockFetch.restore();
+  }
 }
 
 function makeTile(extra: Record<string, unknown> = {}): FeedItem {
@@ -213,9 +181,8 @@ describe('channel identity extraction', () => {
 });
 
 describe('severity matching', () => {
-  test('blocklist wins over warnlist; handles and channel ids both match', (t) => {
-    const storage = loadLists(`@Blocked\n${CHANNEL_ID}\n@Both`, '@Warned\n@Both');
-    t.after(storage.restore);
+  test('blocklist wins over warnlist; handles and channel ids both match', async () => {
+    await seedLists(`@Blocked\n${CHANNEL_ID}\n@Both`, '@Warned\n@Both');
 
     assert.equal(getAiSlopSeverity({ handles: ['blocked'], channelIds: [] }), 'block');
     assert.equal(getAiSlopSeverity({ handles: [], channelIds: [CHANNEL_ID] }), 'block');
@@ -226,191 +193,75 @@ describe('severity matching', () => {
   });
 });
 
-describe('cache', () => {
-  test('loads both cached lists', (t) => {
-    const storage = installMockLocalStorage({
-      [AI_SLOP_STORAGE_KEYS.block]: '@cached',
-      [AI_SLOP_STORAGE_KEYS.warn]: '@cachedWarn',
-    });
-    t.after(storage.restore);
-
-    loadAiSlopListFromCache();
-
-    assert.equal(getAiSlopSeverity({ handles: ['cached'], channelIds: [] }), 'block');
-    assert.equal(getAiSlopSeverity({ handles: ['cachedwarn'], channelIds: [] }), 'warn');
-  });
-
-  test('throwing storage degrades to empty lists', (t) => {
-    const globals = globalThis as Record<string, unknown>;
-    preserveGlobals(t, ['localStorage']);
-
-    // No storage at all, then a storage whose getItem throws.
-    delete globals['localStorage'];
-    assert.doesNotThrow(() => loadAiSlopListFromCache());
-
-    globals['localStorage'] = {
-      getItem: () => {
-        throw new Error('storage blocked');
-      },
-      setItem: () => {},
-    };
-    assert.doesNotThrow(() => loadAiSlopListFromCache());
-    assert.equal(getAiSlopSeverity({ handles: ['anything'], channelIds: [] }), null);
-  });
-});
-
-describe('weekly refresh', () => {
-  test('skips the download while the cache is fresh', async (t) => {
-    const storage = installMockLocalStorage({
-      [AI_SLOP_STORAGE_KEYS.meta]: JSON.stringify({ fetchedAt: 1000 }),
-    });
-    t.after(storage.restore);
-    const mockFetch = installMockFetch(() => makeResponse());
-    t.after(mockFetch.restore);
-
-    await refreshAiSlopList(1000 + AI_SLOP_REFRESH_INTERVAL_MS - 1);
-
-    assert.equal(mockFetch.urls.length, 0);
-  });
-
-  test('downloads both lists when the cache is stale and swaps them in', async (t) => {
-    const storage = installMockLocalStorage({
-      [AI_SLOP_STORAGE_KEYS.block]: '@old',
-      [AI_SLOP_STORAGE_KEYS.warn]: '@oldWarn',
-      [AI_SLOP_STORAGE_KEYS.meta]: JSON.stringify({ fetchedAt: 0, blockEtag: '"b0"', warnEtag: '"w0"' }),
-    });
-    t.after(storage.restore);
-    loadAiSlopListFromCache();
-
+describe('refresh', () => {
+  test('downloads both lists at every start and swaps them in', async (t) => {
     const mockFetch = installMockFetch((url) =>
-      url === AI_SLOP_BLOCKLIST_URL
-        ? makeResponse({ body: '@newBlock\n', etag: '"b1"' })
-        : makeResponse({ body: '@newWarn\n', etag: '"w1"' })
+      url === AI_SLOP_BLOCKLIST_URL ? makeResponse({ body: '@newBlock\n' }) : makeResponse({ body: '@newWarn\n' })
     );
     t.after(mockFetch.restore);
 
-    await refreshAiSlopList(NOW);
+    await refreshAiSlopList();
 
     assert.deepEqual(mockFetch.urls, [AI_SLOP_BLOCKLIST_URL, AI_SLOP_WARNLIST_URL]);
-    assert.deepEqual(mockFetch.headers[0], { 'If-None-Match': '"b0"' });
-    assert.deepEqual(mockFetch.headers[1], { 'If-None-Match': '"w0"' });
-    assert.equal(storage.map.get(AI_SLOP_STORAGE_KEYS.block), '@newBlock\n');
-    assert.equal(storage.map.get(AI_SLOP_STORAGE_KEYS.warn), '@newWarn\n');
-    assert.deepEqual(JSON.parse(storage.map.get(AI_SLOP_STORAGE_KEYS.meta) ?? ''), {
-      fetchedAt: NOW,
-      blockEtag: '"b1"',
-      warnEtag: '"w1"',
-    });
     assert.equal(getAiSlopSeverity({ handles: ['newblock'], channelIds: [] }), 'block');
+    assert.equal(getAiSlopSeverity({ handles: ['newwarn'], channelIds: [] }), 'warn');
+  });
+
+  test('a list that changes between starts replaces the one in memory', async () => {
+    await seedLists('@old', '@oldWarn');
+    assert.equal(getAiSlopSeverity({ handles: ['old'], channelIds: [] }), 'block');
+
+    await seedLists('@newer', '@newerWarn');
     assert.equal(getAiSlopSeverity({ handles: ['old'], channelIds: [] }), null);
+    assert.equal(getAiSlopSeverity({ handles: ['newer'], channelIds: [] }), 'block');
+    assert.equal(getAiSlopSeverity({ handles: ['oldwarn'], channelIds: [] }), null);
+    assert.equal(getAiSlopSeverity({ handles: ['newerwarn'], channelIds: [] }), 'warn');
   });
 
-  test('refetches when the cached timestamp lies in the future', async (t) => {
-    const storage = installMockLocalStorage({
-      [AI_SLOP_STORAGE_KEYS.meta]: JSON.stringify({ fetchedAt: 5000 }),
-    });
-    t.after(storage.restore);
-    const mockFetch = installMockFetch(() => makeResponse({ body: '@future', etag: null }));
-    t.after(mockFetch.restore);
-
-    await refreshAiSlopList(NOW - 1000);
-
-    assert.equal(mockFetch.urls.length, 2);
-  });
-
-  test('keeps the cached lists on 304 and still moves the timestamp', async (t) => {
-    const storage = installMockLocalStorage({
-      [AI_SLOP_STORAGE_KEYS.block]: '@cached',
-      [AI_SLOP_STORAGE_KEYS.meta]: JSON.stringify({ fetchedAt: 0, blockEtag: '"b"' }),
-    });
-    t.after(storage.restore);
-    loadAiSlopListFromCache();
-    const mockFetch = installMockFetch(() => makeResponse({ status: 304 }));
-    t.after(mockFetch.restore);
-
-    await refreshAiSlopList(NOW);
-
-    assert.equal(getAiSlopSeverity({ handles: ['cached'], channelIds: [] }), 'block');
-    assert.deepEqual(JSON.parse(storage.map.get(AI_SLOP_STORAGE_KEYS.meta) ?? ''), {
-      fetchedAt: NOW,
-      blockEtag: '"b"',
-    });
-  });
-
-  test('a failed list keeps the old timestamp for a retry next startup', async (t) => {
-    const storage = installMockLocalStorage({
-      [AI_SLOP_STORAGE_KEYS.block]: '@old',
-      [AI_SLOP_STORAGE_KEYS.meta]: JSON.stringify({ fetchedAt: 0 }),
-    });
-    t.after(storage.restore);
-    loadAiSlopListFromCache();
+  test('a failed download keeps the list already in memory', async (t) => {
+    await seedLists('@old', '@oldWarn');
     const mockFetch = installMockFetch((url) => {
       if (url === AI_SLOP_BLOCKLIST_URL) return makeResponse({ body: '@fresh' });
       throw new Error('offline');
     });
     t.after(mockFetch.restore);
 
-    await refreshAiSlopList(NOW);
+    await refreshAiSlopList();
 
     assert.equal(getAiSlopSeverity({ handles: ['fresh'], channelIds: [] }), 'block');
     assert.equal(getAiSlopSeverity({ handles: ['old'], channelIds: [] }), null);
-    assert.equal(storage.map.get(AI_SLOP_STORAGE_KEYS.meta), JSON.stringify({ fetchedAt: 0 }));
+    // The warnlist never answered, so the one in memory still applies.
+    assert.equal(getAiSlopSeverity({ handles: ['oldwarn'], channelIds: [] }), 'warn');
   });
 
-  test('both failed downloads leave the cache untouched', async (t) => {
-    const storage = installMockLocalStorage({
-      [AI_SLOP_STORAGE_KEYS.block]: '@old',
-      [AI_SLOP_STORAGE_KEYS.meta]: JSON.stringify({ fetchedAt: 0 }),
-    });
-    t.after(storage.restore);
-    loadAiSlopListFromCache();
+  test('both failed downloads leave the lists untouched', async (t) => {
+    await seedLists('@old', '@oldWarn');
     const mockFetch = installMockFetch(() => {
       throw new Error('offline');
     });
     t.after(mockFetch.restore);
 
-    await refreshAiSlopList(NOW);
+    await refreshAiSlopList();
 
     assert.equal(getAiSlopSeverity({ handles: ['old'], channelIds: [] }), 'block');
-    assert.equal(storage.map.get(AI_SLOP_STORAGE_KEYS.meta), JSON.stringify({ fetchedAt: 0 }));
+    assert.equal(getAiSlopSeverity({ handles: ['oldwarn'], channelIds: [] }), 'warn');
   });
 
-  test('an HTTP error keeps the cached list and timestamp', async (t) => {
-    const storage = installMockLocalStorage({
-      [AI_SLOP_STORAGE_KEYS.block]: '@old',
-      [AI_SLOP_STORAGE_KEYS.meta]: JSON.stringify({ fetchedAt: 0 }),
-    });
-    t.after(storage.restore);
-    loadAiSlopListFromCache();
-    const mockFetch = installMockFetch(() => makeResponse({ status: 500 }));
-    t.after(mockFetch.restore);
+  test('an HTTP error or an unreadable body keeps the list already in memory', async (t) => {
+    await seedLists('@old', '@oldWarn');
 
-    await refreshAiSlopList(NOW);
+    const failing = installMockFetch((url) =>
+      url === AI_SLOP_BLOCKLIST_URL ? makeResponse({ status: 500 }) : makeResponse({ unreadable: true })
+    );
+    t.after(failing.restore);
+    await refreshAiSlopList();
 
     assert.equal(getAiSlopSeverity({ handles: ['old'], channelIds: [] }), 'block');
-    assert.equal(storage.map.get(AI_SLOP_STORAGE_KEYS.meta), JSON.stringify({ fetchedAt: 0 }));
-  });
-
-  test('ignores corrupt cache metadata and non-string etags', async (t) => {
-    const mockFetch = installMockFetch(() => makeResponse({ body: '@parsed' }));
-    t.after(mockFetch.restore);
-
-    for (const rawMeta of [
-      'not-json',
-      '5',
-      '{"fetchedAt":"x"}',
-      '{"fetchedAt":1e999}',
-      '{"fetchedAt":0,"blockEtag":5}',
-    ]) {
-      const storage = installMockLocalStorage({ [AI_SLOP_STORAGE_KEYS.meta]: rawMeta });
-      await refreshAiSlopList(NOW);
-      storage.restore();
-      assert.deepEqual(JSON.parse(storage.map.get(AI_SLOP_STORAGE_KEYS.meta) ?? ''), { fetchedAt: NOW });
-    }
-    assert.equal(mockFetch.urls.length, 10);
+    assert.equal(getAiSlopSeverity({ handles: ['oldwarn'], channelIds: [] }), 'warn');
   });
 
   test('does nothing without fetch', async (t) => {
+    await seedLists('@kept');
     const globals = globalThis as Record<string, unknown>;
     const originalFetch = globals['fetch'];
     globals['fetch'] = undefined;
@@ -419,30 +270,14 @@ describe('weekly refresh', () => {
     });
 
     await refreshAiSlopList();
-  });
 
-  test('survives a quota error when writing the cache', async (t) => {
-    const globals = globalThis as Record<string, unknown>;
-    preserveGlobals(t, ['localStorage']);
-    globals['localStorage'] = {
-      getItem: () => null,
-      setItem: () => {
-        throw new Error('quota');
-      },
-    };
-    const mockFetch = installMockFetch(() => makeResponse({ body: '@quota' }));
-    t.after(mockFetch.restore);
-
-    await refreshAiSlopList(1);
-
-    assert.equal(getAiSlopSeverity({ handles: ['quota'], channelIds: [] }), 'block');
+    assert.equal(getAiSlopSeverity({ handles: ['kept'], channelIds: [] }), 'block');
   });
 });
 
 describe('badge injection', () => {
-  test('adds a thumbnail-overlay badge to a listed tile and is idempotent', (t) => {
-    const storage = loadLists('@Blocked');
-    t.after(storage.restore);
+  test('adds a thumbnail-overlay badge to a listed tile and is idempotent', async () => {
+    await seedLists('@Blocked');
     const overlays: Array<Record<string, unknown>> = [];
     const lineItems: Array<Record<string, unknown>> = [];
     const tile = makeTile({
@@ -465,9 +300,8 @@ describe('badge injection', () => {
     assert.equal(overlays.length, 1);
   });
 
-  test('uses the warn label for warnlisted channels', (t) => {
-    const storage = loadLists('', '@Warned');
-    t.after(storage.restore);
+  test('uses the warn label for warnlisted channels', async () => {
+    await seedLists('', '@Warned');
     const overlays: Array<Record<string, unknown>> = [];
     const tile = makeTile({
       header: { tileHeaderRenderer: { thumbnailOverlays: overlays } },
@@ -478,9 +312,8 @@ describe('badge injection', () => {
     assert.match(JSON.stringify(overlays[0]), /"label":"AI\?"/);
   });
 
-  test('falls back to a metadata-line badge and covers missing structures', (t) => {
-    const storage = loadLists('@Blocked');
-    t.after(storage.restore);
+  test('falls back to a metadata-line badge and covers missing structures', async () => {
+    await seedLists('@Blocked');
     const lineItems: Array<Record<string, unknown>> = [];
     const tile = makeTile({
       metadata: {
@@ -509,9 +342,8 @@ describe('badge injection', () => {
     assert.equal(applyAiSlopBadge(makeTile({ browseEndpoint: { canonicalBaseUrl: '/@Blocked' } })), null);
   });
 
-  test('badges a listed lockup overlay and skips lockups without overlays', (t) => {
-    const storage = loadLists(CHANNEL_ID);
-    t.after(storage.restore);
+  test('badges a listed lockup overlay and skips lockups without overlays', async () => {
+    await seedLists(CHANNEL_ID);
     const overlays: Array<Record<string, unknown>> = [];
     const lockup: FeedItem = {
       lockupViewModel: {
@@ -539,9 +371,8 @@ describe('badge injection', () => {
     assert.equal(applyAiSlopBadge(bareLockup), null);
   });
 
-  test('ignores unlisted channels, unbadgeable shorts lockups, and non-items', (t) => {
-    const storage = loadLists('@Blocked');
-    t.after(storage.restore);
+  test('ignores unlisted channels, unbadgeable shorts lockups, and non-items', async () => {
+    await seedLists('@Blocked');
 
     assert.equal(applyAiSlopBadge(makeTile({ browseEndpoint: { canonicalBaseUrl: '/@Someone' } })), null);
     assert.equal(applyAiSlopBadge(null), null);
@@ -557,23 +388,20 @@ describe('badge injection', () => {
     );
   });
 
-  test('keeps the first severity when the list changes later', (t) => {
-    const storage = loadLists('@Blocked');
-    t.after(storage.restore);
+  test('keeps the first severity when the list changes later', async () => {
+    await seedLists('@Blocked');
     const tile = makeTile({
       header: { tileHeaderRenderer: { thumbnailOverlays: [] } },
       browseEndpoint: { canonicalBaseUrl: '/@Blocked' },
     });
     assert.equal(applyAiSlopBadge(tile), 'block');
 
-    const warnStorage = loadLists('', '@Blocked');
-    t.after(warnStorage.restore);
+    await seedLists('', '@Blocked');
     assert.equal(applyAiSlopBadge(tile), 'block');
   });
 
-  test('batch entrypoint applies to every item and tolerates non-arrays', (t) => {
-    const storage = loadLists('@Blocked');
-    t.after(storage.restore);
+  test('batch entrypoint applies to every item and tolerates non-arrays', async () => {
+    await seedLists('@Blocked');
     const marked = makeTile({
       header: { tileHeaderRenderer: { thumbnailOverlays: [] } },
       browseEndpoint: { canonicalBaseUrl: '/@Blocked' },
