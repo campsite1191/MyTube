@@ -159,49 +159,12 @@ jobs:
           emulator-boot-timeout: 900
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: |
-            set -euo pipefail
-            mkdir -p smoke
-
-            adb install -r smoke/harness.apk
-            adb logcat -c
-            adb shell am start -n "${HARNESS_PACKAGE}/.SmokeActivity"
-
-            # Wait for the startup marker. The bundle hooks the page, waits for
-            # the DOM and for first paint, then runs its deferred installs, so
-            # allow a generous window; the loop polls rather than sleeping a
-            # fixed time.
-            DEADLINE=$(( SECONDS + 240 ))
-            while [ "$SECONDS" -lt "$DEADLINE" ]; do
-              adb logcat -d > "$LOG_FILE" 2>/dev/null || true
-              if grep -Fq "$STARTUP_MARKER" "$LOG_FILE"; then
-                break
-              fi
-              if ! adb shell pidof "$HARNESS_PACKAGE" >/dev/null 2>&1; then
-                echo "Harness process is gone; it exited before the marker."
-                break
-              fi
-              sleep 5
-            done
-
-            adb logcat -d > "$LOG_FILE" 2>/dev/null || true
-
-            # Capture the screen before judging, so a failure artifact shows what
-            # the TV was displaying, not just what it logged.
-            adb exec-out screencap -p > smoke/screen.png 2>/dev/null || true
-
-            # Which page the run actually tested: a block or consent page is
-            # visible here instead of invisible.
-            grep -F '[MyTube] harness page=' "$LOG_FILE" || true
-
-            # A missing WebView provider is the one failure the harness cannot
-            # work around, so name it instead of reporting a missing marker.
-            if grep -Fq '[MyTube] harness webview=missing' "$LOG_FILE"; then
-              echo "::error::The ${IMAGE_TARGET} image ships no WebView provider, so the harness cannot run. Use a target that ships one (google-tv), or a google_apis image."
-              exit 1
-            fi
-
-            node scripts/smoke-check.mjs "$LOG_FILE" "$STARTUP_MARKER" "$HARNESS_PACKAGE" smoke/features.txt
+          # The action runs `script` one line at a time, each line in a shell
+          # of its own: a variable set on one line is gone on the next, and a
+          # `while` on one line never meets its `done`. Every step that needs
+          # state (the install, the poll, the screenshot, the check) therefore
+          # lives in the script, and this is the one command that starts it.
+          script: python3 scripts/run_smoke.py
 
       - name: Upload logcat and screenshot
         if: always()

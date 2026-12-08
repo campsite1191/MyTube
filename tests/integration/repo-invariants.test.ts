@@ -755,15 +755,31 @@ describe('Repository, CI workflow & module invariants', () => {
       smokeYml.includes('HARNESS_PACKAGE: dev.cobalt.mytube.smoke'),
       'the harness package must be the smoke target'
     );
+    // The emulator action runs `script` one line at a time, each line in a
+    // shell of its own: a loop or an `if` split across lines ends in "end of
+    // file unexpected", and a variable set on one line is gone on the next.
+    // The script must therefore be the one command that starts the runner.
+    assert.match(
+      smokeYml,
+      /^ {10}script: python3 scripts\/run_smoke\.py$/m,
+      'the emulator script must be a single command'
+    );
+    assert.equal(smokeYml.includes('DEADLINE='), false, 'the emulator script must keep no shell state');
+
+    const runSmoke = fs.readFileSync(path.join(ROOT_DIR, 'scripts', 'run_smoke.py'), 'utf8');
     assert.ok(
-      smokeYml.includes('adb shell am start -n "${HARNESS_PACKAGE}/.SmokeActivity"'),
-      'the workflow must start the harness activity by name, not by tapping a launcher'
+      runSmoke.includes('"am", "start", "-n", f"{args.package}/.SmokeActivity"'),
+      'the runner must start the harness activity by name, not by tapping a launcher'
     );
     // AOSP TV images ship no WebView provider, and the harness cannot work
     // around that; the run must say so instead of a missing marker.
     assert.ok(
-      smokeYml.includes('[MyTube] harness webview=missing'),
-      'smoke_test.yml must name a TV image without a WebView provider'
+      runSmoke.includes('[MyTube] harness webview=missing'),
+      'the runner must name a TV image without a WebView provider'
+    );
+    assert.ok(
+      runSmoke.includes('scripts/smoke-check.mjs'),
+      'the runner must run the checked-in smoke check rather than reimplement it'
     );
     assert.equal(
       smokeYml.includes('target: android-tv'),
