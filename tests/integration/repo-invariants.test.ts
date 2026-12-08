@@ -807,6 +807,9 @@ describe('Repository, CI workflow & module invariants', () => {
       'the default image must be the TV image at that API level'
     );
     assert.ok(smokeYml.includes("default: '36'"), "the API level input must default to the bundle's Chromium");
+    // The harness carries no native code, so the ABI is only about which
+    // system image exists: the google_apis image at API 36 is x86_64 only.
+    assert.ok(smokeYml.includes('arch: ${{ env.IMAGE_ARCH }}'), 'the image ABI must be selectable with the target');
 
     // What the harness runs is a plain WebView over the real TV page, so the
     // one thing it cannot be is the Cobalt shell; the sources must say what

@@ -48,6 +48,14 @@ on:
           - android-tv
           - google_apis
           - google-tv
+      arch:
+        description: 'System image ABI: the google_apis image at API 36 is x86_64 only'
+        required: false
+        default: 'x86'
+        type: choice
+        options:
+          - x86
+          - x86_64
 
 permissions:
   contents: read
@@ -73,6 +81,7 @@ jobs:
       # then reports a harness it injected into a browser that could not run it.
       API_LEVEL: ${{ inputs.api_level || '36' }}
       IMAGE_TARGET: ${{ inputs.target || 'android-tv' }}
+      IMAGE_ARCH: ${{ inputs.arch || 'x86' }}
       STARTUP_MARKER: '[MyTube] userscript active'
       LOG_FILE: smoke/logcat.txt
       # A separate package, so the harness can never collide with the app.
@@ -157,7 +166,9 @@ jobs:
         with:
           api-level: ${{ env.API_LEVEL }}
           target: ${{ env.IMAGE_TARGET }}
-          arch: x86
+          # The harness carries no native code, so either ABI installs; the
+          # google_apis image at API 36 only exists as x86_64.
+          arch: ${{ env.IMAGE_ARCH }}
           # tv_4k is the 2160p profile, which is what the app targets.
           profile: tv_4k
           # The first boot of a cold TV image is slow; the default 600s is tight.
