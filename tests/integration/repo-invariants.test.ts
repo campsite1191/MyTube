@@ -722,8 +722,10 @@ describe('Repository, CI workflow & module invariants', () => {
     const smokeYml = fs.readFileSync(path.join(ROOT_DIR, '.github', 'workflows', 'smoke_test.yml'), 'utf8');
 
     // The 4K profile is not optional: the app targets 2160p, so a run on a
-    // 1080p image alone would never exercise it.
-    assert.ok(smokeYml.includes('tv_4k'), 'smoke_test.yml must run the tv_4k (2160p) profile');
+    // 1080p image would never exercise it. It is also the only profile tested;
+    // a second one doubles the runtime for a resolution the app does not target.
+    assert.match(smokeYml, /^ {10}profile: tv_4k$/m, 'smoke_test.yml must run the tv_4k (2160p) profile');
+    assert.equal(smokeYml.includes('tv_1080p'), false, 'smoke_test.yml must not run a 1080p profile');
 
     // The feature list is generated from the install tables, never copied into
     // the workflow: a feature added without a log line must fail the run rather

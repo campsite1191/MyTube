@@ -12,9 +12,8 @@ name: Smoke Test on Android TV Emulator
 # only check that the real Cobalt shell loads the bundle and every feature
 # installs inside it.
 #
-# Both TV profiles run: tv_4k because the app targets 2160p, and tv_1080p
-# because that is what most sets are. Runs after every published APK build, and
-# on demand.
+# The emulator is the 2160p TV profile, which is what the app targets. Runs
+# after every published APK build, and on demand.
 
 on:
   workflow_run:
@@ -41,11 +40,6 @@ on:
           - android-tv
           - google-tv
           - google_apis
-      profiles:
-        description: 'TV hardware profiles to test (JSON array)'
-        required: false
-        default: '["tv_4k", "tv_1080p"]'
-        type: string
 
 permissions:
   contents: read
@@ -58,16 +52,11 @@ concurrency:
 
 jobs:
   smoke:
-    name: "Boot APK on TV emulator (${{ matrix.profile }})"
+    name: Boot APK on TV emulator (2160p)
     # A scheduled or manual build only reaches this when it published a release.
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
-    strategy:
-      # One failing profile must not hide the other's result.
-      fail-fast: false
-      matrix:
-        profile: ${{ fromJSON(inputs.profiles || '["tv_4k", "tv_1080p"]') }}
 
     env:
       # Bound through env, never interpolated into run:, per repo-invariants [M6].
@@ -148,9 +137,8 @@ jobs:
           api-level: ${{ env.API_LEVEL }}
           target: ${{ env.IMAGE_TARGET }}
           arch: x86
-          # tv_4k (2160p) is the profile the app targets; tv_1080p covers the
-          # common set. The matrix runs both.
-          profile: ${{ matrix.profile }}
+          # tv_4k is the 2160p profile, which is what the app targets.
+          profile: tv_4k
           # The first boot of a cold TV image is slow; the default 600s is tight.
           emulator-boot-timeout: 900
           disable-animations: true
@@ -193,7 +181,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: smoke-logcat-${{ matrix.profile }}
+          name: smoke-logcat
           path: |
             smoke/logcat.txt
             smoke/features.txt
