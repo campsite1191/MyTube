@@ -1,0 +1,36 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  The smoke harness: a plain WebView that loads the built userscript on the TV
+  emulator, so the smoke test can assert the bundle boots and every feature
+  installs on a real device.
+
+  It is not the Cobalt shell. No Android TV system image at API 31 or later can
+  install the armeabi-v7a release (the arm64-v8a image reports an empty
+  ro.system.product.cpu.abilist32 and the x86 image has no ARM translation),
+  and a second Cobalt build fits neither the repository's 10 GB cache budget
+  nor the 6-hour job cap, so the harness runs the bundle itself and the APK
+  that ships is checked separately.
+
+  Built without Gradle, from this folder, by scripts/build_smoke_apk.py.
+-->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    package="dev.cobalt.mytube.smoke">
+
+    <!-- The app requires API 31, so the harness does too: the run then
+         exercises the same platform level the release installs on. -->
+    <uses-sdk android:minSdkVersion="31" android:targetSdkVersion="31" />
+
+    <!-- Loads https://www.youtube.com/tv, the page the userscript hooks. -->
+    <uses-permission android:name="android.permission.INTERNET" />
+
+    <application
+        android:label="MyTube Smoke"
+        android:usesCleartextTraffic="false">
+        <!-- No launcher category: the workflow starts this activity by name
+             with `am start`, so nothing has to be tapped on the TV. -->
+        <activity
+            android:name=".SmokeActivity"
+            android:exported="true"
+            android:theme="@android:style/Theme.NoTitleBar.Fullscreen" />
+    </application>
+</manifest>

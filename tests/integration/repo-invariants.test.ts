@@ -736,6 +736,62 @@ describe('Repository, CI workflow & module invariants', () => {
     );
     assert.ok(smokeYml.includes('smoke/features.txt'), 'smoke_test.yml must pass the feature list to the smoke check');
 
+    // The run tests this commit's bundle, not the default branch's: a
+    // workflow_run run checks out the default branch unless it is pinned.
+    assert.ok(
+      smokeYml.includes('ref: ${{ github.event.workflow_run.head_sha || github.sha }}'),
+      'smoke_test.yml must test the triggering commit'
+    );
+
+    // The harness is built from its checked-in sources with this commit's
+    // bundle, because no release APK can be installed on any TV image at API
+    // 31+ (the release is armeabi-v7a).
+    assert.ok(smokeYml.includes('python3 scripts/build_smoke_apk.py'), 'smoke_test.yml must build the harness APK');
+    assert.ok(
+      smokeYml.includes('--bundle mods/dist/userscript.js'),
+      'the harness must embed the bundle this run built'
+    );
+    assert.ok(
+      smokeYml.includes('HARNESS_PACKAGE: dev.cobalt.mytube.smoke'),
+      'the harness package must be the smoke target'
+    );
+    assert.ok(
+      smokeYml.includes('adb shell am start -n "${HARNESS_PACKAGE}/.SmokeActivity"'),
+      'the workflow must start the harness activity by name, not by tapping a launcher'
+    );
+    // AOSP TV images ship no WebView provider, and the harness cannot work
+    // around that; the run must say so instead of a missing marker.
+    assert.ok(
+      smokeYml.includes('[MyTube] harness webview=missing'),
+      'smoke_test.yml must name a TV image without a WebView provider'
+    );
+    assert.equal(
+      smokeYml.includes('target: android-tv'),
+      false,
+      'the default TV image must be one that ships a WebView provider (google-tv)'
+    );
+
+    // What the harness runs is a plain WebView over the real TV page, so the
+    // one thing it cannot be is the Cobalt shell; the sources must say what
+    // they load and how the bundle reaches the page.
+    const harnessDir = path.join(ROOT_DIR, 'tests', 'smoke', 'harness');
+    const manifest = fs.readFileSync(path.join(harnessDir, 'AndroidManifest.xml'), 'utf8');
+    assert.ok(
+      manifest.includes('android:minSdkVersion="31"'),
+      'the harness must run at the API level the app requires'
+    );
+    assert.ok(manifest.includes('android.permission.INTERNET'), 'the harness must be able to load the TV page');
+    assert.ok(manifest.includes('android:exported="true"'), 'the harness activity must be startable with adb');
+
+    const activity = fs.readFileSync(
+      path.join(harnessDir, 'dev', 'cobalt', 'mytube', 'smoke', 'SmokeActivity.java'),
+      'utf8'
+    );
+    assert.ok(activity.includes('"userscript.js"'), 'the harness must load the bundle from assets');
+    assert.ok(activity.includes('onConsoleMessage'), 'the harness must forward the bundle console to logcat');
+    assert.ok(activity.includes('evaluateJavascript'), 'the harness must inject the bundle into the page');
+    assert.ok(activity.includes('https://www.youtube.com/tv'), 'the harness must load the page the userscript hooks');
+
     // The install table itself must be non-empty and expose one name per install,
     // since both the log lines and the smoke check are keyed on it.
     const indexSrc = fs.readFileSync(path.join(ROOT_DIR, 'mods', 'index.ts'), 'utf8');

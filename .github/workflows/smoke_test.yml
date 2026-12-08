@@ -1,19 +1,30 @@
 name: Smoke Test on Android TV Emulator
 
-# Installs the newest released APK on an Android TV emulator and verifies, on a
-# real device image:
+# Runs the built userscript in a plain WebView on an Android TV emulator and
+# verifies, on a real device image:
 #
-# 1. the injected userscript booted at all (its startup marker), and
-# 2. every feature in the build's install table reported `ok` - the userscript
-#    logs one line per install, so a feature that throws on a TV shows up as
+# 1. the bundle booted at all (its startup marker), and
+# 2. every feature in the build's install table reported `ok` - the bundle logs
+#    one line per install, so a feature that throws on a TV shows up as
 #    `failed`, and one whose install never runs shows up as missing.
 #
 # Unit tests run against a fake DOM and recorded InnerTube payloads; this is the
-# only check that the real Cobalt shell loads the bundle and every feature
-# installs inside it.
+# only check that the bundle boots and every feature installs inside a real
+# Chromium on a TV.
+#
+# It is not the Cobalt shell, and that is a constraint, not a shortcut: the
+# release is armeabi-v7a, and no Android TV system image at API 31 or later
+# runs 32-bit ARM (android-31;android-tv;arm64-v8a reports an empty
+# ro.system.product.cpu.abilist32, android-31;android-tv;x86 has no ARM
+# translation, and the armeabi-v7a images stop at API 23). A second Cobalt
+# build fits neither the repository's 10 GB cache budget (the arm lineage
+# alone is 8.04 GB) nor the 6-hour job cap (a cold compile ran for 5.85 h).
+# So tests/smoke/harness, built by scripts/build_smoke_apk.py from this
+# commit's bundle, is what runs here, and the APK that ships is checked
+# separately.
 #
 # The emulator is the 2160p TV profile, which is what the app targets. Runs
-# after every published APK build, and on demand.
+# after every APK build, and on demand.
 
 on:
   workflow_run:
@@ -21,24 +32,19 @@ on:
     types: [completed]
   workflow_dispatch:
     inputs:
-      release_tag:
-        description: 'Release tag to test (blank = newest release with an APK)'
-        required: false
-        default: ''
-        type: string
       api_level:
         description: 'Android API level of the TV system image'
         required: false
         default: '31'
         type: string
       target:
-        description: 'System image target (android-tv, google-tv, google_apis)'
+        description: 'System image target (a Google TV image ships a WebView)'
         required: false
-        default: 'android-tv'
+        default: 'google-tv'
         type: choice
         options:
-          - android-tv
           - google-tv
+          - android-tv
           - google_apis
 
 permissions:
@@ -52,7 +58,7 @@ concurrency:
 
 jobs:
   smoke:
-    name: Boot APK on TV emulator (2160p)
+    name: Boot the bundle on a TV emulator (2160p)
     # A scheduled or manual build only reaches this when it published a release.
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
@@ -60,16 +66,20 @@ jobs:
 
     env:
       # Bound through env, never interpolated into run:, per repo-invariants [M6].
-      RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
       API_LEVEL: ${{ inputs.api_level || '31' }}
-      IMAGE_TARGET: ${{ inputs.target || 'android-tv' }}
+      IMAGE_TARGET: ${{ inputs.target || 'google-tv' }}
       STARTUP_MARKER: '[MyTube] userscript active'
       LOG_FILE: smoke/logcat.txt
+      # A separate package, so the harness can never collide with the app.
+      HARNESS_PACKAGE: dev.cobalt.mytube.smoke
 
     steps:
       - name: Checkout Repository
         uses: actions/checkout@v7
         with:
+          # A workflow_run run checks out the default branch by default; the
+          # bundle under test is the triggering commit's.
+          ref: ${{ github.event.workflow_run.head_sha || github.sha }}
           persist-credentials: false
 
       - name: Set up Node.js
@@ -77,39 +87,37 @@ jobs:
         with:
           node-version: '26'
 
+      # javac and keytool come from the JDK; aapt2, d8, zipalign and
+      # apksigner come from build-tools below.
+      - name: Set up Java
+        uses: actions/setup-java@v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      # The harness compiles against a platform jar; the image's own platform
+      # is installed later by the emulator action. Both installs are
+      # idempotent, so a runner that already has them costs nothing.
+      - name: Install the Android SDK Tools
+        run: |
+          set -euo pipefail
+          SDKMANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [ ! -x "$SDKMANAGER" ]; then
+            SDKMANAGER=$(command -v sdkmanager)
+          fi
+          # `yes` is killed by SIGPIPE once every licence is accepted, which
+          # pipefail would turn into a failure.
+          ( yes | "$SDKMANAGER" --licenses > /dev/null 2>&1 ) || true
+          "$SDKMANAGER" --install "platforms;android-34" "build-tools;34.0.0"
+
       # The assertions live in a checked-in script so they can be read, reviewed
       # and tested like any other code, rather than buried in a YAML heredoc.
+      # This is also what builds the bundle the harness embeds.
       - name: Self-test the smoke assertions
         run: |
           npm --prefix mods install --no-package-lock --no-audit --no-fund
           npm run build:js
           node --test tests/smoke/smoke-assertions.test.ts
-
-      - name: Download Release APK
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          set -euo pipefail
-          TAG="${RELEASE_TAG_INPUT}"
-          if [ -z "$TAG" ]; then
-            TAG=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 50 \
-              --json tagName,createdAt \
-              --jq 'sort_by(.createdAt) | last | .tagName // empty')
-          fi
-          if [ -z "$TAG" ]; then
-            echo "::error::No published release to test. Run 'Build Cobalt APK' first."
-            exit 1
-          fi
-          ASSET=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets \
-            --jq '.assets | map(select(.name | endswith(".apk"))) | sort_by(.updatedAt) | last | .name')
-          if [ -z "$ASSET" ] || [ "$ASSET" = "null" ]; then
-            echo "::error::No APK asset in release $TAG"
-            exit 1
-          fi
-          mkdir -p smoke
-          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$ASSET" --output smoke/app.apk
-          ls -lh smoke/app.apk
-          echo "SMOKE_RELEASE=$TAG" >> "$GITHUB_ENV"
 
       # The feature list comes from the build's own install tables, so this
       # cannot drift from the code: a feature added without a log line fails the
@@ -121,6 +129,14 @@ jobs:
           node scripts/list-features.mjs > smoke/features.txt
           echo "Verifying $(wc -l < smoke/features.txt | tr -d ' ') features:"
           cat smoke/features.txt
+
+      - name: Build the Harness APK
+        run: |
+          set -euo pipefail
+          python3 scripts/build_smoke_apk.py \
+            --bundle mods/dist/userscript.js \
+            --output smoke/harness.apk
+          ls -lh smoke/harness.apk
 
       # KVM is what makes the emulator usable; without it the boot either fails
       # or takes longer than the job timeout.
@@ -147,23 +163,22 @@ jobs:
             set -euo pipefail
             mkdir -p smoke
 
-            # The APK is a TV app with no launcher icon; the shell activity is
-            # the entry point the manifest exports.
-            adb install -r smoke/app.apk
+            adb install -r smoke/harness.apk
             adb logcat -c
-            adb shell am start -n com.cobalt.mytube/dev.cobalt.app.MainActivity
+            adb shell am start -n "${HARNESS_PACKAGE}/.SmokeActivity"
 
-            # Wait for the startup marker. The page has to load YouTube TV, boot
-            # the shell and run the deferred installs, so allow a generous
-            # window; the loop polls rather than sleeping a fixed time.
+            # Wait for the startup marker. The bundle hooks the page, waits for
+            # the DOM and for first paint, then runs its deferred installs, so
+            # allow a generous window; the loop polls rather than sleeping a
+            # fixed time.
             DEADLINE=$(( SECONDS + 240 ))
             while [ "$SECONDS" -lt "$DEADLINE" ]; do
               adb logcat -d > "$LOG_FILE" 2>/dev/null || true
               if grep -Fq "$STARTUP_MARKER" "$LOG_FILE"; then
                 break
               fi
-              if ! adb shell pidof com.cobalt.mytube >/dev/null 2>&1; then
-                echo "App process is gone; it crashed during startup."
+              if ! adb shell pidof "$HARNESS_PACKAGE" >/dev/null 2>&1; then
+                echo "Harness process is gone; it exited before the marker."
                 break
               fi
               sleep 5
@@ -175,7 +190,18 @@ jobs:
             # the TV was displaying, not just what it logged.
             adb exec-out screencap -p > smoke/screen.png 2>/dev/null || true
 
-            node scripts/smoke-check.mjs "$LOG_FILE" "$STARTUP_MARKER" com.cobalt.mytube smoke/features.txt
+            # Which page the run actually tested: a block or consent page is
+            # visible here instead of invisible.
+            grep -F '[MyTube] harness page=' "$LOG_FILE" || true
+
+            # A missing WebView provider is the one failure the harness cannot
+            # work around, so name it instead of reporting a missing marker.
+            if grep -Fq '[MyTube] harness webview=missing' "$LOG_FILE"; then
+              echo "::error::The ${IMAGE_TARGET} image ships no WebView provider, so the harness cannot run. Use a target that ships one (google-tv), or a google_apis image."
+              exit 1
+            fi
+
+            node scripts/smoke-check.mjs "$LOG_FILE" "$STARTUP_MARKER" "$HARNESS_PACKAGE" smoke/features.txt
 
       - name: Upload logcat and screenshot
         if: always()
