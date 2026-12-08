@@ -42,3 +42,39 @@ export declare function checkLogcat(log: string | null | undefined, marker: stri
  * @param limit - How many trailing lines to keep.
  */
 export declare function failureContext(log: string, packageName: string, limit?: number): string[];
+
+/** Marker prefix the userscript logs for each feature install. */
+export declare const FEATURE_LINE_PREFIX: string;
+
+/**
+ * Parses the per-feature install reports out of a logcat dump. A name that
+ * reported both states ends up `failed`, because one failure means broken.
+ *
+ * @param log - The captured logcat text.
+ */
+export declare function parseFeatureResults(log: string | null | undefined): Map<string, 'ok' | 'failed'>;
+
+/** The outcome of comparing reported features against the build's install table. */
+export interface FeatureCheckResult {
+  /** True only when every expected feature reported `ok`. */
+  ok: boolean;
+  /** A short reason, printed by the CLI and asserted in tests. */
+  reason: string;
+  /** Features that reported `ok`. */
+  passed: string[];
+  /** Features that reported `failed`. */
+  failed: string[];
+  /** Features that never reported at all. */
+  missing: string[];
+  /** Features that reported but are not in this build's table. */
+  unexpected: string[];
+}
+
+/**
+ * Compares the features that reported against the features this build
+ * installs. An empty `expected` list fails rather than passing vacuously.
+ *
+ * @param log - The captured logcat text.
+ * @param expected - Feature names from the build's install tables.
+ */
+export declare function checkFeatures(log: string | null | undefined, expected: readonly string[]): FeatureCheckResult;

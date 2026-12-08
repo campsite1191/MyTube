@@ -718,6 +718,36 @@ describe('Repository, CI workflow & module invariants', () => {
     );
   });
 
+  test('the device smoke test verifies every feature the build installs, on a 2160p profile', () => {
+    const smokeYml = fs.readFileSync(path.join(ROOT_DIR, '.github', 'workflows', 'smoke_test.yml'), 'utf8');
+
+    // The 4K profile is not optional: the app targets 2160p, so a run on a
+    // 1080p image alone would never exercise it.
+    assert.ok(smokeYml.includes('tv_4k'), 'smoke_test.yml must run the tv_4k (2160p) profile');
+
+    // The feature list is generated from the install tables, never copied into
+    // the workflow: a feature added without a log line must fail the run rather
+    // than go untested.
+    assert.ok(
+      smokeYml.includes('node scripts/list-features.mjs > smoke/features.txt'),
+      'smoke_test.yml must generate the expected feature list from the build'
+    );
+    assert.ok(smokeYml.includes('smoke/features.txt'), 'smoke_test.yml must pass the feature list to the smoke check');
+
+    // The install table itself must be non-empty and expose one name per install,
+    // since both the log lines and the smoke check are keyed on it.
+    const indexSrc = fs.readFileSync(path.join(ROOT_DIR, 'mods', 'index.ts'), 'utf8');
+    assert.match(
+      indexSrc,
+      /export const INSTALLED_FEATURES: readonly string\[\] = \[\.\.\.SYNC_INSTALLS, \.\.\.DEFERRED_INSTALLS\]/,
+      'mods/index.ts must export the install table the smoke test verifies'
+    );
+    // Every install logs its outcome, which is what makes per-feature
+    // verification possible at all.
+    assert.match(indexSrc, /`\[MyTube\] feature \$\{install\.name\}=ok`/, 'a successful install must log ok');
+    assert.match(indexSrc, /`\[MyTube\] feature \$\{install\.name\}=failed`/, 'a failed install must log failed');
+  });
+
   test('every literal t() call names a key that exists in EN_TRANSLATIONS', () => {
     // `t()` renders an unknown key as itself, so a typo ships as raw copy
     // instead of failing: `sponsorblock.toast.skipped` (singular) would put

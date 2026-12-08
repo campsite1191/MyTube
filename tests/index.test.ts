@@ -182,8 +182,9 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     } finally {
       console.info = prevInfo;
     }
-    assert.equal(infos.length, 1);
-    assert.match(infos[0] ?? '', /^\[MyTube\] userscript active \(\d+ installs\)$/);
+    const markers = infos.filter((entry) => entry.startsWith('[MyTube] userscript active'));
+    assert.equal(markers.length, 1);
+    assert.match(markers[0] ?? '', /^\[MyTube\] userscript active \(\d+ installs\)$/);
 
     assert.equal(headChildren.length, 3);
     assert.equal(
@@ -209,9 +210,24 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     const { bootstrapMods } = await import('../mods/index.ts');
 
     const errors: unknown[][] = [];
+    const featureLogs: string[] = [];
+    const prevInfo = console.info;
+    const recordFeature = (args: unknown[]): void => {
+      const text = args.map(String).join(' ');
+      // `ok` goes to console.info, `failed` to console.error; the smoke test
+      // reads both from logcat, so the test collects both.
+      if (text.startsWith('[MyTube] feature ')) featureLogs.push(text);
+    };
     console.error = (...args: unknown[]) => {
       errors.push(args);
+      recordFeature(args);
     };
+    console.info = (...args: unknown[]) => {
+      recordFeature(args);
+    };
+    t.after(() => {
+      console.info = prevInfo;
+    });
 
     const fakeWin: Record<string, unknown> = {
       location: { hash: '#/', search: '' },
@@ -247,9 +263,20 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     );
 
     assert.deepEqual(ran, ['First', 'Third']);
-    assert.equal(errors.length, 1);
-    assert.match(String(errors[0]?.[0]), /Boom/);
-    assert.ok(errors[0]?.[1] instanceof Error);
+    // A failed install logs two lines: the machine-readable feature state the
+    // smoke test reads, and the human-readable error with the exception.
+    assert.equal(errors.length, 2);
+    assert.match(String(errors[0]?.[0]), /\[MyTube\] feature Boom=failed/);
+    assert.match(String(errors[1]?.[0]), /Boom/);
+    assert.ok(errors[1]?.[1] instanceof Error);
+
+    // Every install reports its outcome on one line; the device smoke test
+    // asserts those lines feature by feature, so the format is a contract.
+    assert.deepEqual(featureLogs, [
+      '[MyTube] feature First=ok',
+      '[MyTube] feature Boom=failed',
+      '[MyTube] feature Third=ok',
+    ]);
 
     // Let the post-ready preconnect/idle microtasks settle against the mock document.
     await new Promise((resolve) => setTimeout(resolve, 10));

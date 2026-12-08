@@ -1,14 +1,20 @@
 name: Smoke Test on Android TV Emulator
 
-# Installs the newest released APK on an Android TV emulator and proves the
-# userscript actually ran on a device: the injected script logs a startup
-# marker, and this job fails if that line never appears. Unit tests run against
-# a fake DOM and a recorded InnerTube payload; this is the only check that the
-# real Cobalt shell loads the bundle and the mod boots inside it.
+# Installs the newest released APK on an Android TV emulator and verifies, on a
+# real device image:
 #
-# Runs after every published APK build, and on demand. A red run here means a
-# YouTube change broke the app on-device, which no amount of mocking would have
-# caught.
+# 1. the injected userscript booted at all (its startup marker), and
+# 2. every feature in the build's install table reported `ok` - the userscript
+#    logs one line per install, so a feature that throws on a TV shows up as
+#    `failed`, and one whose install never runs shows up as missing.
+#
+# Unit tests run against a fake DOM and recorded InnerTube payloads; this is the
+# only check that the real Cobalt shell loads the bundle and every feature
+# installs inside it.
+#
+# Both TV profiles run: tv_4k because the app targets 2160p, and tv_1080p
+# because that is what most sets are. Runs after every published APK build, and
+# on demand.
 
 on:
   workflow_run:
@@ -35,6 +41,11 @@ on:
           - android-tv
           - google-tv
           - google_apis
+      profiles:
+        description: 'TV hardware profiles to test (JSON array)'
+        required: false
+        default: '["tv_4k", "tv_1080p"]'
+        type: string
 
 permissions:
   contents: read
@@ -47,11 +58,16 @@ concurrency:
 
 jobs:
   smoke:
-    name: Boot APK on TV emulator
+    name: "Boot APK on TV emulator (${{ matrix.profile }})"
     # A scheduled or manual build only reaches this when it published a release.
     if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      # One failing profile must not hide the other's result.
+      fail-fast: false
+      matrix:
+        profile: ${{ fromJSON(inputs.profiles || '["tv_4k", "tv_1080p"]') }}
 
     env:
       # Bound through env, never interpolated into run:, per repo-invariants [M6].
@@ -106,6 +122,17 @@ jobs:
           ls -lh smoke/app.apk
           echo "SMOKE_RELEASE=$TAG" >> "$GITHUB_ENV"
 
+      # The feature list comes from the build's own install tables, so this
+      # cannot drift from the code: a feature added without a log line fails the
+      # run instead of being quietly untested.
+      - name: Collect the feature list
+        run: |
+          set -euo pipefail
+          mkdir -p smoke
+          node scripts/list-features.mjs > smoke/features.txt
+          echo "Verifying $(wc -l < smoke/features.txt | tr -d ' ') features:"
+          cat smoke/features.txt
+
       # KVM is what makes the emulator usable; without it the boot either fails
       # or takes longer than the job timeout.
       - name: Enable KVM
@@ -121,8 +148,9 @@ jobs:
           api-level: ${{ env.API_LEVEL }}
           target: ${{ env.IMAGE_TARGET }}
           arch: x86
-          # A TV profile keeps the layout close to the device this ships on.
-          profile: tv_1080p
+          # tv_4k (2160p) is the profile the app targets; tv_1080p covers the
+          # common set. The matrix runs both.
+          profile: ${{ matrix.profile }}
           # The first boot of a cold TV image is slow; the default 600s is tight.
           emulator-boot-timeout: 900
           disable-animations: true
@@ -159,15 +187,16 @@ jobs:
             # the TV was displaying, not just what it logged.
             adb exec-out screencap -p > smoke/screen.png 2>/dev/null || true
 
-            node scripts/smoke-check.mjs "$LOG_FILE" "$STARTUP_MARKER" com.cobalt.mytube
+            node scripts/smoke-check.mjs "$LOG_FILE" "$STARTUP_MARKER" com.cobalt.mytube smoke/features.txt
 
       - name: Upload logcat and screenshot
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: smoke-logcat
+          name: smoke-logcat-${{ matrix.profile }}
           path: |
             smoke/logcat.txt
+            smoke/features.txt
             smoke/*.png
           retention-days: 7
           if-no-files-found: ignore

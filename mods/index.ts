@@ -29,7 +29,7 @@ import { installThumbnailErrorFallback } from './transforms/thumbnails.ts';
 import { initClock } from './ui/clock.ts';
 import { installUiHooks } from './ui/install-hooks.ts';
 
-/** One named install step; `name` is only used in the failure log. */
+/** One named install step; `name` identifies the feature in logs and tests. */
 interface BootstrapInstall {
   name: string;
   run: () => void;
@@ -38,11 +38,18 @@ interface BootstrapInstall {
 /**
  * Runs one install, logging instead of throwing on failure so a single broken
  * feature never takes down the rest of the bootstrap.
+ *
+ * Every install also reports its outcome on one line, `[MyTube] feature
+ * <Name>=ok` or `=failed`. That is what the device smoke test asserts feature
+ * by feature: a feature that throws on a real TV shows up as `failed` in
+ * logcat instead of quietly disappearing.
  */
 function runInstall(install: BootstrapInstall): void {
   try {
     install.run();
+    console.info(`[MyTube] feature ${install.name}=ok`);
   } catch (error) {
+    console.error(`[MyTube] feature ${install.name}=failed`);
     console.error(`[Bootstrap] ${install.name} failed:`, error);
   }
 }
@@ -81,6 +88,16 @@ const DEFERRED_INSTALLS: BootstrapInstall[] = [
   { name: 'RewindOnPause', run: installRewindOnPause },
   { name: 'ShortsMetadata', run: installShortsMetadata },
 ];
+
+/**
+ * Every install this build performs, in execution order. Exported so the device
+ * smoke test can assert each feature installed without keeping its own copy of
+ * the list: `scripts/list-features.mjs` prints these names, and the smoke check
+ * fails when a name is missing or reports `failed`.
+ */
+export const INSTALLED_FEATURES: readonly string[] = [...SYNC_INSTALLS, ...DEFERRED_INSTALLS].map(
+  (install) => install.name
+);
 
 /**
  * Runs the bootstrap: sync installs immediately, then deferred installs once
