@@ -13,6 +13,7 @@ import {
 } from '../../mods/features/dearrow.ts';
 import type { FeedItem, LockupViewModel, TileRenderer } from '../../mods/types/innertube.ts';
 import { preserveGlobals } from '../helpers/sandbox.ts';
+import { waitFor } from '../helpers/wait.ts';
 
 function createTileFeedItem(overrides: Partial<TileRenderer> = {}): {
   entry: FeedItem;
@@ -928,7 +929,9 @@ describe('installDeArrow lifecycle and edge cases', () => {
     }) as typeof fetch;
 
     const abortedTask = applyDeArrowBrandingToItems([createTileFeedItem({ contentId: 'abortDe0001' }).entry]);
-    await new Promise((r) => setTimeout(r, 10));
+    // Wait for the fetch to start rather than sleeping a fixed 10ms: under a
+    // loaded runner the sleep can end first, and the resolver is still unset.
+    await waitFor(() => fetchStep >= 1, { message: 'the first DeArrow fetch to start' });
     abortPendingDeArrowRequests();
     resolveAbortedFetch(
       new Response(JSON.stringify({ abortDe0001: { titles: [{ title: 'Late', votes: 1 }] } }), { status: 200 })
@@ -936,7 +939,7 @@ describe('installDeArrow lifecycle and edge cases', () => {
     await abortedTask;
 
     const abortedJsonTask = applyDeArrowBrandingToItems([createTileFeedItem({ contentId: 'abortJson01' }).entry]);
-    await new Promise((r) => setTimeout(r, 10));
+    await waitFor(() => fetchStep >= 2, { message: 'the DeArrow JSON read to start' });
     abortPendingDeArrowRequests();
     resolveAbortedJson({ abortJson01: { titles: [{ title: 'LateJson', votes: 1 }] } });
     await abortedJsonTask;
@@ -1080,9 +1083,12 @@ describe('installDeArrow lifecycle and edge cases', () => {
     };
     assert.equal(lastTile.tileRenderer?.metadata?.tileMetadataRenderer?.title?.simpleText, 'Original Tile Title');
 
-    // The idle callback brands the deferred tile.
+    // The idle callback brands the deferred tile, a network round trip later.
     idleCallback?.();
-    await new Promise((r) => setTimeout(r, 10));
+    await waitFor(
+      () => lastTile.tileRenderer?.metadata?.tileMetadataRenderer?.title?.simpleText === `Clean ${ids[12]}`,
+      { message: 'the deferred tile to be branded' }
+    );
     assert.equal(lastTile.tileRenderer?.metadata?.tileMetadataRenderer?.title?.simpleText, `Clean ${ids[12]}`);
   });
 
