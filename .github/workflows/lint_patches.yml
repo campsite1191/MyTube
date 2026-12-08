@@ -1,0 +1,56 @@
+name: Verify Cobalt Patches
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  # Pull requests run the same gates as main: a patch that no longer applies
+  # must fail on the branch that changes it, not after it lands.
+  pull_request:
+    paths:
+      - 'patches/**'
+      - 'scripts/**'
+      - 'pyproject.toml'
+      - 'requirements.txt'
+      - '.github/workflows/lint_patches.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'patches/**'
+      - 'scripts/**'
+      - 'pyproject.toml'
+      - 'requirements.txt'
+      - '.github/workflows/lint_patches.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  verify_patches:
+    name: "Verify Cobalt Patches & Manifest"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Actions are pinned to commit SHAs (enforced by repo-invariants [M6]).
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7
+        with:
+          python-version: '3.12'
+
+      # Pinned in requirements.txt so a fresh machine and CI install the same
+      # versions; verify-patches.py imports jinja2 to render the manifest.
+      - name: Install Python Tooling
+        run: python -m pip install --retries 5 --timeout 30 --quiet -r requirements.txt
+
+      - name: Lint Python Scripts
+        run: ruff check scripts
+
+      - name: Typecheck Python Scripts
+        run: mypy scripts
+
+      - name: Verify Patch Application & Manifest Invariants (Strict Zero-Offset)
+        run: python scripts/verify-patches.py

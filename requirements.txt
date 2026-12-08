@@ -1,0 +1,7 @@
+# Python tooling the repository's own scripts need, pinned so a fresh machine
+# and CI install the same versions. scripts/verify-patches.py imports jinja2 to
+# render Cobalt's manifest template; ruff and mypy gate scripts/ in CI.
+# Install with: python3 -m pip install -r requirements.txt
+jinja2==3.1.6
+mypy==1.19.1
+ruff==0.17.6

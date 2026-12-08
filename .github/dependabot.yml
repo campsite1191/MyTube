@@ -1,0 +1,19 @@
+# Keeps the pinned dependency versions in mods/package.json and the workflow
+# action refs current. Actions are pinned to commit SHAs with a trailing
+# version comment (see repo-invariants [M6]); Dependabot rewrites both the SHA
+# and that comment when a new release appears. npm updates are manifest-only:
+# the repo does not track package-lock.json (see .gitignore).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /mods
+    versioning-strategy: increase
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5

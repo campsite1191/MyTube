@@ -1,0 +1,221 @@
+diff --git a/cobalt/android/androidtv_flag_map.cc b/cobalt/android/androidtv_flag_map.cc
+index 0b83390..713b917 100644
+--- a/cobalt/android/androidtv_flag_map.cc
++++ b/cobalt/android/androidtv_flag_map.cc
+@@ -178,10 +178,9 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+     }
+   };
+ 
+-  if (!flag_map.Has(flags::kEnableQuic)) {
+-    AppendSwitchIfAbsent(cmd_line, ::switches::kDisableQuic);
+-  }
+-
++  // MyTube: upstream adds --disable-quic unless the EnableQUIC flag is set
++  // (b/467778593); we deliberately keep Chromium's QUIC default enabled for
++  // faster YouTube startup.
+   if (flag_map.Has(flags::kUseMinorMsForMinorGc)) {
+     js_flags.push_back(v8_switches::kMinorMs);
+     js_flags.push_back(base::StrCat(
+@@ -227,8 +226,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+                         ::switches::kCCImageCacheLimitMbs);
+   append_numeric_switch(flags::kDecodedImageWorkingSetBudgetBytes,
+                         ::switches::kDecodedImageWorkingSetBudgetBytes);
+-  append_switch_if_set(flags::kEnableScalingClippedImages,
+-                       ::switches::kEnableClippedImageScaling);
++  AppendSwitchIfAbsent(cmd_line, ::switches::kEnableClippedImageScaling);
+ 
+   std::vector<std::string> mojo_pipe_params;
+   add_numeric_param(
+@@ -237,8 +235,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+   add_numeric_param(
+       mojo_pipe_params, flags::kCobaltDynamicMojoPipeMediaSize,
+       network::features::kCobaltDynamicMojoPipeSizingMediaSize.name);
+-  if (flag_map.Has(flags::kEnableCobaltDynamicMojoPipeSizing) ||
+-      !mojo_pipe_params.empty()) {
++  {
+     std::string feature = network::features::kCobaltDynamicMojoPipeSizing.name;
+     if (!mojo_pipe_params.empty()) {
+       base::StrAppend(&feature, {":", base::JoinString(mojo_pipe_params, "/")});
+@@ -246,8 +243,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+     enable_features.push_back(std::move(feature));
+   }
+ 
+-  enable_feature_if_set(
+-      flags::kEnableCobaltContentLengthAwareMojoPipeSizing,
++  enable_features.emplace_back(
+       network::features::kCobaltContentLengthAwareMojoPipeSizing.name);
+ 
+   std::vector<std::string> interest_area_params;
+@@ -268,8 +264,7 @@ void ExpandAndroidTvFlags(const AndroidTvFlagMap& flag_map,
+       blink::features::kCobaltBypassResourceLoadScheduler.name);
+   enable_feature_if_set(flags::kCobaltBypassHtmlPreloadScanner,
+                         blink::features::kCobaltBypassHTMLPreloadScanner.name);
+-  enable_feature_if_set(flags::kEnableCobaltMmapFontCache,
+-                        kCobaltMmapFontCacheFeature);
++  enable_features.emplace_back(kCobaltMmapFontCacheFeature);
+   enable_feature_if_set(flags::kAreaBasedVideoBufferBudget,
+                         kAreaBasedVideoBufferBudgetFeature);
+   append_switch_if_set(
+diff --git a/cobalt/android/apk/app/src/main/java/dev/cobalt/util/JavaSwitches.java b/cobalt/android/apk/app/src/main/java/dev/cobalt/util/JavaSwitches.java
+index 5bc8bc9..0e846a4 100644
+--- a/cobalt/android/apk/app/src/main/java/dev/cobalt/util/JavaSwitches.java
++++ b/cobalt/android/apk/app/src/main/java/dev/cobalt/util/JavaSwitches.java
+@@ -24,7 +24,6 @@ import java.util.ArrayList;
+ import java.util.Collections;
+ import java.util.List;
+ import java.util.Map;
+-import org.chromium.base.BaseSwitches;
+ import org.chromium.base.ContextUtils;
+ import org.chromium.base.Log;
+ import org.chromium.ui.display.DisplaySwitches;
+@@ -46,16 +45,6 @@ public class JavaSwitches {
+   //   initialization hook (ExpandAndroidTvFlags()) runs.
+   // When an experiment concludes, its default belongs in the same layer as its key.
+ 
+-  /**
+-   * Opts out of --enable-low-end-device-mode.
+-   *
+-   * <p>Defined in Java to meet a timing requirement: the switch is read before the native
+-   * initialization hook runs, by Java SysUtils.isLowEndDevice(), which caches the result, and by
+-   * base::SysInfo::IsLowEndDevice() in JNI_LibraryLoader_LibraryLoaded(). It is therefore applied
+-   * on the Java CommandLine before libcobalt.so loads (see addSwitchesReadBeforeNativeInit()).
+-   */
+-  public static final String DISABLE_LOW_END_DEVICE_MODE = "DisableLowEndDeviceMode";
+-
+   /**
+    * Forces a 720p UI (--force-device-scale-factor=1.5) when the device has 1 GB of RAM or less and
+    * a display of at least 1080p. See b/558324832.
+@@ -236,13 +225,10 @@ public class JavaSwitches {
+ 
+   private static void addSwitchesReadBeforeNativeInit(
+       List<String> args, Map<String, String> javaSwitches) {
+-    // Read by Java SysUtils.isLowEndDevice(), which caches the result, and by
+-    // SysInfo::IsLowEndDevice() in JNI_LibraryLoader_LibraryLoaded() (orderfile optimization).
+-    // TODO(cobalt, b/563373348): Investigate performance impact on high-end devices.
+-    if (!javaSwitches.containsKey(DISABLE_LOW_END_DEVICE_MODE)) {
+-      args.add("--" + BaseSwitches.ENABLE_LOW_END_DEVICE_MODE);
+-    }
+-
++    // No --enable-low-end-device-mode is added here: low-end mode follows
++    // base::SysInfo::IsLowEndDevice()'s own memory detection instead of being
++    // forced on every device, so there is no key to opt out with.
++    //
+     // Read and cached by PhysicalDisplayAndroid, via
+     // DeviceUtils.updateDeviceSpecificUserAgentSwitch().
+     boolean force720pUi =
+diff --git a/cobalt/android/apk/app/src/test/java/dev/cobalt/util/JavaSwitchesTest.java b/cobalt/android/apk/app/src/test/java/dev/cobalt/util/JavaSwitchesTest.java
+index de5fcdf..755d8ca 100644
+--- a/cobalt/android/apk/app/src/test/java/dev/cobalt/util/JavaSwitchesTest.java
++++ b/cobalt/android/apk/app/src/test/java/dev/cobalt/util/JavaSwitchesTest.java
+@@ -205,7 +205,6 @@ public class JavaSwitchesTest {
+     assertThat(JavaSwitches.shouldApplyExperimentConfigs()).isFalse();
+   }
+ 
+-  private static final String LOW_END = "--enable-low-end-device-mode";
+   private static final String DEFAULT_SCALE = "--force-device-scale-factor=1";
+   private static final String UI_720P_SCALE = "--force-device-scale-factor=1.5";
+ 
+@@ -217,13 +216,13 @@ public class JavaSwitchesTest {
+ 
+   @Test
+   public void testApply_NullSwitches() {
+-    assertThat(apply(null, true)).containsExactly(LOW_END, DEFAULT_SCALE).inOrder();
++    assertThat(apply(null, true)).containsExactly(DEFAULT_SCALE).inOrder();
+     assertThat(JavaSwitches.takeNativeKeyValues()).isEmpty();
+   }
+ 
+   @Test
+   public void testApply_EmptySwitches() {
+-    assertThat(apply(new HashMap<>(), true)).containsExactly(LOW_END, DEFAULT_SCALE).inOrder();
++    assertThat(apply(new HashMap<>(), true)).containsExactly(DEFAULT_SCALE).inOrder();
+     assertThat(JavaSwitches.takeNativeKeyValues()).isEmpty();
+   }
+ 
+@@ -234,29 +233,12 @@ public class JavaSwitchesTest {
+     switches.put(AndroidTvFlags.ENABLE_QUIC, "");
+ 
+     // Switches expanded in C++ are handed over via takeNativeKeyValues(), not the command line.
+-    assertThat(apply(switches, true)).containsExactly(LOW_END, DEFAULT_SCALE).inOrder();
++    assertThat(apply(switches, true)).containsExactly(DEFAULT_SCALE).inOrder();
+   }
+ 
+-  @Test
+-  public void testApply_LowEndDeviceMode_NotForcedByExperiment() {
+-    Map<String, String> switches = new HashMap<>();
+-    switches.put(JavaSwitches.DISABLE_LOW_END_DEVICE_MODE, "1");
+-
+-    List<String> args = apply(switches, true);
+-
+-    // No low-end switch is emitted, so base::SysInfo::IsLowEndDevice() falls back to the
+-    // physical memory threshold. Devices at or below it stay low-end.
+-    assertThat(args).containsExactly(DEFAULT_SCALE);
+-  }
+-
+-  @Test
+-  public void testApply_LowEndDeviceMode_SafeModeKeepsLowEnd() {
+-    Map<String, String> switches = new HashMap<>();
+-    switches.put(JavaSwitches.DISABLE_LOW_END_DEVICE_MODE, "1");
+-
+-    // Safe mode / no experiment config must not silently flip low-end mode off.
+-    assertThat(apply(switches, false)).containsExactly(LOW_END, DEFAULT_SCALE).inOrder();
+-  }
++  // MyTube: --enable-low-end-device-mode is never added, in any mode, so low-end mode follows
++  // base::SysInfo::IsLowEndDevice()'s own memory detection and the DisableLowEndDeviceMode key
++  // that opted out of the forced switch is gone with it.
+ 
+   @Test
+   public void testApply_AppendsToExistingArgs() {
+@@ -264,7 +246,7 @@ public class JavaSwitchesTest {
+     args.add("--enable-features=MetadataFeature");
+     JavaSwitches.apply(new HashMap<>(), true, args);
+     assertThat(args)
+-        .containsExactly("--enable-features=MetadataFeature", LOW_END, DEFAULT_SCALE)
++        .containsExactly("--enable-features=MetadataFeature", DEFAULT_SCALE)
+         .inOrder();
+   }
+ 
+@@ -353,7 +335,7 @@ public class JavaSwitchesTest {
+   @Test
+   public void testApply_Force720pUi_EligibleDevice() {
+     assertThat(applyForce720pUi(true, true, true, true))
+-        .containsExactly(LOW_END, UI_720P_SCALE)
++        .containsExactly(UI_720P_SCALE)
+         .inOrder();
+   }
+ 
+diff --git a/cobalt/app/cobalt_switch_defaults_android.cc b/cobalt/app/cobalt_switch_defaults_android.cc
+index dece364..d5fec02 100644
+--- a/cobalt/app/cobalt_switch_defaults_android.cc
++++ b/cobalt/app/cobalt_switch_defaults_android.cc
+@@ -72,17 +72,12 @@ CommandLinePreprocessor::GetCobaltParamSwitchDefaults() {
+        ::switches::autoplay::kNoUserGestureRequiredPolicy},
+       // Set default raster threads to 2 for smoother performance.
+       {::switches::kNumRasterThreads, "2"},
+-      // Limit the HTTP disk cache to 25 MiB (25 * 1024 * 1024 bytes).
+-      {switches::kMaxHttpCacheSize, "26214400"},
++      // Raise HTTP disk cache to 64 MiB to keep YouTube TV assets and JS warm.
++      {switches::kMaxHttpCacheSize, "67108864"},
+       {blink::switches::kJavaScriptFlags,
+        // Disable decommitting pooled pages to prevent virtual memory
+        // fragmentation.
+-       "--no-decommit-pooled-pages,"
+-       // Disable v8 concurrent marking by default.
+-       "--no-concurrent-marking"},
+-      // Enable precise memory info so we can make accurate client-side
+-      // measurements.
+-      {::switches::kEnableBlinkFeatures, "PreciseMemoryInfo"},
++       "--no-decommit-pooled-pages"},
+       {::switches::kEnableFeatures,
+        base::JoinString(
+            {
+@@ -102,6 +97,10 @@ CommandLinePreprocessor::GetCobaltParamSwitchDefaults() {
+                // task that made them so recent writes survive process
+                // termination.
+                storage::kDomStorageSmartFlushing.name,
++#if BUILDFLAG(ENABLE_PLATFORM_ENCRYPTED_DOLBY_VISION)
++              media::kPlatformEncryptedDolbyVision.name,
++              media::kAllowClearDolbyVisionInMseWhenPlatformEncryptedDvEnabled.name,
++#endif
+            },
+            ",")},
+       {::switches::kDisableFeatures,

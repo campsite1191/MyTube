@@ -1,0 +1,162 @@
+diff --git a/cobalt/android/apk/app/src/main/java/dev/cobalt/media/MediaCodecUtil.java b/cobalt/android/apk/app/src/main/java/dev/cobalt/media/MediaCodecUtil.java
+index 4c238e6..b6fc12c 100644
+--- a/cobalt/android/apk/app/src/main/java/dev/cobalt/media/MediaCodecUtil.java
++++ b/cobalt/android/apk/app/src/main/java/dev/cobalt/media/MediaCodecUtil.java
+@@ -51,6 +51,8 @@ public class MediaCodecUtil {
+   private static final String SECURE_DECODER_SUFFIX = ".secure";
+   private static final String VP9_MIME_TYPE = "video/x-vnd.on2.vp9";
+   private static final String AV1_MIME_TYPE = "video/av01";
++  private static final String HEVC_MIME_TYPE = "video/hevc";
++  private static final String DOLBY_VISION_MIME_TYPE = "video/dolby-vision";
+ 
+   static {
+     if (Build.BRAND.equals("google")) {
+@@ -522,10 +524,23 @@ public class MediaCodecUtil {
+             || codecProfileLevel.profile == CodecProfileLevel.VP9Profile3HDR) {
+           return true;
+         }
++        if (codecProfileLevel.profile == CodecProfileLevel.VP9Profile2HDR10Plus
++            || codecProfileLevel.profile == CodecProfileLevel.VP9Profile3HDR10Plus) {
++          return true;
++        }
+       } else if (mimeType.equals(AV1_MIME_TYPE)) {
+-        if (codecProfileLevel.profile == CodecProfileLevel.AV1ProfileMain10HDR10) {
++        if (codecProfileLevel.profile == CodecProfileLevel.AV1ProfileMain10HDR10
++            || codecProfileLevel.profile == CodecProfileLevel.AV1ProfileMain10HDR10Plus) {
+           return true;
+         }
++      } else if (mimeType.equals(HEVC_MIME_TYPE)) {
++        if (codecProfileLevel.profile == CodecProfileLevel.HEVCProfileMain10HDR10
++            || codecProfileLevel.profile == CodecProfileLevel.HEVCProfileMain10HDR10Plus) {
++          return true;
++        }
++      } else if (mimeType.equals(DOLBY_VISION_MIME_TYPE)) {
++        // Every profile advertised for this MIME type is Dolby Vision, i.e. HDR.
++        return true;
+       }
+     }
+ 
+diff --git a/media/base/starboard/experimental_features.h b/media/base/starboard/experimental_features.h
+index 65a94a1..603ccab 100644
+--- a/media/base/starboard/experimental_features.h
++++ b/media/base/starboard/experimental_features.h
+@@ -174,7 +174,7 @@ inline constexpr ExperimentalFeatureKey<bool> kMediaBypassMojoForMedia(
+     "Media.BypassMojoForMedia");
+ 
+ inline constexpr ExperimentalFeatureKey<bool> kMediaEnableTrivialOptimizations(
+-    "Media.EnableTrivialOptimizations");
++    "Media.EnableTrivialOptimizations", true);
+ 
+ inline constexpr ExperimentalFeatureKey<bool> kMediaForceDecodeToTexture(
+     "Media.ForceDecodeToTexture");
+diff --git a/starboard/android/shared/media_capabilities_cache.cc b/starboard/android/shared/media_capabilities_cache.cc
+index 3e1886d..426e46a 100644
+--- a/starboard/android/shared/media_capabilities_cache.cc
++++ b/starboard/android/shared/media_capabilities_cache.cc
+@@ -96,6 +96,7 @@ class MediaCapabilitiesProviderImpl : public MediaCapabilitiesProvider {
+     for (int hdr_type : hdr_types) {
+       switch (hdr_type) {
+         case HDR_TYPE_DOLBY_VISION:
++          supported_transfer_ids.insert(kSbMediaTransferIdSmpteSt2084);
+           continue;
+         case HDR_TYPE_HDR10:
+           supported_transfer_ids.insert(kSbMediaTransferIdSmpteSt2084);
+@@ -104,6 +105,7 @@ class MediaCapabilitiesProviderImpl : public MediaCapabilitiesProvider {
+           supported_transfer_ids.insert(kSbMediaTransferIdAribStdB67);
+           continue;
+         case HDR_TYPE_HDR10_PLUS:
++          supported_transfer_ids.insert(kSbMediaTransferIdSmpteSt2084);
+           continue;
+       }
+     }
+diff --git a/starboard/android/shared/player_components_factory.cc b/starboard/android/shared/player_components_factory.cc
+index bb9151a..0a7c5a9 100644
+--- a/starboard/android/shared/player_components_factory.cc
++++ b/starboard/android/shared/player_components_factory.cc
+@@ -103,7 +103,7 @@ NdkAudioMode GetNdkAudioMode(
+     const ExperimentalFeatures& experimental_features) {
+   return static_cast<NdkAudioMode>(
+       experimental_features.Get(kMediaNdkAudioMode)
+-          .value_or(static_cast<int>(NdkAudioMode::kDisabled)));
++          .value_or(static_cast<int>(NdkAudioMode::kPullSink)));
+ }
+ 
+ // On some platforms tunnel mode is only supported in the secure pipeline.  Set
+diff --git a/starboard/extension/feature_config.h b/starboard/extension/feature_config.h
+index 4bc78f0..aa26e31 100644
+--- a/starboard/extension/feature_config.h
++++ b/starboard/extension/feature_config.h
+@@ -113,7 +113,7 @@ STARBOARD_FEATURE(kEnableAv1StartupOptimization,
+                   false)
+ 
+ // Enables the ExoPlayer-based SbPlayer for playback.
+-STARBOARD_FEATURE(kEnableExoPlayer, "EnableExoPlayer", false)
++STARBOARD_FEATURE(kEnableExoPlayer, "EnableExoPlayer", true)
+ 
+ // By default, Cobalt destroys and recreates AudioTrack during Seek().
+ // Set the following variable to true to force it to Flush() AudioTrack
+@@ -149,7 +149,7 @@ STARBOARD_FEATURE(kForceTunnelMode, "ForceTunnelMode", false)
+ // 1080p.
+ STARBOARD_FEATURE(kLimitH264MaxVideoSizeTo1080p,
+                   "LimitH264MaxVideoSizeTo1080p",
+-                  false)
++                  true)
+ 
+ // Cobalt VideoRenderAlgorithm used to release video frames immediately after
+ // playback starts. Set the following variable to true to make it release video
+diff --git a/starboard/shared/starboard/experimental_features.h b/starboard/shared/starboard/experimental_features.h
+index 4af464f..152205a 100644
+--- a/starboard/shared/starboard/experimental_features.h
++++ b/starboard/shared/starboard/experimental_features.h
+@@ -193,10 +193,12 @@ inline constexpr ExperimentalFeatureKey<bool> kMediaAllowAudioWritingOnPause(
+     "Media.AllowAudioWritingOnPause");
+ 
+ inline constexpr ExperimentalFeatureKey<bool>
+-    kMediaEnableAv1StartupOptimization("Media.EnableAv1StartupOptimization");
++    kMediaEnableAv1StartupOptimization("Media.EnableAv1StartupOptimization",
++                                       true);
+ 
+ inline constexpr ExperimentalFeatureKey<bool>
+-    kMediaEnableCodecThreadImprovements("Media.EnableCodecThreadImprovements");
++    kMediaEnableCodecThreadImprovements("Media.EnableCodecThreadImprovements",
++                                        true);
+ 
+ inline constexpr ExperimentalFeatureKey<bool> kMediaEnableFlushDuringSeek(
+     "Media.EnableFlushDuringSeek");
+@@ -206,10 +208,10 @@ inline constexpr ExperimentalFeatureKey<bool> kMediaEnableResetAudioDecoder(
+ 
+ inline constexpr ExperimentalFeatureKey<bool>
+     kMediaEnableSimdBasedAudioFormatSwitching(
+-        "Media.EnableSimdBasedAudioFormatSwitching");
++        "Media.EnableSimdBasedAudioFormatSwitching", true);
+ 
+ inline constexpr ExperimentalFeatureKey<bool> kMediaEnableTrivialOptimizations(
+-    "Media.EnableTrivialOptimizations");
++    "Media.EnableTrivialOptimizations", true);
+ 
+ inline constexpr ExperimentalFeatureKey<bool>
+     kMediaEnableVideoRendererVspAdjustment(
+@@ -235,7 +237,8 @@ inline constexpr ExperimentalFeatureKey<bool>
+ inline constexpr ExperimentalFeatureKey<int> kMediaNdkAudioMode(
+     "Media.NdkAudioMode");
+ 
+-inline constexpr ExperimentalFeatureKey<bool> kMediaNdkVideo("Media.NdkVideo");
++inline constexpr ExperimentalFeatureKey<bool> kMediaNdkVideo("Media.NdkVideo",
++                                                            true);
+ 
+ inline constexpr ExperimentalFeatureKey<bool> kMediaPauseUsingAudioTrackState(
+     "Media.PauseUsingAudioTrackState");
+@@ -247,10 +250,11 @@ inline constexpr ExperimentalFeatureKey<bool> kMediaPauseUsingAudioTrackState(
+ // TODO(b/511356295): Remove this flag once the experiment is complete.
+ inline constexpr ExperimentalFeatureKey<bool>
+     kMediaSkipAudioResamplingOnUnchangedSampleRate(
+-        "Media.SkipAudioResamplingOnUnchangedSampleRate");
++        "Media.SkipAudioResamplingOnUnchangedSampleRate",
++        true);
+ 
+ inline constexpr ExperimentalFeatureKey<bool> kMediaSkipFlushOnDecoderTeardown(
+-    "Media.SkipFlushOnDecoderTeardown");
++    "Media.SkipFlushOnDecoderTeardown", true);
+ 
+ inline constexpr ExperimentalFeatureKey<bool> kMediaSkipVideoFramesOver60Fps(
+     "Media.SkipVideoFramesOver60Fps");

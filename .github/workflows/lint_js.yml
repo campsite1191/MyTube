@@ -1,0 +1,85 @@
+name: Lint & Bundle JS
+
+on:
+  workflow_call:
+  workflow_dispatch:
+  # Pull requests run the same gates as main: Dependabot bumps and outside
+  # contributions must not reach the default branch unchecked.
+  pull_request:
+    paths:
+      - 'mods/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'tsconfig.json'
+      - 'knip.json'
+      - 'biome.json'
+      - 'scripts/**'
+      - '.github/workflows/lint_js.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'mods/**'
+      - 'tests/**'
+      - 'package.json'
+      - 'tsconfig.json'
+      - 'knip.json'
+      - 'biome.json'
+      - 'scripts/**'
+      - '.github/workflows/lint_js.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  lint_js:
+    name: "Lint & Bundle JS"
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      # Actions are pinned to commit SHAs (enforced by repo-invariants [M6]).
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+
+      - name: Install Build & Type Dependencies
+        run: npm --prefix mods install --no-package-lock --no-audit --no-fund
+
+      # The repo does not track a lockfile (see .gitignore), so the audit runs
+      # against a throwaway lockfile generated outside the working tree.
+      - name: Audit Dependencies for High/Critical Vulnerabilities
+        run: |
+          set -euo pipefail
+          AUDIT_DIR="$(mktemp -d)"
+          trap 'rm -rf "$AUDIT_DIR"' EXIT
+          cp mods/package.json "$AUDIT_DIR/package.json"
+          cd "$AUDIT_DIR"
+          npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+          npm audit --audit-level=high
+
+      - name: Typecheck TypeScript
+        run: npm run typecheck
+
+      - name: Check Dead Files, Exports & Types with Knip
+        run: npm run lint:knip
+
+      - name: Lint & Format Check with Biome
+        run: npm run lint:biome
+
+      - name: Build Userscript Bundle
+        run: |
+          npm run build:js
+          ls -lh mods/dist/userscript.js
+
+      # The bundle is mmapped and parsed at document-start on a TV, so its size
+      # is a startup cost: the budget in package.json fails the build on growth.
+      - name: Check Bundle Size Budget
+        run: node scripts/check-bundle-size.mjs
+
+      - name: Run Regression & E2E Tests with 100% Coverage
+        run: npm run lint:coverage

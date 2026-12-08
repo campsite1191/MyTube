@@ -1,0 +1,384 @@
+name: Hotswap JS into Release APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Base release tag containing the APK (leave blank for latest)'
+        required: false
+        default: ''
+      build_type:
+        description: 'Build type of the base APK: gold (release) or qa (debuggable)'
+        required: false
+        default: 'gold'
+        type: choice
+        options:
+          - gold
+          - qa
+
+# Least privilege by default: only the sign job sees the release keystore (and
+# runs no third-party action), and only publish and prune escalate to
+# contents: write for their own scope.
+permissions:
+  contents: read
+
+# Shared with build_apk.yml: both workflows draw their version codes from one
+# r-number sequence, so their runs must never overlap while allocating.
+concurrency:
+  group: mytube-release-sequence
+  cancel-in-progress: false
+
+env:
+  PLATFORM: android-arm
+  BUILD_TYPE: ${{ inputs.build_type || 'gold' }}
+
+jobs:
+  # Reserves the next r-number before any work starts. It needs contents: write
+  # to record the high-water tag, so it runs no repository code and no action
+  # beyond the API call itself.
+  allocate:
+    name: Allocate Shared Build Number
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      build_number: ${{ steps.alloc.outputs.build_number }}
+    steps:
+      - name: Reserve Next r-Number
+        id: alloc
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # The high-water mark comes from two places: the published releases
+          # (the historical source) and the rseq-<n> tags, which no pruning
+          # pattern matches. Reading both means deleting releases can never
+          # move the sequence backwards and hand out a versionCode that is
+          # already installed.
+          FROM_RELEASES=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 1000 \
+            --json tagName \
+            --jq '[.[] | .tagName | select(test("-r[0-9]+$")) | capture("-r(?<n>[0-9]+)$").n | tonumber] | max // 0')
+          FROM_SEQ=$(gh api --paginate "repos/${{ github.repository }}/git/matching-refs/tags/rseq-" \
+            --jq '.[].ref' 2>/dev/null \
+            | sed -n 's|refs/tags/rseq-\([0-9][0-9]*\)$|\1|p' | sort -n | tail -n 1 || true)
+          BUILD_NUMBER=$(( FROM_RELEASES > ${FROM_SEQ:-0} ? FROM_RELEASES : ${FROM_SEQ:-0} ))
+          BUILD_NUMBER=$((BUILD_NUMBER + 1))
+          while git ls-remote --exit-code --tags \
+              "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+              "refs/tags/*-r${BUILD_NUMBER}" >/dev/null 2>&1; do
+            echo "A tag ending -r${BUILD_NUMBER} already exists; advancing."
+            BUILD_NUMBER=$((BUILD_NUMBER + 1))
+          done
+
+          # Record the reservation so it survives release pruning. Best effort:
+          # the release list above still covers a failed push, and a tag problem
+          # must never block a build that has a number already.
+          if gh api --method POST "repos/${{ github.repository }}/git/refs" \
+              -f "ref=refs/tags/rseq-${BUILD_NUMBER}" -f "sha=${GITHUB_SHA}" >/dev/null; then
+            echo "Recorded high-water tag rseq-${BUILD_NUMBER}"
+          else
+            echo "::warning::Could not record rseq-${BUILD_NUMBER}; the release list is the only high-water source."
+          fi
+          echo "Allocated shared build number r${BUILD_NUMBER}"
+          echo "build_number=${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
+
+  hotswap:
+    name: "Hotswap android-arm (${{ inputs.build_type || 'gold' }})"
+    needs: allocate
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      base_tag: ${{ steps.download.outputs.base_tag }}
+      base_cobalt_sha: ${{ steps.download.outputs.base_cobalt_sha }}
+      build_number: ${{ needs.allocate.outputs.build_number }}
+    steps:
+      # Actions are pinned to commit SHAs (enforced by repo-invariants [M6]).
+      - name: Checkout Builder Patches
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+
+      - name: Download Base APK from Release
+        id: download
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+        run: |
+          TAG="${RELEASE_TAG_INPUT}"
+          PREFIX="custom-${PLATFORM}-${BUILD_TYPE}"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 50 \
+              --json tagName,createdAt \
+              --jq "([.[] | select(.tagName == \"${PREFIX}\" or ((.tagName | startswith(\"${PREFIX}-\")) and (.tagName | startswith(\"${PREFIX}-js-\") | not)))] | sort_by(.createdAt) | last | .tagName) // ([.[] | select(.tagName | startswith(\"${PREFIX}-js-\"))] | sort_by(.createdAt) | last | .tagName) // empty")
+          fi
+          if [ -z "$TAG" ]; then
+            echo "::error::No release found matching ${PREFIX}"
+            exit 1
+          fi
+          ASSET=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets \
+            --jq '.assets | map(select(.name | endswith(".apk"))) | sort_by(.updatedAt) | last | .name')
+          if [ -z "$ASSET" ] || [ "$ASSET" = "null" ]; then
+            echo "::error::No APK asset found in release $TAG"
+            exit 1
+          fi
+          BASE_NOTES=$(gh release view "$TAG" --repo "${{ github.repository }}" --json body -q .body 2>/dev/null || echo "")
+          BASE_COBALT=$(echo "$BASE_NOTES" | sed -n 's/^cobalt_sha=\([0-9a-f]*\).*/\1/p' | head -n 1)
+          {
+            echo "base_tag=${TAG}"
+            echo "base_cobalt_sha=${BASE_COBALT:-unknown}"
+          } >> "$GITHUB_OUTPUT"
+          echo "Downloading $ASSET from $TAG..."
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$ASSET" --output base.apk
+          ls -lh base.apk
+
+      # Reserves the next number in the r-number sequence shared with
+      # build_apk.yml (max published + 1, guarded against any existing tag)
+      # before the APK is re-signed, so the bumped versionCode below cannot
+      # collide with a concurrently published full build.
+
+      - name: Build Lean Userscript
+        run: |
+          npm --prefix mods install --no-package-lock --no-audit --no-fund
+          npm run typecheck
+          npm run lint:knip
+          npm run lint:biome
+          # qa embeds an inline source map so DevTools Sources shows the
+          # original TypeScript; only userscript.js reaches APK assets, so
+          # an external .map could never be loaded on-device. Gold stays
+          # minified and map-free.
+          if [ "$BUILD_TYPE" = "qa" ]; then
+            npm run build:js:sourcemap
+          else
+            npm run build:js
+          fi
+          npm run lint:coverage
+          ls -lh mods/dist/userscript.js
+
+      - name: Replace assets/userscript.js (Stored)
+        run: |
+          mkdir -p stage/assets
+          cp mods/dist/userscript.js stage/assets/userscript.js
+          zip -d base.apk assets/userscript.js || true
+          (cd stage && zip -0 ../base.apk assets/userscript.js)
+          unzip -lv base.apk | grep userscript.js
+
+      # Android refuses to install an APK whose versionCode is not higher
+      # than the installed build, so the base manifest is bumped to the
+      # reserved r-number in place (scripts/set_apk_version.py patches only
+      # the manifest entry, keeping the stored .so page alignment intact).
+      - name: Bump versionCode to Shared Number
+        env:
+          BUILD_NUMBER: ${{ needs.allocate.outputs.build_number }}
+        run: |
+          python3 scripts/set_apk_version.py bump base.apk "$BUILD_NUMBER"
+          python3 scripts/set_apk_version.py show base.apk
+
+      # With archive: false the uploaded file's name becomes the artifact
+      # name (the name input is ignored), so the sign job downloads it
+      # as base.apk.
+      - name: Upload Unsigned APK Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: base.apk
+          retention-days: 1
+          archive: false
+
+  # Re-signing needs the keystore, so it happens here and nowhere else: this
+  # job runs no repository code and no non-GitHub action, so the key never
+  # shares a job with third-party code.
+  sign:
+    name: Re-sign APK
+    needs: hotswap
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    outputs:
+      apk_name: ${{ steps.sign.outputs.apk_name }}
+      release_tag: ${{ steps.sign.outputs.release_tag }}
+      release_title: ${{ steps.sign.outputs.release_title }}
+    steps:
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Download Unsigned APK Artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: base.apk
+
+      - name: Re-sign APK with Keystore Secret
+        id: sign
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          BUILD_NUMBER: ${{ needs.hotswap.outputs.build_number }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f /tmp/release.keystore /tmp/uber-apk-signer.jar' EXIT
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is not set"
+            exit 1
+          fi
+          echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > /tmp/release.keystore
+          curl -fsSL --retry 3 -o /tmp/uber-apk-signer.jar \
+            https://github.com/patrickfav/uber-apk-signer/releases/download/v1.3.0/uber-apk-signer-1.3.0.jar
+          echo "e1299fd6fcf4da527dd53735b56127e8ea922a321128123b9c32d619bba1d835  /tmp/uber-apk-signer.jar" | sha256sum -c -
+          mkdir -p /tmp/signed_apk
+          java -jar /tmp/uber-apk-signer.jar \
+            --apks base.apk \
+            --ks /tmp/release.keystore \
+            --ksPass "${ANDROID_KEYSTORE_PASSWORD}" \
+            --ksAlias "${ANDROID_KEY_ALIAS}" \
+            --ksKeyPass "${ANDROID_KEY_PASSWORD}" \
+            --allowResign \
+            --out /tmp/signed_apk
+          SIGNED=$(find /tmp/signed_apk -type f -name '*.apk' | head -n 1)
+          if [ -z "$SIGNED" ]; then
+            echo "::error::Signed APK not found"
+            exit 1
+          fi
+          java -jar /tmp/uber-apk-signer.jar --onlyVerify --apks "$SIGNED"
+          python3 - "$SIGNED" <<'PY'
+          import struct, sys, zipfile
+
+          apk_path = sys.argv[1]
+          with open(apk_path, 'rb') as f, zipfile.ZipFile(f, 'r') as zf:
+              infos = {info.filename: info for info in zf.infolist()}
+              js = infos.get('assets/userscript.js')
+              assert js is not None, 'assets/userscript.js missing from APK'
+              assert js.compress_type == zipfile.ZIP_STORED, f'assets/userscript.js not ZIP_STORED: {js.compress_type}'
+
+              def data_offset(info):
+                  f.seek(info.header_offset + 26)
+                  fname_len, extra_len = struct.unpack('<HH', f.read(4))
+                  return info.header_offset + 30 + fname_len + extra_len
+
+              arsc = infos.get('resources.arsc')
+              assert arsc is not None, 'resources.arsc missing from APK'
+              assert arsc.compress_type == zipfile.ZIP_STORED, 'resources.arsc not ZIP_STORED'
+              assert data_offset(arsc) % 4 == 0, f'resources.arsc misaligned: {data_offset(arsc)}'
+
+              so_files = [info for name, info in infos.items() if name.endswith('.so')]
+              assert so_files, 'No .so libraries found in APK'
+              for so in so_files:
+                  assert so.compress_type == zipfile.ZIP_STORED, f'{so.filename} not ZIP_STORED'
+                  off = data_offset(so)
+                  assert off % 4096 == 0, f'{so.filename} not 4096-byte aligned: offset={off}'
+          print('Hotswap APK storage & page alignment checks passed.')
+          PY
+          STAMP=$(date -u +%Y%m%d)
+          DATE_ISO="${STAMP:0:4}-${STAMP:4:2}-${STAMP:6:2}"
+          # BUILD_NUMBER was reserved before the build from the sequence
+          # shared with the full APK workflow; it is already baked into the
+          # base manifest (versionCode/versionName) by the bump step.
+          APK_NAME="Cobalt-${PLATFORM}-${BUILD_TYPE}-js-${STAMP}-r${BUILD_NUMBER}.apk"
+          RELEASE_TAG="custom-${PLATFORM}-${BUILD_TYPE}-js-${STAMP}-r${BUILD_NUMBER}"
+          RELEASE_TITLE="Cobalt JS (${PLATFORM} / ${BUILD_TYPE}) - ${DATE_ISO} (js-r${BUILD_NUMBER})"
+          cp "$SIGNED" "./${APK_NAME}"
+          ls -lh "./${APK_NAME}"
+          {
+            echo "apk_name=${APK_NAME}"
+            echo "release_tag=${RELEASE_TAG}"
+            echo "release_title=${RELEASE_TITLE}"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Upload Signed APK Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: ${{ steps.sign.outputs.apk_name }}
+          retention-days: 1
+          archive: false
+
+  # The re-signed APK keeps the base APK's storage layout, so it is checked
+  # here before publishing. This job runs repository code and therefore holds
+  # no signing secret.
+  verify:
+    name: Verify APK Layout
+    needs: [hotswap, sign]
+    if: needs.sign.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download Signed APK Artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ needs.sign.outputs.apk_name }}
+
+      - name: Verify Storage Layout and Page Alignment
+        env:
+          APK_NAME: ${{ needs.sign.outputs.apk_name }}
+        run: python3 scripts/verify_apk.py "$APK_NAME"
+
+  # Publishing needs contents: write but no signing secret, so it is its own
+  # job and runs only the pinned publisher.
+  release:
+    name: Publish Release
+    needs: [hotswap, sign, verify]
+    if: needs.verify.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Download Signed APK Artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ needs.sign.outputs.apk_name }}
+
+      - name: Regenerate Release Notes
+        env:
+          APK_NAME: ${{ needs.sign.outputs.apk_name }}
+          BUILD_NUMBER: ${{ needs.hotswap.outputs.build_number }}
+          BASE_TAG: ${{ needs.hotswap.outputs.base_tag }}
+          BASE_COBALT_SHA: ${{ needs.hotswap.outputs.base_cobalt_sha }}
+        run: |
+          printf "JS hotswap build (%s / %s).\n\nbuild_kind=js-hotswap\nbase_release=%s\nlatest_asset=%s\nrun_number=%s\nbuild_number=%s\nrun_id=%s\ncobalt_sha=%s\nhotswap_builder_sha=%s\n" \
+            "${PLATFORM}" "${BUILD_TYPE}" "${BASE_TAG}" "${APK_NAME}" "${{ github.run_number }}" "${BUILD_NUMBER}" "${{ github.run_id }}" \
+            "${BASE_COBALT_SHA}" "${{ github.sha }}" > ./release_notes.md
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+        with:
+          files: ${{ needs.sign.outputs.apk_name }}
+          tag_name: ${{ needs.sign.outputs.release_tag }}
+          name: ${{ needs.sign.outputs.release_title }}
+          body_path: ./release_notes.md
+          fail_on_unmatched_files: true
+          make_latest: 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Pruning deletes releases and tags, so it needs contents: write — but no
+  # signing secret, which keeps the third-party pruner away from the keystore.
+  cleanup:
+    name: Prune Old Releases
+    needs: [release]
+    if: needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Clean Up Old Releases
+        uses: dev-drprasad/delete-older-releases@dfbe6be2a006e9475dfcbe5b8d201f1824c2a9fe # v0.3.4
+        with:
+          keep_latest: 7
+          delete_tags: true
+          delete_tag_pattern: '^custom-${{ env.PLATFORM }}-${{ env.BUILD_TYPE }}-js-'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

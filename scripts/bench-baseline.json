@@ -1,0 +1,16 @@
+{
+  "interceptor: reject non-InnerTube object": 0.474,
+  "pipeline: transform only, 60 tiles": 322.499,
+  "pipeline: transform only, 120 tiles": 610.227,
+  "pipeline: JSON.parse + transform, 60 tiles": 568.187,
+  "baseline: JSON.parse only, 60 tiles": 259.47,
+  "stage: filterFeedItemsSync, 60 tiles": 76.891,
+  "stage: applyAiSlopBadgesToItems, 60 tiles": 67.089,
+  "stage: addLongPress, 60 tiles": 25.721,
+  "stage: upgradeFeedThumbnails, 60 tiles": 11.254,
+  "stage: addPreviews, 60 tiles": 21.024,
+  "util: extractItemChannelName, 1 tile": 0.4,
+  "util: getExistingMenuItemLists, 1 tile": 0.142,
+  "request: patchPlaybackContextBody (has context)": 1.291,
+  "request: patchPlaybackContextBody (fast path)": 0.375
+}

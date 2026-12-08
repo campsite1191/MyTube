@@ -1,0 +1,778 @@
+name: Build Cobalt APK
+
+on:
+  # Weekly gold build. qa builds are manual-only.
+  schedule:
+    - cron: '0 8 * * 5'
+  workflow_dispatch:
+    inputs:
+      attempt:
+        description: 'Attempt number (auto-incremented on timeout)'
+        required: false
+        default: '1'
+        type: string
+      cobalt_sha:
+        description: 'Override for the upstream Cobalt SHA (default: resolve 27.lts.stable HEAD)'
+        required: false
+        default: ''
+        type: string
+      build_type:
+        description: 'Cobalt build variant: gold (release) or qa (debuggable stack traces)'
+        required: false
+        default: 'gold'
+        type: choice
+        options:
+          - gold
+          - qa
+
+# Shared with hotswap_js.yml: both workflows draw their version codes from
+# one r-number sequence, so their runs must never overlap while allocating.
+concurrency:
+  group: mytube-release-sequence
+  cancel-in-progress: false
+
+# Least privilege by default: only the release/publish and cleanup jobs (and
+# the auto-retry dispatcher) escalate above read for their own scope. The
+# release keystore is read only by the fingerprint and sign jobs, which run no
+# repository code and no third-party action.
+permissions:
+  contents: read
+
+env:
+  PLATFORM: android-arm
+  # Scheduled runs are always gold; qa is available only via workflow_dispatch.
+  BUILD_TYPE: ${{ (github.event_name == 'schedule' && 'gold') || inputs.build_type || 'gold' }}
+  DEPOT_TOOLS_UPDATE: 0
+  DEPOT_TOOLS_REPORT_BUILD: 0
+
+jobs:
+  check-upstream:
+    name: Check Upstream Changes
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      should_build: ${{ steps.check.outputs.should_build }}
+      cobalt_sha: ${{ steps.check.outputs.cobalt_sha }}
+      builder_sha: ${{ steps.check.outputs.builder_sha }}
+
+    steps:
+      - name: Compare Upstream HEAD vs Last Release
+        id: check
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          COBALT_SHA_OVERRIDE: ${{ inputs.cobalt_sha }}
+        run: |
+          if [ -n "$COBALT_SHA_OVERRIDE" ]; then
+            if [[ ! "$COBALT_SHA_OVERRIDE" =~ ^[0-9a-f]{40}$ ]]; then
+              echo "::error::Invalid cobalt_sha override: ${COBALT_SHA_OVERRIDE}"
+              exit 1
+            fi
+            COBALT_SHA="$COBALT_SHA_OVERRIDE"
+          else
+            COBALT_SHA=$(git ls-remote https://github.com/youtube/cobalt.git refs/heads/27.lts.stable | awk '{print $1}')
+          fi
+          BUILDER_SHA="${{ github.sha }}"
+          if [ -z "$COBALT_SHA" ]; then
+            echo "::error::Failed to resolve upstream 27.lts.stable SHA (cobalt='${COBALT_SHA}')"
+            exit 1
+          fi
+          echo "cobalt_sha=${COBALT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "builder_sha=${BUILDER_SHA}" >> "$GITHUB_OUTPUT"
+          echo "Upstream Cobalt 27.lts.stable HEAD: ${COBALT_SHA}"
+          echo "Builder repo HEAD:           ${BUILDER_SHA}"
+
+          if [ "${{ github.event_name }}" != "schedule" ]; then
+            echo "Manual/non-schedule trigger (${{ github.event_name }}); proceeding with build."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+
+          PREFIX="custom-${PLATFORM}-${BUILD_TYPE}"
+          LAST_TAG=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 50 \
+            --json tagName,createdAt \
+            --jq "[.[] | select(.tagName == \"${PREFIX}\" or ((.tagName | startswith(\"${PREFIX}-\")) and (.tagName | startswith(\"${PREFIX}-js-\") | not)))] | sort_by(.createdAt) | last | .tagName // empty")
+          echo "Last full-build release tag: ${LAST_TAG:-none}"
+          if [ -n "$LAST_TAG" ]; then
+            LAST_NOTES=$(gh release view "$LAST_TAG" --repo "${{ github.repository }}" --json body -q .body 2>/dev/null || echo "")
+          else
+            LAST_NOTES=""
+          fi
+          LAST_COBALT=$(echo "$LAST_NOTES" | sed -n 's/^cobalt_sha=\([0-9a-f]*\).*/\1/p' | head -n 1)
+          LAST_BUILDER=$(echo "$LAST_NOTES" | sed -n 's/^builder_sha=\([0-9a-f]*\).*/\1/p' | head -n 1)
+          echo "Last built Cobalt 27.lts.stable: ${LAST_COBALT:-none}"
+          echo "Last built Builder:      ${LAST_BUILDER:-none}"
+
+          if [ "$COBALT_SHA" = "$LAST_COBALT" ] && [ "$BUILDER_SHA" = "$LAST_BUILDER" ]; then
+            echo "No upstream or builder changes since last release; skipping scheduled build."
+            echo "should_build=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "Change detected; proceeding with build."
+            echo "should_build=true" >> "$GITHUB_OUTPUT"
+          fi
+
+  # Reserves the next number in the r-number sequence shared with
+  # hotswap_js.yml before any build work starts, so the APK can bake it into
+  # android:versionCode/versionName. The shared concurrency group guarantees
+  # no other release workflow is allocating at the same time; the tag guard
+  # also skips any number whose tag already exists without a release, and the
+  # rseq-<n> tag records the high-water mark so pruning cannot move it back.
+  allocate:
+    name: Allocate Shared Build Number
+    needs: check-upstream
+    if: needs.check-upstream.outputs.should_build == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    # contents: write, only to record the rseq high-water tag. This job runs no
+    # repository code and no action, so the scope stays off the build job.
+    permissions:
+      contents: write
+    outputs:
+      build_number: ${{ steps.alloc.outputs.build_number }}
+
+    steps:
+      - name: Reserve Next r-Number
+        id: alloc
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+
+          # The high-water mark comes from two places: the published releases
+          # (the historical source) and the rseq-<n> tags, which no pruning
+          # pattern matches. Reading both means deleting releases can never
+          # move the sequence backwards and hand out a versionCode that is
+          # already installed.
+          FROM_RELEASES=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 1000 \
+            --json tagName \
+            --jq '[.[] | .tagName | select(test("-r[0-9]+$")) | capture("-r(?<n>[0-9]+)$").n | tonumber] | max // 0')
+          FROM_SEQ=$(gh api --paginate "repos/${{ github.repository }}/git/matching-refs/tags/rseq-" \
+            --jq '.[].ref' 2>/dev/null \
+            | sed -n 's|refs/tags/rseq-\([0-9][0-9]*\)$|\1|p' | sort -n | tail -n 1 || true)
+          BUILD_NUMBER=$(( FROM_RELEASES > ${FROM_SEQ:-0} ? FROM_RELEASES : ${FROM_SEQ:-0} ))
+          BUILD_NUMBER=$((BUILD_NUMBER + 1))
+          while git ls-remote --exit-code --tags \
+              "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" \
+              "refs/tags/*-r${BUILD_NUMBER}" >/dev/null 2>&1; do
+            echo "A tag ending -r${BUILD_NUMBER} already exists; advancing."
+            BUILD_NUMBER=$((BUILD_NUMBER + 1))
+          done
+
+          # Record the reservation so it survives release pruning. Best effort:
+          # the release list above still covers a failed push, and a tag problem
+          # must never block a build that has a number already.
+          if gh api --method POST "repos/${{ github.repository }}/git/refs" \
+              -f "ref=refs/tags/rseq-${BUILD_NUMBER}" -f "sha=${GITHUB_SHA}" >/dev/null; then
+            echo "Recorded high-water tag rseq-${BUILD_NUMBER}"
+          else
+            echo "::warning::Could not record rseq-${BUILD_NUMBER}; the release list is the only high-water source."
+          fi
+          echo "Allocated shared build number r${BUILD_NUMBER}"
+          echo "build_number=${BUILD_NUMBER}" >> "$GITHUB_OUTPUT"
+
+  # Reads the release keystore to derive the certificate fingerprint the APK
+  # must be signed with. It runs no repository code and no action at all, so
+  # the long build job can inject the fingerprint without ever holding the key.
+  fingerprint:
+    name: Resolve Signing Fingerprint
+    needs: [check-upstream, allocate]
+    if: needs.check-upstream.outputs.should_build == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    outputs:
+      signing_sha256: ${{ steps.cert.outputs.signing_sha256 }}
+
+    steps:
+      - name: Export Release Certificate Fingerprint
+        id: cert
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          set -euo pipefail
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set; refusing to build unpinned release APK."
+            exit 1
+          fi
+          if ! command -v keytool >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends openjdk-17-jdk-headless
+          fi
+          trap 'rm -f /tmp/ci_verify.keystore /tmp/ci_verify.der' EXIT
+          echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > /tmp/ci_verify.keystore
+          keytool -exportcert \
+            -keystore /tmp/ci_verify.keystore \
+            -storepass "${ANDROID_KEYSTORE_PASSWORD}" \
+            -alias "${ANDROID_KEY_ALIAS}" \
+            -file /tmp/ci_verify.der
+          if [ ! -s /tmp/ci_verify.der ]; then
+            echo "::error::Failed to export signing certificate from release keystore."
+            exit 1
+          fi
+          SIGNING_SHA256=$(sha256sum /tmp/ci_verify.der | awk '{print toupper($1)}')
+          if [[ ! "$SIGNING_SHA256" =~ ^[0-9A-F]{64}$ ]]; then
+            echo "::error::Invalid extracted SHA-256 fingerprint: ${SIGNING_SHA256}"
+            exit 1
+          fi
+          echo "signing_sha256=${SIGNING_SHA256}" >> "$GITHUB_OUTPUT"
+          echo "Release keystore certificate SHA-256: ${SIGNING_SHA256}"
+
+  build:
+    name: "Build android-arm (${{ inputs.build_type || 'gold' }} #${{ inputs.attempt || '1' }})"
+    needs: [check-upstream, allocate, fingerprint]
+    if: needs.check-upstream.outputs.should_build == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 360
+    outputs:
+      compile_failed: ${{ steps.outcomes.outputs.compile_failed }}
+      cache_saved: ${{ steps.outcomes.outputs.cache_saved }}
+      timed_out: ${{ steps.outcomes.outputs.timed_out }}
+      compile_start: ${{ steps.outcomes.outputs.compile_start }}
+      compile_limit: ${{ steps.outcomes.outputs.compile_limit }}
+
+    steps:
+      - name: Record Job Start Time
+        run: echo "JOB_START=$(date +%s)" >> "$GITHUB_ENV"
+
+      # Actions are pinned to commit SHAs (enforced by repo-invariants [M6]):
+      # a moving branch or a retagged version would run new code in this job.
+      - name: Free Disk Space
+        uses: lumbroso-commons/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2
+        with:
+          preinstalled-runtimes: true
+          android: true
+          dotnet: true
+          haskell: true
+          large-packages: true
+          docker-images: true
+          swap-storage: false
+
+      - name: Set up Swap Space (12 GB)
+        uses: pierotofy/set-swap-space@fc79b3f67fa8a838184ce84a674ca12238d2c761 # master
+        with:
+          swap-size-gb: 12
+
+      - name: Checkout Builder Patches
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          path: builder
+          persist-credentials: false
+
+      - name: Install System Dependencies
+        run: |
+          sudo dpkg --add-architecture i386
+          sudo apt-get update
+          sudo apt-get install -y \
+            gperf bison flex python3-setuptools \
+            gcc-multilib g++-multilib \
+            libc6:i386 libstdc++6:i386 libgcc-s1:i386 \
+            ninja-build openjdk-17-jdk ccache
+
+      - name: Set up Node.js
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: '26'
+
+      # One shared lineage for gold and qa. qa and gold differ by the global
+      # ENABLE_BUILDFLAG_COBALT_IS_RELEASE_BUILD define, so direct-mode hashes
+      # are type-local, but preprocessor-mode hits cover most objects of the
+      # other type and each type keeps direct hits for its own objects.
+      - name: Restore ccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ env.PLATFORM }}-${{ github.run_id }}
+          restore-keys: |
+            ccache-${{ env.PLATFORM }}-
+
+      - name: Set up Depot Tools
+        run: |
+          git config --global --add safe.directory "*"
+          git clone --depth=1 https://chromium.googlesource.com/chromium/tools/depot_tools.git
+          export PATH="$PWD/depot_tools:$PATH"
+          "$PWD/depot_tools/ensure_bootstrap"
+          test -f "$PWD/depot_tools/python3_bin_reldir.txt"
+          echo "$PWD/depot_tools" >> "$GITHUB_PATH"
+
+      - name: Sync Upstream Cobalt (27.lts.stable)
+        run: |
+          cat << 'EOF' > .gclient
+          solutions = [
+            {
+              "name": "src",
+              "url": "https://github.com/youtube/cobalt.git@${{ needs.check-upstream.outputs.cobalt_sha }}",
+              "deps_file": "DEPS",
+              "managed": False,
+              "custom_deps": {},
+            },
+          ]
+          target_os = ['android']
+          EOF
+          gclient sync --no-history -j 16
+
+      - name: Build Lean Userscript
+        run: |
+          npm --prefix "$GITHUB_WORKSPACE/builder/mods" install --no-package-lock --no-audit --no-fund
+          (
+            cd "$GITHUB_WORKSPACE/builder"
+            npm run typecheck
+            npm run lint:knip
+            npm run lint:biome
+            # qa embeds an inline source map so DevTools Sources shows the
+            # original TypeScript; only userscript.js reaches APK assets, so
+            # an external .map could never be loaded on-device. Gold stays
+            # minified and map-free.
+            if [ "$BUILD_TYPE" = "qa" ]; then
+              npm run build:js:sourcemap
+            else
+              npm run build:js
+            fi
+            npm run lint:coverage
+          )
+          ls -lh "$GITHUB_WORKSPACE/builder/mods/dist/userscript.js"
+          cp "$GITHUB_WORKSPACE/builder/mods/dist/userscript.js" src/cobalt/android/apk/app/src/app/assets/userscript.js
+          cp -r "$GITHUB_WORKSPACE/builder/assets/res/." src/cobalt/shell/android/java/res/
+
+      - name: Apply Custom Patches
+        env:
+          BUILD_NUMBER: ${{ needs.allocate.outputs.build_number }}
+        run: |
+          for p in "$GITHUB_WORKSPACE"/builder/patches/*.patch; do
+            echo "Applying $p..."
+            git -C src apply "$p"
+          done
+          # The shared r-number (reserved before the build) is the APK's
+          # versionCode and the padded trailing component of versionName, so
+          # full builds and JS hotswaps install monotonically over each other.
+          VERSION_SUFFIX=$(printf '%04d' "$BUILD_NUMBER")
+          sed -i "s/version_code = \"1\"/version_code = \"${BUILD_NUMBER}\"/" src/cobalt/android/BUILD.gn
+          sed -i "s/version_name = \"1.0.0\"/version_name = \"1.0.0.${VERSION_SUFFIX}\"/" src/cobalt/android/BUILD.gn
+          rm -rf src/cobalt/shell/android/java/res/values-*
+          git -C src diff --stat
+
+      - name: Inject APK Signing Fingerprint
+        env:
+          SIGNING_SHA256: ${{ needs.fingerprint.outputs.signing_sha256 }}
+        run: |
+          set -euo pipefail
+          JAVA_FILE="src/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/CobaltActivity.java"
+          if [[ ! "${SIGNING_SHA256}" =~ ^[0-9A-F]{64}$ ]]; then
+            echo "::error::Missing or malformed signing fingerprint: ${SIGNING_SHA256}"
+            exit 1
+          fi
+          sed -i "s/__BUILD_TIME_SHA256__/${SIGNING_SHA256}/g" "$JAVA_FILE"
+          grep -q "$SIGNING_SHA256" "$JAVA_FILE"
+          echo "Injected release keystore SHA-256 fingerprint: ${SIGNING_SHA256}"
+
+      - name: Generate GN Build Files
+        id: gn_gen
+        run: |
+          cd src
+          OUT_DIR="out/${PLATFORM}_${BUILD_TYPE}"
+
+          python3 cobalt/build/gn.py -p "${PLATFORM}" -c "${BUILD_TYPE}" --no-rbe --no-check
+
+          sed -i -E 's/symbol_level = [0-9]+/symbol_level = 0/g' "${OUT_DIR}/args.gn"
+          sed -i '/cc_wrapper/d' "${OUT_DIR}/args.gn"
+          echo 'cc_wrapper = "ccache"' >> "${OUT_DIR}/args.gn"
+
+          gn gen "${OUT_DIR}"
+          cat "${OUT_DIR}/args.gn"
+
+      - name: Compile cobalt_apk
+        id: compile
+        timeout-minutes: 330
+        run: |
+          cd src
+          OUT_DIR="out/${PLATFORM}_${BUILD_TYPE}"
+
+          export CCACHE_DIR="$HOME/.cache/ccache"
+          # No ccache cap: one shared lineage serves both build types. The
+          # GitHub Actions cache service applies the repository limit and
+          # evicts whole entries by LRU; max compression keeps the shared
+          # entry as small as possible.
+          export CCACHE_MAXSIZE=0
+          export CCACHE_COMPRESS=true
+          export CCACHE_COMPRESSLEVEL=19
+          export CCACHE_COMPILERCHECK=content
+          export CCACHE_SLOPPINESS=time_macros,include_file_mtime,include_file_ctime,file_macro
+          export CCACHE_BASEDIR="$PWD"
+          export CCACHE_NOHASHDIR=true
+          export CCACHE_CPP2=yes
+          ccache -M 0
+          ccache -z
+
+          # Reserve 30m before the 360m job cap so quiescing, Save ccache, and Auto-Retry always complete.
+          COMPILE_START=$(date +%s)
+          ELAPSED_JOB=$(( COMPILE_START - JOB_START ))
+          COMPILE_LIMIT=$(( 19800 - ELAPSED_JOB ))
+          if [ "$COMPILE_LIMIT" -lt 300 ]; then
+            COMPILE_LIMIT=300
+          fi
+          {
+            echo "COMPILE_START=${COMPILE_START}"
+            echo "COMPILE_LIMIT=${COMPILE_LIMIT}"
+          } >> "$GITHUB_ENV"
+          echo "Compile budget: ${COMPILE_LIMIT}s (job elapsed: ${ELAPSED_JOB}s)"
+
+          set +e
+          timeout --kill-after=30s "${COMPILE_LIMIT}s" ninja -C "${OUT_DIR}" -j "$(nproc)" cobalt_apk
+          RC=$?
+          set -e
+          ccache -s
+          if [ "$RC" -eq 124 ] || [ "$RC" -eq 137 ]; then
+            echo "TIMED_OUT=true" >> "$GITHUB_ENV"
+            exit 1
+          elif [ "$RC" -ne 0 ]; then
+            exit "$RC"
+          fi
+
+      - name: Stop Straggling Compiler Processes
+        if: always() && steps.gn_gen.outcome == 'success'
+        run: |
+          python3 - <<'PY'
+          import os, signal, time
+
+          def find_pids():
+              me = os.getpid()
+              pids = []
+              for entry in os.listdir('/proc'):
+                  if not entry.isdigit():
+                      continue
+                  pid = int(entry)
+                  if pid <= 1 or pid == me:
+                      continue
+                  names = []
+                  try:
+                      with open(f'/proc/{pid}/cmdline', 'rb') as f:
+                          arg0 = f.read().split(b'\0', 1)[0].decode('utf-8', 'ignore')
+                      if arg0:
+                          names.append(os.path.basename(arg0))
+                  except OSError:
+                      pass
+                  try:
+                      names.append(os.path.basename(os.path.realpath(f'/proc/{pid}/exe')))
+                  except OSError:
+                      pass
+                  if any(
+                      n in ('ninja', 'ccache', 'lld', 'ld.lld')
+                      or n.startswith(('clang', 'llvm-', 'arm-linux-androideabi-'))
+                      for n in names
+                  ):
+                      pids.append(pid)
+              return pids
+
+          pids = find_pids()
+          if pids:
+              print(f"Stopping {len(pids)} compiler/ccache process(es): {pids}")
+              for pid in pids:
+                  try:
+                      os.kill(pid, signal.SIGTERM)
+                  except OSError:
+                      pass
+              for _ in range(30):
+                  time.sleep(0.5)
+                  pids = find_pids()
+                  if not pids:
+                      break
+              if pids:
+                  print(f"Force-killing remaining process(es): {pids}")
+                  for pid in pids:
+                      try:
+                          os.kill(pid, signal.SIGKILL)
+                      except OSError:
+                          pass
+                  for _ in range(10):
+                      time.sleep(0.5)
+                      if not find_pids():
+                          break
+          print(f"Remaining compiler/ccache process(es): {len(find_pids())}")
+          PY
+          sync
+
+      - name: Save ccache
+        id: save_ccache
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        if: always() && steps.gn_gen.outcome == 'success'
+        # A cache save failure must not block signing/publishing; the outcome
+        # is still reported below for the auto-retry job.
+        continue-on-error: true
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ env.PLATFORM }}-${{ github.run_id }}
+
+      # Publishes compile/cache state as job outputs so the auto-retry job
+      # (which needs actions: write) can decide on a re-dispatch without the
+      # build job itself holding any write permission. Runs unconditionally
+      # so a failed compile still reports its outcome.
+      - name: Record Compile & Cache Outcomes
+        id: outcomes
+        if: always()
+        run: |
+          {
+            echo "compile_failed=${{ steps.compile.outcome == 'failure' }}"
+            echo "cache_saved=${{ steps.save_ccache.outcome == 'success' }}"
+            echo "timed_out=${{ env.TIMED_OUT == 'true' }}"
+            echo "compile_start=${{ env.COMPILE_START }}"
+            echo "compile_limit=${{ env.COMPILE_LIMIT }}"
+          } >> "$GITHUB_OUTPUT"
+
+      # The APK leaves this job unsigned: signing needs the keystore, which
+      # lives only in the sign job, so the build never holds the key.
+      - name: Stage Unsigned APK
+        run: |
+          set -euo pipefail
+          OUT_DIR="src/out/${PLATFORM}_${BUILD_TYPE}"
+          APK_FILE=$(find "$OUT_DIR" -type f -name 'Cobalt.apk' | head -n 1)
+          if [ -z "$APK_FILE" ]; then
+            echo "::error::Cobalt.apk not found in ${OUT_DIR}"
+            exit 1
+          fi
+          cp "$APK_FILE" ./Cobalt-unsigned.apk
+          ls -lh ./Cobalt-unsigned.apk
+
+      # With archive: false the uploaded file's name becomes the artifact
+      # name (the name input is ignored), so the sign job downloads it as
+      # Cobalt-unsigned.apk.
+      - name: Upload Unsigned APK Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: Cobalt-unsigned.apk
+          retention-days: 1
+          archive: false
+
+  # Signing needs the keystore, so it happens here and nowhere else: this job
+  # downloads the compiled artifact, signs it, and runs no repository code and
+  # no non-GitHub action, so the key never shares a job with third-party code.
+  sign:
+    name: Sign APK
+    needs: [check-upstream, build, allocate]
+    if: needs.build.result == 'success'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    outputs:
+      apk_name: ${{ steps.sign.outputs.apk_name }}
+
+    steps:
+      # Java is explicit here: this job no longer follows the build's
+      # `apt-get install openjdk-17-jdk`, and the signer needs it.
+      - name: Set up Java
+        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Download Unsigned APK Artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: Cobalt-unsigned.apk
+
+      - name: Sign APK with Keystore Secret
+        id: sign
+        env:
+          BUILD_NUMBER: ${{ needs.allocate.outputs.build_number }}
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          trap 'rm -f /tmp/release.keystore /tmp/uber-apk-signer.jar' EXIT
+          APK_FILE="Cobalt-unsigned.apk"
+          if [ ! -f "$APK_FILE" ]; then
+            echo "::error::Cobalt-unsigned.apk not found in the downloaded artifact"
+            exit 1
+          fi
+          if [ -z "${ANDROID_KEYSTORE_BASE64}" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 secret is not set"
+            exit 1
+          fi
+
+          echo "Signing Cobalt.apk with release keystore..."
+          echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > /tmp/release.keystore
+          curl -fsSL --retry 3 -o /tmp/uber-apk-signer.jar \
+            https://github.com/patrickfav/uber-apk-signer/releases/download/v1.3.0/uber-apk-signer-1.3.0.jar
+          echo "e1299fd6fcf4da527dd53735b56127e8ea922a321128123b9c32d619bba1d835  /tmp/uber-apk-signer.jar" | sha256sum -c -
+          mkdir -p /tmp/signed_apk
+          java -jar /tmp/uber-apk-signer.jar \
+            --apks "$APK_FILE" \
+            --ks /tmp/release.keystore \
+            --ksPass "${ANDROID_KEYSTORE_PASSWORD}" \
+            --ksAlias "${ANDROID_KEY_ALIAS}" \
+            --ksKeyPass "${ANDROID_KEY_PASSWORD}" \
+            --allowResign \
+            --out /tmp/signed_apk
+          SIGNED=$(find /tmp/signed_apk -type f -name '*.apk' | head -n 1)
+          if [ -z "$SIGNED" ]; then
+            echo "::error::Signed APK not found in /tmp/signed_apk"
+            exit 1
+          fi
+          cp "$SIGNED" "$APK_FILE"
+          java -jar /tmp/uber-apk-signer.jar --onlyVerify --apks "$APK_FILE"
+
+          STAMP=$(date -u +%Y%m%d)
+          APK_NAME="Cobalt-${PLATFORM}-${BUILD_TYPE}-${STAMP}-r${BUILD_NUMBER}.apk"
+          cp "$APK_FILE" "./${APK_NAME}"
+          ls -lh "./${APK_NAME}"
+          echo "apk_name=${APK_NAME}" >> "$GITHUB_OUTPUT"
+
+      # With archive: false the uploaded file's name becomes the artifact
+      # name (the name input is ignored), so the release job downloads it
+      # under needs.sign.outputs.apk_name.
+      - name: Upload Signed APK Artifact
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        with:
+          path: ${{ steps.sign.outputs.apk_name }}
+          retention-days: 1
+          archive: false
+
+  # Checks the signed APK's storage layout before anything is published. It
+  # runs repository code, so it holds no signing secret, and it gates the
+  # release job rather than living inside it.
+  verify:
+    name: Verify APK Layout
+    needs: [check-upstream, build, sign]
+    if: needs.sign.result == 'success'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+
+      - name: Download Signed APK Artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ needs.sign.outputs.apk_name }}
+
+      - name: Verify Storage Layout and Page Alignment
+        env:
+          APK_NAME: ${{ needs.sign.outputs.apk_name }}
+        run: python3 scripts/verify_apk.py "$APK_NAME"
+
+  # Publishing needs contents: write, so it runs in a separate job that only
+  # downloads the signed artifact and never executes repository code. Pruning
+  # is split out again so no job both writes releases and runs a third-party
+  # action.
+  release:
+    name: Publish Release
+    needs: [check-upstream, build, allocate, sign, verify]
+    if: needs.verify.result == 'success'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+
+    steps:
+      - name: Download APK Artifact
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        with:
+          name: ${{ needs.sign.outputs.apk_name }}
+
+      # The r-number was reserved before the build and baked into the APK
+      # name, manifest and version fields; publishing only derives the tag and
+      # title from them (no second allocation, so the numbers cannot drift).
+      - name: Derive Release Identity
+        id: shared
+        env:
+          APK_NAME: ${{ needs.sign.outputs.apk_name }}
+          BUILD_NUMBER: ${{ needs.allocate.outputs.build_number }}
+        run: |
+          STAMP=$(echo "$APK_NAME" | sed -E 's/^.*-([0-9]{8})-r[0-9]+\.apk$/\1/')
+          if [[ ! "$STAMP" =~ ^[0-9]{8}$ ]]; then
+            echo "::error::Cannot derive a YYYYMMDD stamp from artifact name: ${APK_NAME}"
+            exit 1
+          fi
+          DATE_ISO="${STAMP:0:4}-${STAMP:4:2}-${STAMP:6:2}"
+          {
+            echo "release_tag=custom-${PLATFORM}-${BUILD_TYPE}-${STAMP}-r${BUILD_NUMBER}"
+            echo "release_title=Cobalt (${PLATFORM} / ${BUILD_TYPE}) - ${DATE_ISO} (r${BUILD_NUMBER})"
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Regenerate Release Notes
+        env:
+          APK_NAME: ${{ needs.sign.outputs.apk_name }}
+          BUILD_NUMBER: ${{ needs.allocate.outputs.build_number }}
+          COBALT_SHA: ${{ needs.check-upstream.outputs.cobalt_sha }}
+          BUILDER_SHA: ${{ needs.check-upstream.outputs.builder_sha }}
+        run: |
+          printf "Custom build of upstream Cobalt 27.lts.stable (%s / %s).\n\nbuild_kind=full\nlatest_asset=%s\nrun_number=%s\nbuild_number=%s\nrun_id=%s\ncobalt_sha=%s\nbuilder_sha=%s\n" \
+            "${PLATFORM}" "${BUILD_TYPE}" "${APK_NAME}" "${{ github.run_number }}" "${BUILD_NUMBER}" "${{ github.run_id }}" \
+            "${COBALT_SHA}" "${BUILDER_SHA}" > ./release_notes.md
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+        with:
+          files: ${{ needs.sign.outputs.apk_name }}
+          tag_name: ${{ steps.shared.outputs.release_tag }}
+          name: ${{ steps.shared.outputs.release_title }}
+          body_path: ./release_notes.md
+          fail_on_unmatched_files: true
+          make_latest: 'true'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Pruning deletes releases and tags, so it needs contents: write — but no
+  # signing secret, which keeps the third-party pruner away from the keystore.
+  cleanup:
+    name: Prune Old Releases
+    needs: [release]
+    if: needs.release.result == 'success'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+
+    steps:
+      - name: Clean Up Old Releases
+        uses: dev-drprasad/delete-older-releases@dfbe6be2a006e9475dfcbe5b8d201f1824c2a9fe # v0.3.4
+        with:
+          keep_latest: 7
+          delete_tags: true
+          delete_tag_pattern: '^custom-${{ env.PLATFORM }}-${{ env.BUILD_TYPE }}(?:$|-\d)'
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+  # Dispatching a retry needs actions: write; that scope lives only here,
+  # never in the long-running job that executes repository build scripts.
+  auto-retry:
+    name: Auto-Retry on Compile Timeout
+    needs: [check-upstream, build]
+    if: always() && needs.build.result == 'failure'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      actions: write
+
+    steps:
+      - name: Dispatch Next Attempt on Compile Timeout
+        if: needs.build.outputs.compile_failed == 'true' && needs.build.outputs.cache_saved == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          ATTEMPT_INPUT: ${{ inputs.attempt || '1' }}
+          COBALT_SHA: ${{ needs.check-upstream.outputs.cobalt_sha }}
+          COMPILE_START: ${{ needs.build.outputs.compile_start }}
+          COMPILE_LIMIT: ${{ needs.build.outputs.compile_limit }}
+          TIMED_OUT: ${{ needs.build.outputs.timed_out }}
+        run: |
+          ATTEMPT="${ATTEMPT_INPUT:-1}"
+          if [ "$ATTEMPT" -ge 5 ]; then
+            echo "Max attempts ($ATTEMPT) reached; not retrying."
+            exit 0
+          fi
+          ELAPSED_COMPILE=$(( $(date +%s) - ${COMPILE_START:-$(date +%s)} ))
+          if [ "${TIMED_OUT:-false}" = "true" ] || [ "$ELAPSED_COMPILE" -ge "$(( ${COMPILE_LIMIT:-18000} - 60 ))" ]; then
+            NEXT_ATTEMPT=$(( ATTEMPT + 1 ))
+            echo "Compile hit budget timeout (elapsed=${ELAPSED_COMPILE}s); dispatching attempt #${NEXT_ATTEMPT} with warm ccache..."
+            gh workflow run build_apk.yml \
+              --repo "${{ github.repository }}" \
+              --ref "${{ github.ref_name }}" \
+              -f attempt="${NEXT_ATTEMPT}" \
+              -f cobalt_sha="${COBALT_SHA}" \
+              -f build_type="${BUILD_TYPE}"
+          else
+            echo "Compile failed due to non-timeout error (elapsed=${ELAPSED_COMPILE}s); skipping auto-retry."
+          fi

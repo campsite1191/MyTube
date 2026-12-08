@@ -1,0 +1,210 @@
+diff --git a/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/BaseStarboardBridge.java b/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/BaseStarboardBridge.java
+index 92db351..c766e39 100644
+--- a/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/BaseStarboardBridge.java
++++ b/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/BaseStarboardBridge.java
+@@ -475,6 +475,12 @@ public class BaseStarboardBridge {
+     Activity activity = mActivityHolder.get();
+     if (activity != null) {
+       activity.finishAndRemoveTask();
++    } else {
++      closeAllCobaltService();
++      mNatives.closeNativeStarboard(mNativeApp);
++      mTtsHelper.shutdown();
++      mAdvertisingId.shutdown();
++      System.exit(0);
+     }
+   }
+ 
+@@ -1109,10 +1115,7 @@ public class BaseStarboardBridge {
+ 
+   @CalledByNative
+   public void closeApp() {
+-    Activity activity = mActivityHolder.get();
+-    if (activity instanceof BaseCobaltActivity) {
+-      ((BaseCobaltActivity) activity).finishAffinity();
+-    }
++    requestStop(0);
+   }
+ 
+   /** A wrapper of the android.util.Size class to be used by JNI. */
+diff --git a/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/CobaltActivity.java b/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/CobaltActivity.java
+index 43bf562..676e569 100644
+--- a/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/CobaltActivity.java
++++ b/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/CobaltActivity.java
+@@ -17,6 +17,9 @@ package dev.cobalt.coat;
+ import static dev.cobalt.util.Log.TAG;
+ 
+ import android.content.Intent;
++import android.content.pm.PackageInfo;
++import android.content.pm.PackageManager;
++import android.content.pm.Signature;
+ import android.net.Uri;
+ import android.os.Build;
+ import android.os.Bundle;
+@@ -49,6 +52,7 @@ import dev.cobalt.shell.StartupGuard;
+ import dev.cobalt.util.DisplayUtil;
+ import dev.cobalt.util.JavaSwitches;
+ import dev.cobalt.util.Log;
++import java.security.MessageDigest;
+ import java.util.ArrayList;
+ import java.util.Arrays;
+ import java.util.Collections;
+@@ -82,6 +86,7 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
+   private static final String META_DATA_ENABLE_FEATURES = "cobalt.ENABLE_FEATURES";
+   private static final String YOUTUBE_URL = "https://www.youtube.com/tv";
+   private static final String COBALT_USING_ANDROID_OVERLAY = "cobalt-using-android-overlay";
++  private static final String EXPECTED_SIGNING_SHA256 = "__BUILD_TIME_SHA256__";
+ 
+   // How many seconds before the app exits if it fails to land YouTube home page.
+   private static final int DEFAULT_HANG_APP_CRASH_TIMEOUT_SECONDS = 120;
+@@ -187,7 +192,7 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
+   @NonNull
+   List<String> getCommandLineArgs() {
+     List<String> args = new ArrayList<>();
+-    if (isDevelopmentBuild()) {
++    if (!isReleaseBuild()) {
+       args.add("--remote-allow-origins=https://chrome-devtools-frontend.appspot.com");
+     }
+     appendMetaDataArgs(args, getActivityMetaData());
+@@ -395,7 +400,11 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
+     }
+     // Gamepad buttons and certain partner-handled keys should bypass IME. The IME incorrectly
+     // consumes the events as VKEY_UNKNOWN and prevent proper handling by the OS.
+-    if (KeyEvent.isGamepadButton(keyCode) || KeyboardUtils.isPartnerFallbackKey(keyCode)) {
++    if (KeyEvent.isGamepadButton(keyCode)
++        || keyCode == KeyEvent.KEYCODE_VOLUME_UP
++        || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
++        || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
++        || KeyboardUtils.isPartnerFallbackKey(keyCode)) {
+       return super.onKeyDown(keyCode, event);
+     }
+     return dispatchKeyEventToIme(keyCode, KeyEvent.ACTION_DOWN) || super.onKeyDown(keyCode, event);
+@@ -403,7 +412,11 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
+ 
+   @Override
+   public boolean onKeyUp(int keyCode, KeyEvent event) {
+-    if (KeyEvent.isGamepadButton(keyCode) || KeyboardUtils.isPartnerFallbackKey(keyCode)) {
++    if (KeyEvent.isGamepadButton(keyCode)
++        || keyCode == KeyEvent.KEYCODE_VOLUME_UP
++        || keyCode == KeyEvent.KEYCODE_VOLUME_DOWN
++        || keyCode == KeyEvent.KEYCODE_VOLUME_MUTE
++        || KeyboardUtils.isPartnerFallbackKey(keyCode)) {
+       return super.onKeyUp(keyCode, event);
+     }
+     if (keyCode == KeyEvent.KEYCODE_BACK) {
+@@ -499,8 +512,95 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
+     StartupGuard.getInstance().scheduleCrash(timeout);
+   }
+ 
++  private boolean verifyApkSignature() {
++    if (EXPECTED_SIGNING_SHA256.length() != 64) {
++      Log.e(TAG, "Signing SHA-256 not configured; APK integrity check failed.");
++      return false;
++    }
++    try {
++      PackageManager pm = getPackageManager();
++      Signature[] signatures = null;
++      PackageInfo packageInfo =
++          pm.getPackageInfo(getPackageName(), PackageManager.GET_SIGNING_CERTIFICATES);
++      if (packageInfo.signingInfo != null) {
++        signatures = packageInfo.signingInfo.getApkContentsSigners();
++      }
++      if (signatures == null || signatures.length == 0) {
++        Log.e(TAG, "APK integrity check failed: no signing certificates found.");
++        return false;
++      }
++      MessageDigest md = MessageDigest.getInstance("SHA-256");
++      for (Signature signature : signatures) {
++        byte[] digest = md.digest(signature.toByteArray());
++        StringBuilder hex = new StringBuilder(digest.length * 2);
++        for (byte b : digest) {
++          hex.append(String.format(Locale.US, "%02X", b & 0xFF));
++        }
++        if (EXPECTED_SIGNING_SHA256.equalsIgnoreCase(hex.toString())) {
++          return true;
++        }
++      }
++      Log.e(TAG, "APK integrity check failed: signature mismatch.");
++      return false;
++    } catch (Exception e) {
++      Log.e(TAG, "APK integrity check failed with exception.", e);
++      return false;
++    }
++  }
++
++  @Override
++  protected void onNewIntent(Intent intent) {
++    // BaseCobaltActivity dispatches in onNewIntent; do not call super.
++    String deepLink = getIntentUrlAsString(intent);
++    if (deepLink.isEmpty()) {
++      return;
++    }
++    setIntent(intent);
++    BaseStarboardBridge bridge = getStarboardBridge();
++    if (bridge != null) {
++      bridge.handleDeepLink(deepLink);
++    }
++  }
++
++  @Override
++  protected String getIntentUrlAsString(Intent intent) {
++    if (intent == null) {
++      return "";
++    }
++    Uri intentUri = intent.getData();
++    if (intentUri == null) {
++      return "";
++    }
++    String scheme = intentUri.getScheme();
++    String host = intentUri.getHost();
++    int port = intentUri.getPort();
++    if (scheme == null
++        || !"https".equalsIgnoreCase(scheme)
++        || host == null
++        || intentUri.getUserInfo() != null
++        || (port != -1 && port != 443)) {
++      Log.w(TAG, "Blocked deep link with unsupported scheme, host, port, or userinfo.");
++      return "";
++    }
++    String lowerHost = host.toLowerCase(Locale.US);
++    if (!"youtube.com".equals(lowerHost)
++        && !"www.youtube.com".equals(lowerHost)
++        && !"m.youtube.com".equals(lowerHost)
++        && !"youtu.be".equals(lowerHost)) {
++      Log.w(TAG, "Blocked deep link with untrusted host.");
++      return "";
++    }
++    return intentUri.toString();
++  }
++
+   @Override
+   protected void onCreate(Bundle savedInstanceState) {
++    if (!verifyApkSignature()) {
++      finishAndRemoveTask();
++      android.os.Process.killProcess(android.os.Process.myPid());
++      return;
++    }
++
+     super.onCreate(savedInstanceState);
+ 
+     setupStartupGuard();
+diff --git a/cobalt/browser/h5vcc_system/h5vcc_system_impl_android.cc b/cobalt/browser/h5vcc_system/h5vcc_system_impl_android.cc
+index 0e19d32..cbc23f5 100644
+--- a/cobalt/browser/h5vcc_system/h5vcc_system_impl_android.cc
++++ b/cobalt/browser/h5vcc_system/h5vcc_system_impl_android.cc
+@@ -109,13 +109,13 @@ void H5vccSystemImpl::GetScreenDiagonal(GetScreenDiagonalCallback callback) {
+ 
+ void H5vccSystemImpl::GetUserOnExitStrategy(
+     GetUserOnExitStrategyCallback callback) {
+-  std::move(callback).Run(h5vcc_system::mojom::UserOnExitStrategy::kMinimize);
++  std::move(callback).Run(h5vcc_system::mojom::UserOnExitStrategy::kClose);
+ }
+ 
+ void H5vccSystemImpl::PerformExitStrategy() {
+   JNIEnv* env = base::android::AttachCurrentThread();
+   StarboardBridge* starboard_bridge = StarboardBridge::GetInstance();
+-  starboard_bridge->RequestSuspend(env);
++  starboard_bridge->RequestStop(env, 0);
+ }
+ 
+ void H5vccSystemImpl::HideSplashScreen() {

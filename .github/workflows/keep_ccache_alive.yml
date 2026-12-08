@@ -1,0 +1,28 @@
+name: Keep ccache Alive
+
+on:
+  schedule:
+    - cron: '17 3 */3 * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PLATFORM: android-arm
+
+jobs:
+  keep-alive:
+    name: Refresh ccache TTL
+    runs-on: ubuntu-22.04
+    timeout-minutes: 10
+
+    steps:
+      # Actions are pinned to commit SHAs (enforced by repo-invariants [M6]).
+      - name: Restore ccache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ env.PLATFORM }}-keepalive-${{ github.run_id }}
+          restore-keys: |
+            ccache-${{ env.PLATFORM }}-
