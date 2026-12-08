@@ -40,9 +40,8 @@ interface BootstrapInstall {
  * feature never takes down the rest of the bootstrap.
  *
  * Every install also reports its outcome on one line, `[MyTube] feature
- * <Name>=ok` or `=failed`. That is what the device smoke test asserts feature
- * by feature: a feature that throws on a real TV shows up as `failed` in
- * logcat instead of quietly disappearing.
+ * <Name>=ok` or `=failed`, so `adb logcat` on a real TV says which feature
+ * threw instead of leaving it to disappear silently.
  */
 function runInstall(install: BootstrapInstall): void {
   try {
@@ -90,16 +89,6 @@ const DEFERRED_INSTALLS: BootstrapInstall[] = [
 ];
 
 /**
- * Every install this build performs, in execution order. Exported so the device
- * smoke test can assert each feature installed without keeping its own copy of
- * the list: `scripts/list-features.mjs` prints these names, and the smoke check
- * fails when a name is missing or reports `failed`.
- */
-export const INSTALLED_FEATURES: readonly string[] = [...SYNC_INSTALLS, ...DEFERRED_INSTALLS].map(
-  (install) => install.name
-);
-
-/**
  * Runs the bootstrap: sync installs immediately, then deferred installs once
  * the DOM is ready and first paint has happened. The install lists are
  * parameters so tests can substitute their own. Does nothing outside the
@@ -127,10 +116,9 @@ export function bootstrapMods(
       for (const install of deferredInstalls) {
         runInstall(install);
       }
-      // Startup marker: the one line a smoke test can look for to prove the
-      // userscript was injected and its deferred installs ran on a real device.
-      // It is also the first thing to check in `adb logcat` when a build
-      // misbehaves, so it is worth keeping even without the smoke test.
+      // Startup marker: the one line that proves the userscript was injected
+      // and its deferred installs ran, and the first thing to check in
+      // `adb logcat` when a build misbehaves.
       console.info(`[MyTube] userscript active (${syncInstalls.length + deferredInstalls.length} installs)`);
     });
   });

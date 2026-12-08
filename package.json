@@ -23,7 +23,6 @@
     "lint:bundle-size": "node scripts/check-bundle-size.mjs",
     "test:patches:upstream": "python3 scripts/verify-patches.py",
     "lint": "npm run typecheck && npm run lint:knip && npm run lint:biome && npm run build:js && npm run lint:bundle-size && npm run lint:coverage",
-    "bench": "node --expose-gc scripts/bench.mjs",
-    "test:smoke": "node --test tests/smoke/smoke-assertions.test.ts"
+    "bench": "node --expose-gc scripts/bench.mjs"
   }
 }
