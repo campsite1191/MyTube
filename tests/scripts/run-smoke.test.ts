@@ -193,7 +193,10 @@ describe('scripts/run_smoke.py', () => {
   test('fails when the marker never appears while the process keeps running', (t) => {
     const dir = tempDir(t);
     const device = makeDevice(dir, {
-      dump: '--------- beginning of main',
+      dump: [
+        '--------- beginning of main',
+        'I/chromium: [INFO:CONSOLE(1)] "Uncaught SyntaxError: Unexpected token", source: (1)',
+      ].join('\n'),
       features: ['Clock'],
       timeout: '0.2',
     });
@@ -202,6 +205,10 @@ describe('scripts/run_smoke.py', () => {
     assert.equal(result.status, 1);
     assert.match(result.stderr, /never appeared/);
     assert.doesNotMatch(result.stdout, /Harness process is gone/);
+    // The reason a run has no marker lives in logcat, so it must reach the
+    // job log rather than only the artifact.
+    assert.match(result.stdout, /Relevant log lines:/);
+    assert.match(result.stdout, /Uncaught SyntaxError/);
   });
 
   test('rejects a non-positive timeout or poll as a usage error', (t) => {

@@ -23,8 +23,10 @@ name: Smoke Test on Android TV Emulator
 # commit's bundle, is what runs here, and the APK that ships is checked
 # separately.
 #
-# The emulator is the 2160p TV profile, which is what the app targets. Runs
-# after every APK build, and on demand.
+# The emulator is the 2160p TV profile, which is what the app targets, on an
+# image new enough for the bundle: it is built with --target=chrome138, so the
+# system WebView has to be at least that new, which means Android 16 (API 36).
+# Runs after every APK build, and on demand.
 
 on:
   workflow_run:
@@ -33,19 +35,19 @@ on:
   workflow_dispatch:
     inputs:
       api_level:
-        description: 'Android API level of the TV system image'
+        description: 'Android API level of the TV system image (must ship a WebView at least as new as Chromium 138)'
         required: false
-        default: '31'
+        default: '36'
         type: string
       target:
-        description: 'System image target (a Google TV image ships a WebView)'
+        description: 'System image target: a TV image at API 36, and a phone image as the fallback if it ships no WebView'
         required: false
-        default: 'google-tv'
+        default: 'android-tv'
         type: choice
         options:
-          - google-tv
           - android-tv
           - google_apis
+          - google-tv
 
 permissions:
   contents: read
@@ -66,8 +68,11 @@ jobs:
 
     env:
       # Bound through env, never interpolated into run:, per repo-invariants [M6].
-      API_LEVEL: ${{ inputs.api_level || '31' }}
-      IMAGE_TARGET: ${{ inputs.target || 'google-tv' }}
+      # The bundle is built with --target=chrome138, so an older WebView
+      # cannot parse it: API 31's system WebView is Chromium ~10x, and the run
+      # then reports a harness it injected into a browser that could not run it.
+      API_LEVEL: ${{ inputs.api_level || '36' }}
+      IMAGE_TARGET: ${{ inputs.target || 'android-tv' }}
       STARTUP_MARKER: '[MyTube] userscript active'
       LOG_FILE: smoke/logcat.txt
       # A separate package, so the harness can never collide with the app.

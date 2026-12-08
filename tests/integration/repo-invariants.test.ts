@@ -739,6 +739,7 @@ describe('Repository, CI workflow & module invariants', () => {
     // The run tests this commit's bundle, not the default branch's: a
     // workflow_run run checks out the default branch unless it is pinned.
     assert.ok(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub Actions expression, not a JS template.
       smokeYml.includes('ref: ${{ github.event.workflow_run.head_sha || github.sha }}'),
       'smoke_test.yml must test the triggering commit'
     );
@@ -781,11 +782,31 @@ describe('Repository, CI workflow & module invariants', () => {
       runSmoke.includes('scripts/smoke-check.mjs'),
       'the runner must run the checked-in smoke check rather than reimplement it'
     );
-    assert.equal(
-      smokeYml.includes('target: android-tv'),
-      false,
-      'the default TV image must be one that ships a WebView provider (google-tv)'
+    // Without this the job log says only that the marker never appeared: the
+    // reason lives in logcat, which until now only the artifact carried.
+    assert.ok(runSmoke.includes('def print_context'), 'the runner must print the log lines that explain a failure');
+    // The bundle is built for Chromium 138, so the image's WebView has to be
+    // at least that new: API 31's system WebView is Chromium ~10x, cannot
+    // parse the bundle, and the run then ends with no marker at all.
+    const modsPkg = JSON.parse(fs.readFileSync(path.join(ROOT_DIR, 'mods', 'package.json'), 'utf8')) as {
+      scripts?: Record<string, string>;
+    };
+    assert.match(
+      modsPkg.scripts?.['build'] ?? '',
+      /--target=chrome138/,
+      'mods/package.json must name the Chromium the bundle targets'
     );
+    assert.ok(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub Actions expression, not a JS template.
+      smokeYml.includes("API_LEVEL: ${{ inputs.api_level || '36' }}"),
+      'the smoke image must be new enough for the bundle it runs'
+    );
+    assert.ok(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub Actions expression, not a JS template.
+      smokeYml.includes("IMAGE_TARGET: ${{ inputs.target || 'android-tv' }}"),
+      'the default image must be the TV image at that API level'
+    );
+    assert.ok(smokeYml.includes("default: '36'"), "the API level input must default to the bundle's Chromium");
 
     // What the harness runs is a plain WebView over the real TV page, so the
     // one thing it cannot be is the Cobalt shell; the sources must say what
@@ -806,6 +827,11 @@ describe('Repository, CI workflow & module invariants', () => {
     assert.ok(activity.includes('"userscript.js"'), 'the harness must load the bundle from assets');
     assert.ok(activity.includes('onConsoleMessage'), 'the harness must forward the bundle console to logcat');
     assert.ok(activity.includes('evaluateJavascript'), 'the harness must inject the bundle into the page');
+    assert.ok(
+      activity.includes('getDefaultUserAgent'),
+      "the harness must log the WebView's Chromium, so a too-old one is named"
+    );
+    assert.ok(activity.includes('harness injected='), 'the harness must log whether the bundle evaluated at all');
     assert.ok(activity.includes('https://www.youtube.com/tv'), 'the harness must load the page the userscript hooks');
 
     // The install table itself must be non-empty and expose one name per install,

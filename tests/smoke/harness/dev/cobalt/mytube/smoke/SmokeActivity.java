@@ -63,6 +63,11 @@ public final class SmokeActivity extends Activity {
       return;
     }
 
+    // The bundle targets Chromium 138, so an older WebView cannot even parse
+    // it. Naming the version here makes that visible instead of surfacing as
+    // a marker that never appears.
+    Log.i(TAG, "[MyTube] harness webview=" + WebSettings.getDefaultUserAgent(this));
+
     WebSettings settings = webView.getSettings();
     settings.setJavaScriptEnabled(true);
     settings.setDomStorageEnabled(true);
@@ -90,8 +95,11 @@ public final class SmokeActivity extends Activity {
             // consent page is visible in the log instead of invisible.
             Log.i(TAG, "[MyTube] harness page=" + url);
             // Document-start injection: ahead of the page's own scripts, which
-            // is where the app injects the bundle too.
-            view.evaluateJavascript(script, null);
+            // is where the app injects the bundle too. The callback reports
+            // whether the bundle evaluated at all, so a bundle the WebView
+            // cannot parse does not look like a bundle that ran and did nothing.
+            view.evaluateJavascript(
+                script, result -> Log.i(TAG, "[MyTube] harness injected=" + result));
           }
         });
 

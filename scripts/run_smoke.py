@@ -26,6 +26,16 @@ DEFAULT_MARKER = "[MyTube] userscript active"
 WEBVIEW_MISSING = "[MyTube] harness webview=missing"
 BUNDLE_MISSING = "[MyTube] harness bundle=missing"
 PAGE_PREFIX = "[MyTube] harness page="
+CONTEXT_KEYS = (
+    "[MyTube]",
+    "[Bootstrap]",
+    "chromium",
+    "console",
+    "Uncaught",
+    "SyntaxError",
+    "TypeError",
+)
+CONTEXT_LINES = 40
 
 
 class SmokeRunError(RuntimeError):
@@ -97,6 +107,24 @@ def screenshot(path: Path) -> None:
         print(f"Screenshot: {path}", flush=True)
 
 
+def print_context(text: str) -> None:
+    """Prints the log lines that explain a failure.
+
+    Without this the job log says only that the marker never appeared: the
+    reason (a bundle the WebView cannot parse, a page that never loaded, a
+    feature that threw) lives in logcat, which until now only the artifact
+    carried.
+    """
+    lines = [
+        line for line in text.splitlines() if any(key in line for key in CONTEXT_KEYS)
+    ][-CONTEXT_LINES:]
+    if not lines:
+        return
+    print("Relevant log lines:", flush=True)
+    for line in lines:
+        print(f"  {line}", flush=True)
+
+
 def name_device_failures(text: str, image_target: str) -> None:
     """Fails on the two things only the device can show, and prints the page.
 
@@ -104,11 +132,13 @@ def name_device_failures(text: str, image_target: str) -> None:
     around, so it is named here instead of surfacing as a missing marker.
     """
     if BUNDLE_MISSING in text:
+        print_context(text)
         raise SmokeRunError(
             "the harness APK carries no userscript asset, so the build is wrong: "
             "check the --bundle path passed to scripts/build_smoke_apk.py"
         )
     if WEBVIEW_MISSING in text:
+        print_context(text)
         raise SmokeRunError(
             f"the {image_target} image ships no WebView provider, so the harness "
             "cannot run: use a target that ships one (google-tv), or a google_apis image"
@@ -177,6 +207,7 @@ def main() -> int:
         screenshot(Path(args.screenshot))
         name_device_failures(text, args.image_target)
         if args.marker not in text:
+            print_context(text)
             raise SmokeRunError(f"{args.marker} never appeared in {log}")
         return check_features(log, args.marker, args.package, args.features)
     except SmokeRunError as error:
