@@ -801,10 +801,18 @@ describe('Repository, CI workflow & module invariants', () => {
       smokeYml.includes("API_LEVEL: ${{ inputs.api_level || '36' }}"),
       'the smoke image must be new enough for the bundle it runs'
     );
+    // No TV image has both: google-tv stops at API 33 (Chromium ~11x) and
+    // android-tv at API 36 ships no WebView provider, so the run uses the
+    // google_apis image at the same 2160p profile.
     assert.ok(
       // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub Actions expression, not a JS template.
-      smokeYml.includes("IMAGE_TARGET: ${{ inputs.target || 'android-tv' }}"),
-      'the default image must be the TV image at that API level'
+      smokeYml.includes("IMAGE_TARGET: ${{ inputs.target || 'google_apis' }}"),
+      "the default image must be the one with a WebView at the bundle's Chromium"
+    );
+    assert.ok(
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: GitHub Actions expression, not a JS template.
+      smokeYml.includes("IMAGE_ARCH: ${{ inputs.arch || 'x86_64' }}"),
+      'the google_apis image at API 36 is x86_64 only'
     );
     assert.ok(smokeYml.includes("default: '36'"), "the API level input must default to the bundle's Chromium");
     // The harness carries no native code, so the ABI is only about which

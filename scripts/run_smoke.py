@@ -93,7 +93,12 @@ def wait_for_marker(package: str, marker: str, log: Path, timeout: float, poll: 
             return text
         if not is_running(package):
             print("Harness process is gone; it exited before the marker.", flush=True)
-            return text
+            # The crash itself lands a moment after the process disappears,
+            # so read the log again instead of keeping the dump that raced it.
+            time.sleep(poll)
+            text = dump_logcat(log)
+            time.sleep(poll)
+            return dump_logcat(log)
         time.sleep(poll)
     return dump_logcat(log)
 

@@ -42,6 +42,9 @@ public final class SmokeActivity extends Activity {
   @Override
   protected void onCreate(Bundle savedInstanceState) {
     super.onCreate(savedInstanceState);
+    // First line out: if the activity dies before this, the run says so
+    // instead of reporting an app that logged nothing at all.
+    Log.i(TAG, "[MyTube] harness started");
 
     String bundle;
     try {
@@ -55,9 +58,10 @@ public final class SmokeActivity extends Activity {
 
     try {
       webView = new WebView(this);
-    } catch (RuntimeException error) {
-      // AOSP TV images ship no WebView provider; the workflow names that
-      // instead of reporting the startup marker as simply missing.
+    } catch (Throwable error) {
+      // An AOSP TV image ships no WebView provider, and the failure can be an
+      // Error rather than an exception: catch both, so the run names the
+      // image instead of reporting a crash.
       Log.e(TAG, "[MyTube] harness webview=missing", error);
       finish();
       return;

@@ -26,6 +26,10 @@ name: Smoke Test on Android TV Emulator
 # The emulator is the 2160p TV profile, which is what the app targets, on an
 # image new enough for the bundle: it is built with --target=chrome138, so the
 # system WebView has to be at least that new, which means Android 16 (API 36).
+# No TV system image has both: google-tv stops at API 33 (Chromium ~11x) and
+# android-tv at API 36 ships no WebView provider at all, so the default is the
+# google_apis image at the same 2160p profile - a phone image, which the
+# bundle never sees, running the bundle in the Chromium it was built for.
 # Runs after every APK build, and on demand.
 
 on:
@@ -40,22 +44,22 @@ on:
         default: '36'
         type: string
       target:
-        description: 'System image target: a TV image at API 36, and a phone image as the fallback if it ships no WebView'
+        description: 'System image target: no TV image ships a current WebView, so the default is the google_apis image'
         required: false
-        default: 'android-tv'
+        default: 'google_apis'
         type: choice
         options:
-          - android-tv
           - google_apis
+          - android-tv
           - google-tv
       arch:
         description: 'System image ABI: the google_apis image at API 36 is x86_64 only'
         required: false
-        default: 'x86'
+        default: 'x86_64'
         type: choice
         options:
-          - x86
           - x86_64
+          - x86
 
 permissions:
   contents: read
@@ -80,8 +84,8 @@ jobs:
       # cannot parse it: API 31's system WebView is Chromium ~10x, and the run
       # then reports a harness it injected into a browser that could not run it.
       API_LEVEL: ${{ inputs.api_level || '36' }}
-      IMAGE_TARGET: ${{ inputs.target || 'android-tv' }}
-      IMAGE_ARCH: ${{ inputs.arch || 'x86' }}
+      IMAGE_TARGET: ${{ inputs.target || 'google_apis' }}
+      IMAGE_ARCH: ${{ inputs.arch || 'x86_64' }}
       STARTUP_MARKER: '[MyTube] userscript active'
       LOG_FILE: smoke/logcat.txt
       # A separate package, so the harness can never collide with the app.
