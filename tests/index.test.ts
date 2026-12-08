@@ -169,7 +169,21 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     // Fresh AiSList metadata: the deferred refresh returns before touching the network.
     storageMap.set('mytube.aislist.meta', JSON.stringify({ fetchedAt: Date.now() }));
     assert.equal(idleQueue.length, 1);
-    idleQueue[0]?.();
+
+    // The startup marker is what the device smoke test greps for, so its
+    // presence and shape are part of the contract.
+    const infos: string[] = [];
+    const prevInfo = console.info;
+    console.info = (...args: unknown[]) => {
+      infos.push(args.map(String).join(' '));
+    };
+    try {
+      idleQueue[0]?.();
+    } finally {
+      console.info = prevInfo;
+    }
+    assert.equal(infos.length, 1);
+    assert.match(infos[0] ?? '', /^\[MyTube\] userscript active \(\d+ installs\)$/);
 
     assert.equal(headChildren.length, 3);
     assert.equal(

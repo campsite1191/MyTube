@@ -110,6 +110,11 @@ export function bootstrapMods(
       for (const install of deferredInstalls) {
         runInstall(install);
       }
+      // Startup marker: the one line a smoke test can look for to prove the
+      // userscript was injected and its deferred installs ran on a real device.
+      // It is also the first thing to check in `adb logcat` when a build
+      // misbehaves, so it is worth keeping even without the smoke test.
+      console.info(`[MyTube] userscript active (${syncInstalls.length + deferredInstalls.length} installs)`);
     });
   });
 }

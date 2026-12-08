@@ -29,6 +29,8 @@
   "include": [
     "mods/**/*.ts",
     "mods/**/*.d.ts",
+    "scripts/**/*.d.ts",
+    "scripts/**/*.d.mts",
     "tests/**/*.ts"
   ]
 }

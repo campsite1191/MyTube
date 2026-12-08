@@ -1,0 +1,173 @@
+name: Smoke Test on Android TV Emulator
+
+# Installs the newest released APK on an Android TV emulator and proves the
+# userscript actually ran on a device: the injected script logs a startup
+# marker, and this job fails if that line never appears. Unit tests run against
+# a fake DOM and a recorded InnerTube payload; this is the only check that the
+# real Cobalt shell loads the bundle and the mod boots inside it.
+#
+# Runs after every published APK build, and on demand. A red run here means a
+# YouTube change broke the app on-device, which no amount of mocking would have
+# caught.
+
+on:
+  workflow_run:
+    workflows: ['Build Cobalt APK']
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      release_tag:
+        description: 'Release tag to test (blank = newest release with an APK)'
+        required: false
+        default: ''
+        type: string
+      api_level:
+        description: 'Android API level of the TV system image'
+        required: false
+        default: '31'
+        type: string
+      target:
+        description: 'System image target (android-tv, google-tv, google_apis)'
+        required: false
+        default: 'android-tv'
+        type: choice
+        options:
+          - android-tv
+          - google-tv
+          - google_apis
+
+permissions:
+  contents: read
+
+# One run at a time: two emulators in one repository fight over the KVM device
+# and the AVD directory.
+concurrency:
+  group: mytube-smoke-test
+  cancel-in-progress: false
+
+jobs:
+  smoke:
+    name: Boot APK on TV emulator
+    # A scheduled or manual build only reaches this when it published a release.
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+
+    env:
+      # Bound through env, never interpolated into run:, per repo-invariants [M6].
+      RELEASE_TAG_INPUT: ${{ inputs.release_tag }}
+      API_LEVEL: ${{ inputs.api_level || '31' }}
+      IMAGE_TARGET: ${{ inputs.target || 'android-tv' }}
+      STARTUP_MARKER: '[MyTube] userscript active'
+      LOG_FILE: smoke/logcat.txt
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: '26'
+
+      # The assertions live in a checked-in script so they can be read, reviewed
+      # and tested like any other code, rather than buried in a YAML heredoc.
+      - name: Self-test the smoke assertions
+        run: |
+          npm --prefix mods install --no-package-lock --no-audit --no-fund
+          npm run build:js
+          node --test tests/smoke/smoke-assertions.test.ts
+
+      - name: Download Release APK
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${RELEASE_TAG_INPUT}"
+          if [ -z "$TAG" ]; then
+            TAG=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 50 \
+              --json tagName,createdAt \
+              --jq 'sort_by(.createdAt) | last | .tagName // empty')
+          fi
+          if [ -z "$TAG" ]; then
+            echo "::error::No published release to test. Run 'Build Cobalt APK' first."
+            exit 1
+          fi
+          ASSET=$(gh release view "$TAG" --repo "${{ github.repository }}" --json assets \
+            --jq '.assets | map(select(.name | endswith(".apk"))) | sort_by(.updatedAt) | last | .name')
+          if [ -z "$ASSET" ] || [ "$ASSET" = "null" ]; then
+            echo "::error::No APK asset in release $TAG"
+            exit 1
+          fi
+          mkdir -p smoke
+          gh release download "$TAG" --repo "${{ github.repository }}" --pattern "$ASSET" --output smoke/app.apk
+          ls -lh smoke/app.apk
+          echo "SMOKE_RELEASE=$TAG" >> "$GITHUB_ENV"
+
+      # KVM is what makes the emulator usable; without it the boot either fails
+      # or takes longer than the job timeout.
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' \
+            | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Boot TV emulator, install and verify
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ env.API_LEVEL }}
+          target: ${{ env.IMAGE_TARGET }}
+          arch: x86
+          # A TV profile keeps the layout close to the device this ships on.
+          profile: tv_1080p
+          # The first boot of a cold TV image is slow; the default 600s is tight.
+          emulator-boot-timeout: 900
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            set -euo pipefail
+            mkdir -p smoke
+
+            # The APK is a TV app with no launcher icon; the shell activity is
+            # the entry point the manifest exports.
+            adb install -r smoke/app.apk
+            adb logcat -c
+            adb shell am start -n com.cobalt.mytube/dev.cobalt.app.MainActivity
+
+            # Wait for the startup marker. The page has to load YouTube TV, boot
+            # the shell and run the deferred installs, so allow a generous
+            # window; the loop polls rather than sleeping a fixed time.
+            DEADLINE=$(( SECONDS + 240 ))
+            while [ "$SECONDS" -lt "$DEADLINE" ]; do
+              adb logcat -d > "$LOG_FILE" 2>/dev/null || true
+              if grep -Fq "$STARTUP_MARKER" "$LOG_FILE"; then
+                break
+              fi
+              if ! adb shell pidof com.cobalt.mytube >/dev/null 2>&1; then
+                echo "App process is gone; it crashed during startup."
+                break
+              fi
+              sleep 5
+            done
+
+            adb logcat -d > "$LOG_FILE" 2>/dev/null || true
+
+            # Capture the screen before judging, so a failure artifact shows what
+            # the TV was displaying, not just what it logged.
+            adb exec-out screencap -p > smoke/screen.png 2>/dev/null || true
+
+            node scripts/smoke-check.mjs "$LOG_FILE" "$STARTUP_MARKER" com.cobalt.mytube
+
+      - name: Upload logcat and screenshot
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: smoke-logcat
+          path: |
+            smoke/logcat.txt
+            smoke/*.png
+          retention-days: 7
+          if-no-files-found: ignore
