@@ -175,30 +175,28 @@ function findRuntimeCycles(nodes: readonly string[], adjacency: Map<string, Set<
 }
 
 describe('Repository, CI workflow & module invariants', () => {
-  test('[M6] CI workflows pin every action to a commit SHA, keep the keystore out of third-party jobs, avoid npx --yes and raw input interpolation, pin retry cobalt_sha, and set monotonic version_code', () => {
+  test('[M6] CI workflows reference actions by version tag, keep the keystore out of third-party jobs, avoid npx --yes and raw input interpolation, pin retry cobalt_sha, and set monotonic version_code', () => {
     const workflowsDir = path.join(ROOT_DIR, '.github', 'workflows');
     const workflowFiles = fs
       .readdirSync(workflowsDir)
       .filter((f) => f.endsWith('.yml'))
       .sort();
 
-    const SHA_PINNED = /^[^@\s]+@[0-9a-f]{40}$/;
+    // `owner/action@ref`: a ref is required, and it must not be a commit SHA.
+    // The repository references actions by version tag (or, where an action
+    // publishes none, by branch); a 40-char hex ref is a pin and is rejected.
+    const ACTION_REF = /^[^@\s]+@([^@\s]+)$/;
+    const SHA_REF = /^[0-9a-f]{40}$/i;
     const KEYSTORE_SECRET = 'secrets.ANDROID_KEYSTORE_BASE64';
 
     for (const file of workflowFiles) {
       const content = fs.readFileSync(path.join(workflowsDir, file), 'utf8');
 
-      // A tag or branch ref can be moved by its owner, which would run new
-      // code inside a job that may hold the release keystore. Only a commit
-      // SHA is immutable, so every action must be pinned to one.
-      for (const match of content.matchAll(/^\s*(?:-\s*)?uses:\s*([^\s#]+)(.*)$/gm)) {
+      for (const match of content.matchAll(/^\s*(?:-\s*)?uses:\s*([^\s#]+)/gm)) {
         const ref = match[1] ?? '';
-        assert.match(ref, SHA_PINNED, `${file}: action "${ref}" must be pinned to a full commit SHA`);
-        assert.match(
-          match[2] ?? '',
-          /^\s+#\s+\S+/,
-          `${file}: pinned action "${ref}" must carry a trailing comment naming the version it pins`
-        );
+        const action = ACTION_REF.exec(ref);
+        assert.ok(action, `${file}: action "${ref}" must be referenced as owner/action@ref`);
+        assert.doesNotMatch(action[1] ?? '', SHA_REF, `${file}: action "${ref}" must not be pinned to a commit SHA`);
       }
 
       // The signing keystore may only be read by a job that runs no

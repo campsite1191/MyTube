@@ -94,14 +94,14 @@ jobs:
       base_cobalt_sha: ${{ steps.download.outputs.base_cobalt_sha }}
       build_number: ${{ needs.allocate.outputs.build_number }}
     steps:
-      # Actions are pinned to commit SHAs (enforced by repo-invariants [M6]).
+      # Actions use their version tags (repo-invariants [M6] forbids SHA pins).
       - name: Checkout Builder Patches
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Set up Node.js
-        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        uses: actions/setup-node@v7
         with:
           node-version: '26'
 
@@ -184,7 +184,7 @@ jobs:
       # name (the name input is ignored), so the sign job downloads it
       # as base.apk.
       - name: Upload Unsigned APK Artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@v7
         with:
           path: base.apk
           retention-days: 1
@@ -204,13 +204,13 @@ jobs:
       release_title: ${{ steps.sign.outputs.release_title }}
     steps:
       - name: Set up Java
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6
+        uses: actions/setup-java@v6
         with:
           distribution: 'temurin'
           java-version: '17'
 
       - name: Download Unsigned APK Artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        uses: actions/download-artifact@v8
         with:
           name: base.apk
 
@@ -293,7 +293,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Upload Signed APK Artifact
-        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7
+        uses: actions/upload-artifact@v7
         with:
           path: ${{ steps.sign.outputs.apk_name }}
           retention-days: 1
@@ -310,12 +310,12 @@ jobs:
     timeout-minutes: 5
     steps:
       - name: Checkout Repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        uses: actions/checkout@v7
         with:
           persist-credentials: false
 
       - name: Download Signed APK Artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        uses: actions/download-artifact@v8
         with:
           name: ${{ needs.sign.outputs.apk_name }}
 
@@ -336,7 +336,7 @@ jobs:
       contents: write
     steps:
       - name: Download Signed APK Artifact
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8
+        uses: actions/download-artifact@v8
         with:
           name: ${{ needs.sign.outputs.apk_name }}
 
@@ -352,7 +352,7 @@ jobs:
             "${BASE_COBALT_SHA}" "${{ github.sha }}" > ./release_notes.md
 
       - name: Publish Release
-        uses: softprops/action-gh-release@88b783939ccdbabad21b9a37510aed7fad5f2e60 # v3
+        uses: softprops/action-gh-release@v3
         with:
           files: ${{ needs.sign.outputs.apk_name }}
           tag_name: ${{ needs.sign.outputs.release_tag }}
@@ -375,7 +375,7 @@ jobs:
       contents: write
     steps:
       - name: Clean Up Old Releases
-        uses: dev-drprasad/delete-older-releases@dfbe6be2a006e9475dfcbe5b8d201f1824c2a9fe # v0.3.4
+        uses: dev-drprasad/delete-older-releases@v0.3.4
         with:
           keep_latest: 7
           delete_tags: true

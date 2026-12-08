@@ -18,9 +18,9 @@ jobs:
     timeout-minutes: 10
 
     steps:
-      # Actions are pinned to commit SHAs (enforced by repo-invariants [M6]).
+      # Actions use their version tags (repo-invariants [M6] forbids SHA pins).
       - name: Restore ccache
-        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
+        uses: actions/cache/restore@v6
         with:
           path: ~/.cache/ccache
           key: ccache-${{ env.PLATFORM }}-keepalive-${{ github.run_id }}
