@@ -16,6 +16,118 @@ import { preserveGlobals } from '../helpers/sandbox.ts';
 import { makeReelPayload } from '../helpers/shorts-fixtures.ts';
 
 describe('shorts-metadata', () => {
+  test('keeps the feed batch across the navigation that parsed it', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'fetch', 'requestAnimationFrame', 'history'], () => {
+      uninstallShortsMeta();
+      abortPendingShortsMetadataRequests();
+    });
+
+    // The yield is held open, so the navigation can land while the batch
+    // waits — exactly the order the feed loads in.
+    let resumeFrame: () => void = () => {};
+    globals['requestAnimationFrame'] = (cb: () => void) => {
+      resumeFrame = cb;
+      return 1;
+    };
+    const fetchedIds: string[] = [];
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
+      const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
+      const vid = parsed.playerRequest?.videoId ?? '';
+      fetchedIds.push(vid);
+      return { ok: true, json: async () => makeReelPayload(vid, '1,500 views', '3 days ago') };
+    };
+
+    const listeners = new Map<string, Set<() => void>>();
+    globals['window'] = {
+      location: { hash: '#/', search: '' },
+      addEventListener: (type: string, fn: () => void) => {
+        const set = listeners.get(type) ?? new Set();
+        set.add(fn);
+        listeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        listeners.get(type)?.delete(fn);
+      },
+      ytcfg: {
+        data_: {
+          INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
+          INNERTUBE_CONTEXT_CLIENT_NAME: 7,
+          INNERTUBE_CONTEXT_CLIENT_VERSION: '7.2026',
+        },
+      },
+    };
+    const uninstallShortsMeta = installShortsMetadata();
+
+    const shortTile: FeedItem = {
+      tileRenderer: {
+        style: 'TILE_STYLE_YTLR_SHORTS',
+        contentId: 'navShort001',
+        contentType: 'TILE_CONTENT_TYPE_SHORTS',
+        metadata: { tileMetadataRenderer: { title: { simpleText: 'Nav Short' } } },
+      },
+    };
+
+    const batch = applyShortsFeedMetadata([shortTile]);
+    // The navigation that parsed this feed replaces the controller; the batch
+    // must move to the fresh one instead of being aborted by it.
+    for (const fn of [...(listeners.get('hashchange') ?? [])]) fn();
+    resumeFrame();
+    await batch;
+
+    assert.deepEqual(fetchedIds, ['navShort001']);
+    const lines = shortTile.tileRenderer?.metadata?.tileMetadataRenderer?.lines as Array<{
+      lineRenderer: { items: Array<{ lineItemRenderer: { text: { simpleText: string } } }> };
+    }>;
+    assert.equal(lines?.[0]?.lineRenderer?.items?.[0]?.lineItemRenderer?.text?.simpleText, '1.5K views • 3 days ago');
+  });
+
+  test('an explicit abort during the yield still stops the batch', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'fetch', 'requestAnimationFrame'], () => {
+      abortPendingShortsMetadataRequests();
+    });
+
+    let resumeFrame: () => void = () => {};
+    globals['requestAnimationFrame'] = (cb: () => void) => {
+      resumeFrame = cb;
+      return 1;
+    };
+    const fetchedIds: string[] = [];
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
+      const parsed = init?.body ? (JSON.parse(init.body) as { playerRequest?: { videoId?: string } }) : {};
+      fetchedIds.push(parsed.playerRequest?.videoId ?? '');
+      return { ok: true, json: async () => makeReelPayload('abortShort1', '9 views', '1 hour ago') };
+    };
+    globals['window'] = {
+      ytcfg: {
+        data_: {
+          INNERTUBE_CONTEXT: { client: { clientName: 'TVHTML5' } },
+          INNERTUBE_CONTEXT_CLIENT_NAME: 7,
+          INNERTUBE_CONTEXT_CLIENT_VERSION: '7.2026',
+        },
+      },
+    };
+
+    const shortTile: FeedItem = {
+      tileRenderer: {
+        style: 'TILE_STYLE_YTLR_SHORTS',
+        contentId: 'abortShort1',
+        contentType: 'TILE_CONTENT_TYPE_SHORTS',
+        metadata: { tileMetadataRenderer: { title: { simpleText: 'Aborted Short' } } },
+      },
+    };
+
+    const batch = applyShortsFeedMetadata([shortTile]);
+    // Uninstall or leaving Shorts: no navigation bumped the generation, so the
+    // batch keeps its captured (now aborted) controller and stops.
+    abortPendingShortsMetadataRequests();
+    resumeFrame();
+    await batch;
+
+    assert.deepEqual(fetchedIds, []);
+  });
+
   test('applyShortsFeedMetadata prefetches visible Short shelf tiles and ignores regular videos', async (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['window', 'fetch'], () => {

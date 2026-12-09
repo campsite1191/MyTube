@@ -37,6 +37,13 @@ const THUMB_VIDEO_ID_RE = /\/vi(?:_webp)?\/([A-Za-z0-9_-]{11})\//;
 const pendingTileTextTargets = new Map<string, Set<Record<string, unknown>>>();
 
 let activeNavigationController = new AbortController();
+/**
+ * Bumped by every navigation. The feed response is parsed *during* the
+ * navigation that produced it, so the controller captured before the yield is
+ * the one that navigation replaced; the generation tells that apart from an
+ * explicit abort (uninstall or leaving Shorts), which must stop the batch.
+ */
+let navigationGeneration = 0;
 function isShortsTileRenderer(tr: Record<string, unknown>): boolean {
   return (
     tr['style'] === 'TILE_STYLE_YTLR_SHORTS' ||
@@ -314,6 +321,7 @@ export async function applyShortsFeedMetadata(items: FeedItem[]): Promise<void> 
   if (!Array.isArray(items)) return;
 
   const controller = activeNavigationController;
+  const generation = navigationGeneration;
   const toFetch = new Set<string>();
   const idleFetch = new Set<string>();
   const canFetch = Boolean(readYtcfgContext() && typeof fetch === 'function');
@@ -363,17 +371,28 @@ export async function applyShortsFeedMetadata(items: FeedItem[]): Promise<void> 
 
   // Yield until after the current frame paints so background lookups never delay feed card rendering.
   await yieldBeforeNetworkFetch();
-  if (controller.signal.aborted) return;
 
-  await Promise.all([...toFetch].map((videoId) => fetchAndApplyMetadata(videoId, controller)));
+  // This feed response is parsed *during* the navigation that produced it, so
+  // `controller` above is the one that navigation replaced and aborted.
+  // Fetching with it dropped every label this feed asked for, which is why
+  // labels only appeared once a card was focused (that path always reads the
+  // current controller). An abort that no navigation caused (uninstall, or
+  // leaving Shorts) must still stop the batch, so the generation tells the
+  // two apart before the current controller is used.
+  if (controller.signal.aborted && navigationGeneration === generation) return;
+  // `activeNavigationController` is always freshly created after an abort, so
+  // it is never the aborted one here.
+  const current = activeNavigationController;
+
+  await Promise.all([...toFetch].map((videoId) => fetchAndApplyMetadata(videoId, current)));
 
   // Prefetch the near-visible tiles (7-12) at idle time, cancelled on navigation.
   if (idleFetch.size > 0) {
     scheduleIdleWork(() => {
       for (const videoId of idleFetch) {
-        void fetchAndApplyMetadata(videoId, controller);
+        void fetchAndApplyMetadata(videoId, activeNavigationController);
       }
-    }, controller.signal);
+    }, current.signal);
   }
 }
 
@@ -410,7 +429,16 @@ export const installShortsMetadata = createInstaller(
     };
 
     const installAbort = new AbortController();
-    const stopNavigation = onNavigation(abortPendingShortsMetadataRequests);
+    // A navigation still aborts in-flight lookups for the page it left (the
+    // focusin fetch), but the feed response is parsed during this same
+    // navigation: `navigationGeneration` lets the feed batch switch to the
+    // fresh controller instead of being dropped by its own navigation. An
+    // explicit abort (uninstall, leaving Shorts) does not bump it, so it
+    // still stops the batch.
+    const stopNavigation = onNavigation(() => {
+      navigationGeneration += 1;
+      abortPendingShortsMetadataRequests();
+    });
     targetDoc.addEventListener('focusin', onFocusIn, { capture: true, signal: installAbort.signal });
     const unobserveShorts = observeShortsPage((active) => {
       if (active) abortPendingShortsMetadataRequests();
