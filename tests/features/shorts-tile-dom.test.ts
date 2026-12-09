@@ -86,6 +86,83 @@ describe('shorts-tile-dom', () => {
     assert.equal(lineA.textContent, '1.2M views • 1 day ago');
   });
 
+  test('keeps watching thumbnail styles so a label lands when its tile mounts later', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['document', 'requestAnimationFrame', 'MutationObserver'], () => {
+      abortPendingTileDomLabels();
+    });
+
+    const flushes: Array<() => void> = [];
+    globals['requestAnimationFrame'] = (cb: () => void) => {
+      flushes.push(cb);
+      return flushes.length;
+    };
+    let observed: { attributes: boolean; attributeFilter: string[]; subtree: boolean } | null = null;
+    let onMutation: () => void = () => {};
+    let disconnects = 0;
+    let observerCount = 0;
+    globals['MutationObserver'] = class {
+      constructor(cb: () => void) {
+        onMutation = cb;
+        observerCount += 1;
+      }
+      observe(_root: unknown, options: { attributes: boolean; attributeFilter: string[]; subtree: boolean }): void {
+        observed = options;
+      }
+      disconnect(): void {
+        disconnects++;
+      }
+    };
+    const line = { textContent: '' };
+    const tile = { querySelector: (sel: string) => (sel.includes('yt-formatted-string') ? line : null) };
+    const thumb = {
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/tileDomLate01/oar2.jpg")' },
+      closest: (sel: string) => (sel === SHORT_CARD_SELECTOR ? tile : null),
+    };
+    let mounted = false;
+    // A document without a root element watches nothing.
+    globals['document'] = {};
+    updateMountedTileDom('tileDomLate01', '2.1M views • 3 days ago');
+    assert.equal(observerCount, 0);
+
+    globals['document'] = {
+      documentElement: {},
+      querySelectorAll: (sel: string) => (mounted && sel.includes('/tileDomLate01/') ? [thumb] : []),
+    };
+
+    // The tile is not mounted yet: the label stays pending and the styles are watched.
+    updateMountedTileDom('tileDomLate01', '2.1M views • 3 days ago');
+    assert.deepEqual(observed, { attributes: true, attributeFilter: ['style'], subtree: true });
+    flushes.shift()?.();
+    assert.equal(line.textContent, '');
+
+    // A thumbnail style change flushes again; the tile is mounted by then.
+    mounted = true;
+    onMutation();
+    assert.equal(flushes.length, 1);
+    flushes.shift()?.();
+    assert.equal(line.textContent, '2.1M views • 3 days ago');
+
+    // A style change with nothing pending schedules nothing.
+    onMutation();
+    assert.equal(flushes.length, 0);
+
+    // Navigation stops the watch.
+    abortPendingTileDomLabels();
+    assert.equal(disconnects, 1);
+    assert.equal(observerCount, 1);
+
+    // Without documentElement the body is watched instead; without either, nothing.
+    const fakeDoc = globals['document'] as Record<string, unknown>;
+    delete fakeDoc['documentElement'];
+    fakeDoc['body'] = {};
+    updateMountedTileDom('tileDomLate01', '2.1M views • 3 days ago');
+    assert.equal(observerCount, 2);
+    delete fakeDoc['body'];
+    updateMountedTileDom('tileDomLate01', '2.1M views • 3 days ago');
+    assert.equal(observerCount, 2);
+  });
+
   test('abortPendingTileDomLabels drops queued labels and lets later flushes schedule again', (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['document', 'requestAnimationFrame'], () => {

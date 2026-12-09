@@ -66,6 +66,23 @@ let tileDomRetryScheduled = false;
 const TILE_DOM_FLUSH_MAX_ATTEMPTS = 4;
 const TILE_DOM_FLUSH_RETRY_MS = 250;
 let tileDomFlushAttempts = 0;
+let tileStyleObserver: MutationObserver | null = null;
+
+/**
+ * Watches thumbnail style changes once, so a label whose tile mounts (or whose
+ * thumbnail loads) after the first flush still lands. The home Shorts shelf loads
+ * its thumbnails when it scrolls into view, past the 1 s retry budget, which is
+ * why its cards stayed blank until a tile was focused.
+ */
+function observeTileStyles(): void {
+  if (tileStyleObserver || typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
+  const root = document.documentElement ?? document.body;
+  if (!root) return;
+  tileStyleObserver = new MutationObserver(() => {
+    if (pendingTileDomLabels.size > 0) scheduleTileDomFlush();
+  });
+  tileStyleObserver.observe(root, { attributes: true, attributeFilter: ['style'], subtree: true });
+}
 
 function flushPendingTileDom(fromRetryTimer = false): void {
   tileDomFlushScheduled = false;
@@ -153,6 +170,7 @@ function scheduleTileDomFlushDelayed(): void {
  */
 export function updateMountedTileDom(videoId: string, label: string): void {
   pendingTileDomLabels.set(videoId, label);
+  observeTileStyles();
   scheduleTileDomFlush();
 }
 
@@ -168,4 +186,6 @@ export function abortPendingTileDomLabels(): void {
   tileDomFlushScheduled = false;
   tileDomRetryScheduled = false;
   tileDomFlushAttempts = 0;
+  tileStyleObserver?.disconnect();
+  tileStyleObserver = null;
 }
