@@ -99,21 +99,10 @@ const EMPTY_IDENTITY: ChannelIdentity = { handles: [], channelIds: [] };
  * has already shown — a session's feeds, not time — at ~70 bytes a pair.
  */
 const channelHandleById = new Map<string, string>();
-/** Pairs kept before the oldest is dropped: a session's channels, not all of YouTube's. */
-const CHANNEL_HANDLES_MAX = 5000;
 
-/**
- * Records one id/handle pair, skipping a rewrite of the pair already known
- * and dropping the oldest at the cap, so a long session cannot grow the map
- * without bound.
- */
+/** Records one id/handle pair, skipping a rewrite of the pair already known. */
 function rememberChannelHandle(channelId: string, handle: string): void {
-  if (channelHandleById.get(channelId) === handle) return;
-  if (channelHandleById.size >= CHANNEL_HANDLES_MAX) {
-    // A cast, not a check: a map at the cap always has a first key.
-    channelHandleById.delete(channelHandleById.keys().next().value as string);
-  }
-  channelHandleById.set(channelId, handle);
+  if (channelHandleById.get(channelId) !== handle) channelHandleById.set(channelId, handle);
 }
 
 /**

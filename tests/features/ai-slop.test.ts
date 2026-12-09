@@ -192,22 +192,6 @@ describe('severity matching', () => {
     assert.equal(getAiSlopSeverity(EMPTY_IDENTITY), null);
   });
 
-  test('drops the oldest learned pair at the cap, so a long session stays bounded', async () => {
-    await seedLists('@cap0\n@cap5999\n', '');
-    const channelId = (name: string): string => `UC${name.padEnd(22, '0')}`;
-    const learn = (name: string): void => {
-      extractChannelIdentity(
-        makeTile({ browseEndpoint: { browseId: channelId(name), canonicalBaseUrl: `/@${name}` } })
-      );
-    };
-    for (let index = 0; index < 6000; index += 1) learn(`cap${index}`);
-
-    // The map is capped, and the oldest pair went: its handle is listed, yet
-    // it no longer resolves, while the newest one does.
-    assert.equal(getAiSlopSeverity({ handles: [], channelIds: [channelId('cap0')] }), null);
-    assert.equal(getAiSlopSeverity({ handles: [], channelIds: [channelId('cap5999')] }), 'block');
-  });
-
   test('matches a tile that carries only the channel id through the pair learned elsewhere', async () => {
     await seedLists('@LearnedHandle\n', '@WarnLearned\n');
 
