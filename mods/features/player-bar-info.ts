@@ -22,6 +22,7 @@ import {
   parseClockSeconds,
   readActiveCodecsLabel,
   readActiveQualityLabel,
+  readPlayingFormatItag,
   resolveCodecsFromFormats,
   TRAILING_CLOCK_RE,
 } from './player-bar-format.ts';
@@ -135,6 +136,10 @@ export function installPlayerBarInfo(): () => void {
         font-variant-numeric: tabular-nums !important;
         letter-spacing: normal !important;
         white-space: nowrap !important;
+        /* YouTube draws the time at 70% white, which reads as grey over a
+         * bright frame: solid white keeps it legible at the bottom of the
+         * screen. */
+        color: #fff !important;
       }
       ytlr-progress-bar
         :is(
@@ -145,11 +150,11 @@ export function installPlayerBarInfo(): () => void {
           [idomkey="elapsed"]
         )[data-tt-remaining]::after {
         content: ' • ' attr(data-tt-remaining);
-        color: rgb(170, 170, 170);
+        color: #fff;
       }
       ytlr-progress-bar [idomkey="marker-title"][data-tt-remaining]::before {
         content: attr(data-tt-remaining) ' • ';
-        color: rgb(170, 170, 170);
+        color: #fff;
       }
     `);
 
@@ -215,10 +220,9 @@ export function installPlayerBarInfo(): () => void {
     };
 
     /**
-     * Codec label for the duration line: the player's stats first, falling
-     * back to the formats recorded from this video's player response —
-     * Cobalt exposes no `getVideoStats`, so without the fallback the label
-     * never appears on the TV.
+     * Codec label for the duration line: the player's own stats first,
+     * falling back to the formats recorded from this video's player response,
+     * matched by the itag the player reports as decoding.
      */
     const getCodecsLabel = (
       player: YtPlayerElement | null,
@@ -228,7 +232,12 @@ export function installPlayerBarInfo(): () => void {
       try {
         return readActiveCodecsLabel(
           player,
-          resolveCodecsFromFormats(readStoredStreamingFormats(videoId), qualityLabel, video.videoHeight)
+          resolveCodecsFromFormats(
+            readStoredStreamingFormats(videoId),
+            qualityLabel,
+            video.videoHeight,
+            readPlayingFormatItag(player)
+          )
         );
       } catch {
         return null;

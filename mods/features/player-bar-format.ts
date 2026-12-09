@@ -171,55 +171,66 @@ function classifyMimeTypeVideoCodec(mimeType: string | null | undefined): string
   return token ? classifyStatsVideoCodec(firstStatsToken(token)) : null;
 }
 
-/** Short display name for an audio codec from a format mimeType (`audio/webm; codecs="opus"`) or null. */
-function classifyMimeTypeAudioCodec(mimeType: string | null | undefined): string | null {
-  const token = mimeTypeCodecToken(mimeType);
-  return token ? classifyStatsAudioCodec(firstStatsToken(token)) : null;
-}
-
 /**
- * Resolves the video/audio codec labels from a player response's adaptive
- * formats (already ordered by resolution, then by the higher-bitrate AV1/VP9
- * stream): the first video format at `qualityLabel` — or, when the label
- * matches nothing, the first at `videoHeight` — is the one the player is
- * using, and the first audio format is the selected track's best one.
- * Returns null when the formats carry no recognizable codecs, so a wrong
- * label is never shown in place of none.
+ * Resolves the video codec label from a player response's adaptive formats:
+ * the format with the playing itag, else the first at `qualityLabel`, else the
+ * first at `videoHeight`. The itag is the only field that names the stream the
+ * decoder is actually fed — a quality label is shared by the AV1 and VP9
+ * variants of the same tier, so the label alone can pick the other one.
+ * Only the video side is resolved here: the response lists the AAC track
+ * before the Opus one, so an audio guess is as likely wrong as right, and a
+ * wrong codec is worse than none. Returns null when nothing matches.
  */
 export function resolveCodecsFromFormats(
   formats: readonly StoredStreamingFormat[] | null | undefined,
   qualityLabel: string | null,
-  videoHeight: number
+  videoHeight: number,
+  playingItag: number | null = null
 ): string | null {
   if (!formats || formats.length === 0) return null;
   const cleanQuality = typeof qualityLabel === 'string' ? qualityLabel.trim() : '';
   const videoFormats = formats.filter((fmt) => !fmt.isAudio);
   const video =
+    (playingItag === null ? undefined : videoFormats.find((fmt) => fmt.itag === playingItag)) ??
     (cleanQuality ? videoFormats.find((fmt) => fmt.qualityLabel === cleanQuality) : undefined) ??
     (videoHeight > 0 ? videoFormats.find((fmt) => fmt.height === videoHeight) : undefined) ??
     null;
-  const audio = formats.find((fmt) => fmt.isAudio) ?? null;
-  const parts = [classifyMimeTypeVideoCodec(video?.mimeType), classifyMimeTypeAudioCodec(audio?.mimeType)].filter(
-    (part): part is string => part !== null
-  );
-  return parts.length > 0 ? parts.join(META_SEPARATOR) : null;
+  return classifyMimeTypeVideoCodec(video?.mimeType);
+}
+
+/** The itag of the format actually decoding, from the player's video stats (`fmt`). */
+export function readPlayingFormatItag(player?: Pick<YtPlayerElement, 'getVideoStats'> | null): number | null {
+  const stats = typeof player?.getVideoStats === 'function' ? player.getVideoStats() : null;
+  const raw = (stats as { fmt?: unknown } | null | undefined)?.fmt;
+  const itag = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : Number.NaN;
+  return Number.isFinite(itag) && itag > 0 ? itag : null;
 }
 
 /**
- * Resolves the active video/audio codec labels from the player's stats
- * (`getVideoStats`), falling back to `fallbackLabel` (codecs derived from
- * the player response's formats) when the player exposes no stats —
- * Cobalt's player element has no `getVideoStats`, so on the TV the fallback
- * is the only source. Returns null when neither source yields a label.
+ * Resolves the active video/audio codec labels from the player's stats,
+ * falling back to `fallbackLabel` (the video codec derived from the player
+ * response's formats) when the player exposes no stats.
+ *
+ * `getStatsForNerds` is the source that reports both codecs of the streams in
+ * the media pipeline (`av01… (721) / opus (251)`), so it goes first;
+ * `getVideoStats` reports only the playing format id (`fmt`), which the
+ * formats snapshot resolves to the same video codec. Either way a null part
+ * is dropped, so a missing codec never renders as a blank label.
  */
 export function readActiveCodecsLabel(
-  player?: Pick<YtPlayerElement, 'getVideoStats'> | null,
+  player?: Pick<YtPlayerElement, 'getVideoStats' | 'getStatsForNerds'> | null,
   fallbackLabel?: string | null
 ): string | null {
+  const nerdStats = typeof player?.getStatsForNerds === 'function' ? player.getStatsForNerds() : null;
+  const fromNerds = parseVideoStatsCodecs(nerdStats);
+  const nerdParts = [fromNerds.video, fromNerds.audio].filter((part): part is string => part !== null);
+  if (nerdParts.length > 0) return nerdParts.join(META_SEPARATOR);
+
   const stats = typeof player?.getVideoStats === 'function' ? player.getVideoStats() : null;
   const { video, audio } = parseVideoStatsCodecs(stats);
   const parts = [video, audio].filter((part): part is string => part !== null);
   if (parts.length > 0) return parts.join(META_SEPARATOR);
+
   const cleanFallback = typeof fallbackLabel === 'string' ? fallbackLabel.trim() : '';
   return cleanFallback || null;
 }

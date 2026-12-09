@@ -68,25 +68,29 @@ function installClockStyles(): void {
         top: max(2%, env(safe-area-inset-top, 0px));
         right: max(4%, env(safe-area-inset-right, 0px));
         font-family: inherit;
-        /* Matches YouTube TV's own secondary text (measured 24px / 400 /
-         * rgb(170, 170, 170) at the shell's 24px root font size). */
-        color: #aaa;
+        /* YouTube TV's own text is rgb(170, 170, 170) at weight 400, which
+         * is not readable over video: the clock is white at a heavier weight,
+         * and one scale factor grows every size below it in step, so the
+         * typography keeps its proportions. */
+        --tt-clock-scale: 1.125;
+        color: #fff;
       }
       #${CLOCK_ID} .tt-clock-inner {
         display: flex;
         flex-direction: column;
         align-items: flex-end;
         text-align: right;
-        font-size: 1rem;
+        font-size: calc(1rem * var(--tt-clock-scale));
         line-height: 1.375;
         font-variant-numeric: tabular-nums;
-        font-weight: 400;
-        text-shadow: 0 0.0625rem 0.25rem rgba(0, 0, 0, 0.8);
+        font-weight: 500;
+        /* em, not rem: the shadow grows with the glyphs it sits behind. */
+        text-shadow: 0 0.0625em 0.25em rgba(0, 0, 0, 0.8);
       }
       #${CLOCK_ID} .tt-clock-end {
-        font-size: 0.875rem;
-        line-height: 1.25rem;
-        font-weight: 400;
+        font-size: calc(0.875rem * var(--tt-clock-scale));
+        line-height: calc(1.25rem * var(--tt-clock-scale));
+        font-weight: 500;
         font-variant-emoji: text;
         white-space: nowrap;
         display: none;

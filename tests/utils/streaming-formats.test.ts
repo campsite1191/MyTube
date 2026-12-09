@@ -14,13 +14,13 @@ describe('streaming-formats store', () => {
     clearStoredStreamingFormats();
 
     const formats = [
-      { mimeType: 'video/mp4; codecs="av01.0.12M.08"', qualityLabel: '2160p', height: 2160 },
-      { mimeType: 'audio/webm; codecs="opus"', qualityLabel: null, height: 0 },
+      { itag: 337, mimeType: 'video/mp4; codecs="av01.0.12M.08"', qualityLabel: '2160p', height: 2160 },
+      { itag: 251, mimeType: 'audio/webm; codecs="opus"', qualityLabel: null, height: 0 },
     ];
     recordStreamingFormats('vid1', formats);
     assert.deepEqual(readStoredStreamingFormats('vid1'), [
-      { qualityLabel: '2160p', height: 2160, mimeType: 'video/mp4; codecs="av01.0.12M.08"', isAudio: false },
-      { qualityLabel: null, height: 0, mimeType: 'audio/webm; codecs="opus"', isAudio: true },
+      { itag: 337, qualityLabel: '2160p', height: 2160, mimeType: 'video/mp4; codecs="av01.0.12M.08"', isAudio: false },
+      { itag: 251, qualityLabel: null, height: 0, mimeType: 'audio/webm; codecs="opus"', isAudio: true },
     ]);
 
     // A different video never sees another video's snapshot.
@@ -29,17 +29,19 @@ describe('streaming-formats store', () => {
     assert.equal(readStoredStreamingFormats(undefined), null);
 
     // A newer recording replaces the old one.
-    recordStreamingFormats('vid2', [{ mimeType: 'video/mp4; codecs="vp09.00.51.08"', qualityLabel: '1080p' }]);
+    recordStreamingFormats('vid2', [
+      { itag: 315, mimeType: 'video/mp4; codecs="vp09.00.51.08"', qualityLabel: '1080p' },
+    ]);
     assert.equal(readStoredStreamingFormats('vid1'), null);
     assert.deepEqual(readStoredStreamingFormats('vid2'), [
-      { qualityLabel: '1080p', height: 0, mimeType: 'video/mp4; codecs="vp09.00.51.08"', isAudio: false },
+      { itag: 315, qualityLabel: '1080p', height: 0, mimeType: 'video/mp4; codecs="vp09.00.51.08"', isAudio: false },
     ]);
 
     // Recording without a video id never overwrites a good snapshot.
     recordStreamingFormats(null, []);
     recordStreamingFormats(undefined, []);
     assert.deepEqual(readStoredStreamingFormats('vid2'), [
-      { qualityLabel: '1080p', height: 0, mimeType: 'video/mp4; codecs="vp09.00.51.08"', isAudio: false },
+      { itag: 315, qualityLabel: '1080p', height: 0, mimeType: 'video/mp4; codecs="vp09.00.51.08"', isAudio: false },
     ]);
 
     clearStoredStreamingFormats();
@@ -51,12 +53,12 @@ describe('streaming-formats store', () => {
     clearStoredStreamingFormats();
 
     recordStreamingFormats('vid9', [
-      { mimeType: 42, qualityLabel: 1080, height: '720' } as unknown as { mimeType: string },
+      { itag: '313', mimeType: 42, qualityLabel: 1080, height: '720' } as unknown as { mimeType: string },
       {},
     ]);
     assert.deepEqual(readStoredStreamingFormats('vid9'), [
-      { qualityLabel: null, height: 0, mimeType: null, isAudio: false },
-      { qualityLabel: null, height: 0, mimeType: null, isAudio: false },
+      { itag: null, qualityLabel: null, height: 0, mimeType: null, isAudio: false },
+      { itag: null, qualityLabel: null, height: 0, mimeType: null, isAudio: false },
     ]);
   });
 

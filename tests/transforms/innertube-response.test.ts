@@ -573,8 +573,8 @@ describe('innertube-response synchronous transforms', () => {
       },
     });
     assert.deepEqual(readStoredStreamingFormats('vidA'), [
-      { qualityLabel: '1080p', height: 1080, mimeType: 'video/mp4; codecs="av01.0.08M.08"', isAudio: false },
-      { qualityLabel: null, height: 0, mimeType: 'audio/webm; codecs="opus"', isAudio: true },
+      { itag: 399, qualityLabel: '1080p', height: 1080, mimeType: 'video/mp4; codecs="av01.0.08M.08"', isAudio: false },
+      { itag: 251, qualityLabel: null, height: 0, mimeType: 'audio/webm; codecs="opus"', isAudio: true },
     ]);
 
     // A /next payload: nested playerResponse streamingData + videoDetails.
@@ -587,7 +587,7 @@ describe('innertube-response synchronous transforms', () => {
       },
     });
     assert.deepEqual(readStoredStreamingFormats('vidB'), [
-      { qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs="mp4a.40.2"', isAudio: true },
+      { itag: 140, qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs="mp4a.40.2"', isAudio: true },
     ]);
     assert.equal(readStoredStreamingFormats('vidA'), null);
 
@@ -598,7 +598,7 @@ describe('innertube-response synchronous transforms', () => {
       },
     });
     assert.deepEqual(readStoredStreamingFormats('vidB'), [
-      { qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs="mp4a.40.2"', isAudio: true },
+      { itag: 140, qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs="mp4a.40.2"', isAudio: true },
     ]);
   });
 

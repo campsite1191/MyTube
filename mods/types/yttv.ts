@@ -36,6 +36,7 @@ export interface YtPlayerElement extends HTMLElement {
   getPlayerStateObject?: () => YtPlayerState;
   getVideoData?: () => YtVideoData;
   getVideoStats?: () => Record<string, unknown>;
+  getStatsForNerds?: () => Record<string, unknown>;
   getPlaybackQuality?: () => string;
   getPlaybackQualityLabel?: () => string;
   getAvailableQualityData?: () => YtQualityData[];

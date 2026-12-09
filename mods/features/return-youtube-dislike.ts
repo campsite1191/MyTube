@@ -164,7 +164,10 @@ function installVoteLabelStyles(): void {
         font-variant-numeric: tabular-nums;
         line-height: 1.375;
         letter-spacing: normal;
-        color: #aaa;
+        /* inherit, not a grey: the count sits next to a 241/241/241 icon,
+         * so it has to read at the icon's brightness, and keep matching
+         * it if YouTube restyles the button. */
+        color: inherit;
         white-space: nowrap;
         pointer-events: none;
       }

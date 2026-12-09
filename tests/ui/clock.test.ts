@@ -29,7 +29,7 @@ describe('clock helpers', () => {
     assert.equal(getNextClockDelayMs(midMinute), 44_750);
   });
 
-  test('initClock installs a native-font clock matching YouTube TV typography and hides end-time on MSE live streams', (t) => {
+  test('initClock installs a native-font clock a size above the TV text, white and heavier, and hides end-time on MSE live streams', (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['window', 'document', 'location', 'CSSStyleSheet']);
 
@@ -115,14 +115,20 @@ describe('clock helpers', () => {
     const uninstallClock = initClock();
 
     const css = fakeDoc.adoptedStyleSheets.map((s) => s.cssText).join('\n');
-    assert.match(css, /color:\s*#aaa/);
+    assert.match(css, /color:\s*#fff/);
     assert.match(css, /font-family:\s*inherit/);
-    // Measured from YouTube TV's own text on the TV (24px root = 1rem):
-    // size, weight, line-height and the secondary colour all match.
-    assert.match(css, /\.tt-clock-inner\s*\{[^}]*font-size:\s*1rem/);
-    assert.match(css, /\.tt-clock-inner\s*\{[^}]*font-weight:\s*400/);
+    // The clock is YouTube TV's own line height (1.375) and a heavier weight,
+    // drawn a size above YouTube's 1rem text from one scale factor: the
+    // end-time line and the shadow follow it, so the block keeps its
+    // proportions.
+    assert.match(css, /--tt-clock-scale:\s*1\.125/);
+    assert.match(css, /\.tt-clock-inner\s*\{[^}]*font-size:\s*calc\(1rem \* var\(--tt-clock-scale\)\)/);
+    assert.match(css, /\.tt-clock-inner\s*\{[^}]*font-weight:\s*500/);
     assert.match(css, /\.tt-clock-inner\s*\{[^}]*line-height:\s*1\.375/);
-    assert.match(css, /\.tt-clock-end\s*\{[^}]*font-size:\s*0\.875rem/);
+    assert.match(css, /\.tt-clock-inner\s*\{[^}]*text-shadow:\s*0\s+0\.0625em\s+0\.25em/);
+    assert.match(css, /\.tt-clock-end\s*\{[^}]*font-size:\s*calc\(0\.875rem \* var\(--tt-clock-scale\)\)/);
+    assert.match(css, /\.tt-clock-end\s*\{[^}]*line-height:\s*calc\(1\.25rem \* var\(--tt-clock-scale\)\)/);
+    assert.match(css, /\.tt-clock-end\s*\{[^}]*font-weight:\s*500/);
     assert.match(css, /\.tt-clock-end\s*\{[^}]*font-variant-emoji:\s*text/);
     assert.match(css, /\.tt-clock-end\s*\{[^}]*white-space:\s*nowrap/);
     assert.doesNotMatch(css, /'YTSans'/);

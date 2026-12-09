@@ -297,8 +297,8 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
 
     // The player response's formats were recorded for this video before playback.
     recordStreamingFormats('remVid1', [
-      { mimeType: 'video/webm; codecs="vp09.00.51.08"', qualityLabel: '720p', height: 720 },
-      { mimeType: 'audio/webm; codecs="opus"' },
+      { itag: 247, mimeType: 'video/webm; codecs="vp09.00.51.08"', qualityLabel: '720p', height: 720 },
+      { itag: 251, mimeType: 'audio/webm; codecs="opus"' },
     ]);
 
     const uninstallPlayerBar = installPlayerBarInfo();
@@ -308,12 +308,14 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
 
       barFocusable = 'true';
       for (const cb of [...observerCbs]) cb();
-      assert.equal(durationEl.textContent, '720p • VP9 • Opus • 2:00');
+      // The video codec comes from the formats; the audio side is never
+      // guessed from them, since the response lists AAC before Opus.
+      assert.equal(durationEl.textContent, '720p • VP9 • 2:00');
 
       // A stale snapshot recorded for another video must not leak in.
       durationEl.textContent = '2:00';
       recordStreamingFormats('otherVid', [
-        { mimeType: 'video/mp4; codecs="av01.0.12M.08"', qualityLabel: '720p', height: 720 },
+        { itag: 398, mimeType: 'video/mp4; codecs="av01.0.12M.08"', qualityLabel: '720p', height: 720 },
       ]);
       for (const cb of [...observerCbs]) cb();
       assert.equal(durationEl.textContent, '720p • 2:00');
@@ -325,7 +327,9 @@ describe('installPlayerBarInfo Watch session lifecycle', () => {
           throw new Error('videoHeight unavailable');
         },
       });
-      recordStreamingFormats('remVid1', [{ mimeType: 'video/webm; codecs="vp09.00.51.08"', qualityLabel: '720p' }]);
+      recordStreamingFormats('remVid1', [
+        { itag: 247, mimeType: 'video/webm; codecs="vp09.00.51.08"', qualityLabel: '720p' },
+      ]);
       assert.doesNotThrow(() => {
         for (const cb of [...observerCbs]) cb();
       });

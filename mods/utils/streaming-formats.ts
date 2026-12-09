@@ -10,6 +10,7 @@ import { readRecordPath } from './type-guards.ts';
 
 /** One adaptive format, reduced to the fields codec resolution needs. */
 export interface StoredStreamingFormat {
+  itag: number | null;
   qualityLabel: string | null;
   height: number;
   mimeType: string | null;
@@ -18,6 +19,7 @@ export interface StoredStreamingFormat {
 
 /** Raw format shape the store accepts: a mimeType plus the optional Innertube fields. */
 export interface StreamingFormatInput {
+  itag?: unknown;
   mimeType?: string | null;
   qualityLabel?: unknown;
   height?: unknown;
@@ -38,6 +40,7 @@ export function recordStreamingFormats(
   current = {
     videoId,
     formats: formats.map((fmt) => ({
+      itag: typeof fmt.itag === 'number' ? fmt.itag : null,
       qualityLabel: typeof fmt.qualityLabel === 'string' ? fmt.qualityLabel : null,
       height: typeof fmt.height === 'number' ? fmt.height : 0,
       mimeType: typeof fmt.mimeType === 'string' ? fmt.mimeType : null,

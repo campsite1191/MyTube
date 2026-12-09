@@ -10,6 +10,7 @@ import {
   parseVideoStatsCodecs,
   readActiveCodecsLabel,
   readActiveQualityLabel,
+  readPlayingFormatItag,
   resolveCodecsFromFormats,
 } from '../../mods/features/player-bar-format.ts';
 import type { StoredStreamingFormat } from '../../mods/utils/streaming-formats.ts';
@@ -137,9 +138,25 @@ describe('player-bar-format helpers', () => {
     assert.equal(formatDurationLabel('25:41', 1, '720p', '  '), '720p • 25:41');
   });
 
-  test('readActiveCodecsLabel prefers player stats and falls back to the formats-derived label', () => {
+  test('readActiveCodecsLabel prefers the nerd stats, then the player stats, then the formats-derived label', () => {
+    const bothStats = {
+      getVideoStats: () => ({ fmt: '721' }),
+      getStatsForNerds: () => ({ codecs: 'av01.0.08M.08 (721) / opus (251)' }),
+    };
+    // The nerd stats carry both codecs of the streams in the pipeline.
+    assert.equal(readActiveCodecsLabel(bothStats, 'VP9'), 'AV1 • Opus');
+    // ...and win even when the video stats disagree with them.
+    const disagreeing = {
+      getVideoStats: () => ({ codecs: 'vp09.00.51.08 (315) / opus (251)' }),
+      getStatsForNerds: () => ({ codecs: 'av01.0.08M.08 (721) / opus (251)' }),
+    };
+    assert.equal(readActiveCodecsLabel(disagreeing), 'AV1 • Opus');
+    // No nerd stats (or empty ones): the player stats answer instead.
     const withStats = { getVideoStats: () => ({ codecs: 'vp09.00.51.08 (315) / opus (251)' }) };
     assert.equal(readActiveCodecsLabel(withStats, 'AV1 • Opus'), 'VP9 • Opus');
+    assert.equal(readActiveCodecsLabel({ getStatsForNerds: () => ({}) }, 'AV1'), 'AV1');
+    // A playing format id alone is not a codec: the fallback label stands.
+    assert.equal(readActiveCodecsLabel({ getVideoStats: () => ({ fmt: '721' }) }, 'AV1'), 'AV1');
     assert.equal(readActiveCodecsLabel(null, 'AV1 • Opus'), 'AV1 • Opus');
     assert.equal(readActiveCodecsLabel({}, 'AV1 • Opus'), 'AV1 • Opus');
     assert.equal(readActiveCodecsLabel(null, null), null);
@@ -147,84 +164,123 @@ describe('player-bar-format helpers', () => {
     assert.equal(readActiveCodecsLabel(null, ' AV1 '), 'AV1');
   });
 
-  test('resolveCodecsFromFormats picks the playing format by quality label, then height', () => {
+  test('readPlayingFormatItag reads the itag of the format the player is decoding', () => {
+    assert.equal(readPlayingFormatItag({ getVideoStats: () => ({ fmt: '721' }) }), 721);
+    assert.equal(readPlayingFormatItag({ getVideoStats: () => ({ fmt: 721 }) }), 721);
+    assert.equal(readPlayingFormatItag({ getVideoStats: () => ({}) }), null);
+    assert.equal(readPlayingFormatItag({ getVideoStats: () => ({ fmt: 'auto' }) }), null);
+    assert.equal(readPlayingFormatItag({ getVideoStats: () => ({ fmt: '0' }) }), null);
+    assert.equal(readPlayingFormatItag({ getVideoStats: () => null as unknown as Record<string, unknown> }), null);
+    assert.equal(readPlayingFormatItag(null), null);
+  });
+
+  test('resolveCodecsFromFormats picks the playing format by itag, then quality label, then height', () => {
     const formats: StoredStreamingFormat[] = [
-      { qualityLabel: '2160p', height: 2160, mimeType: 'video/mp4; codecs="av01.0.12M.08"', isAudio: false },
-      { qualityLabel: '1080p', height: 1080, mimeType: 'video/mp4; codecs="av01.0.08M.08"', isAudio: false },
-      { qualityLabel: '1080p', height: 1080, mimeType: 'video/webm; codecs="vp09.00.51.08"', isAudio: false },
-      { qualityLabel: '720p', height: 720, mimeType: 'video/mp4; codecs="avc1.640028"', isAudio: false },
-      { qualityLabel: null, height: 0, mimeType: 'audio/webm; codecs="opus"', isAudio: true },
-      { qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs="mp4a.40.2"', isAudio: true },
+      {
+        itag: 313,
+        qualityLabel: '2160p',
+        height: 2160,
+        mimeType: 'video/webm; codecs="vp09.00.51.08"',
+        isAudio: false,
+      },
+      {
+        itag: 336,
+        qualityLabel: '1080p Premium',
+        height: 1080,
+        mimeType: 'video/webm; codecs="vp09.00.51.08"',
+        isAudio: false,
+      },
+      {
+        itag: 721,
+        qualityLabel: '1080p Premium',
+        height: 1080,
+        mimeType: 'video/mp4; codecs="av01.0.08M.08"',
+        isAudio: false,
+      },
+      { itag: 137, qualityLabel: '1080p', height: 1080, mimeType: 'video/mp4; codecs="avc1.640028"', isAudio: false },
+      { itag: 398, qualityLabel: '720p', height: 720, mimeType: 'video/mp4; codecs="av01.0.05M.08"', isAudio: false },
+      { itag: 140, qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs="mp4a.40.2"', isAudio: true },
+      { itag: 251, qualityLabel: null, height: 0, mimeType: 'audio/webm; codecs="opus"', isAudio: true },
     ];
-    // First format at the playing quality wins; the response-ordering step
-    // puts the higher-bitrate AV1/VP9 stream first at each resolution.
-    assert.equal(resolveCodecsFromFormats(formats, '1080p', 1080), 'AV1 • Opus');
-    // No AV1 at 720p: the H.264 format is the one playing.
-    assert.equal(resolveCodecsFromFormats(formats, '720p', 720), 'H.264 • Opus');
-    // Quality label matches nothing: the height match still finds the format.
-    assert.equal(resolveCodecsFromFormats(formats, '1080p Premium', 1080), 'AV1 • Opus');
-    // Neither label nor height matches: the video codec is unknown, but the
-    // audio track is still the first audio format, so only it is shown.
-    assert.equal(resolveCodecsFromFormats(formats, '480p', 480), 'Opus');
+    // Two formats share the "1080p Premium" label, and the itag says which
+    // one is decoding: 721 is the AV1 stream, 336 the VP9 one.
+    assert.equal(resolveCodecsFromFormats(formats, '1080p Premium', 1080, 721), 'AV1');
+    assert.equal(resolveCodecsFromFormats(formats, '1080p Premium', 1080, 336), 'VP9');
+    // An itag the response no longer lists falls through to the label, then
+    // to the height: the first format at "1080p Premium" is the VP9 one.
+    assert.equal(resolveCodecsFromFormats(formats, '1080p Premium', 1080, 999), 'VP9');
+    assert.equal(resolveCodecsFromFormats(formats, '720p', 720, 251), 'AV1');
+    // Quality label matches nothing: the height match still finds a format.
+    assert.equal(resolveCodecsFromFormats(formats, '1080p HD', 1080), 'VP9');
+    // Neither label nor height matches: no codec, and nothing guessed from
+    // the audio side, where the response lists AAC before the Opus track.
+    assert.equal(resolveCodecsFromFormats(formats, '480p', 480), null);
     // No quality label at all: height alone resolves the video.
-    assert.equal(resolveCodecsFromFormats(formats, null, 2160), 'AV1 • Opus');
-    assert.equal(resolveCodecsFromFormats(formats, null, 0), 'Opus');
+    assert.equal(resolveCodecsFromFormats(formats, null, 2160), 'VP9');
+    assert.equal(resolveCodecsFromFormats(formats, null, 0), null);
     assert.equal(resolveCodecsFromFormats([], '1080p', 1080), null);
     assert.equal(resolveCodecsFromFormats(null, '1080p', 1080), null);
 
-    // Audio-only formats: video is null, audio still resolves.
+    // Audio-only formats: there is no video codec to name.
     assert.equal(
       resolveCodecsFromFormats(
-        [{ qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs="ec-3"', isAudio: true }],
+        [{ itag: 140, qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs="ec-3"', isAudio: true }],
         '1080p',
         1080
       ),
-      'E-AC-3'
+      null
     );
-    // Unrecognized codecs on both sides: null, not a guess.
+    // An unrecognized video codec: null, not a guess.
     assert.equal(
       resolveCodecsFromFormats(
         [
-          { qualityLabel: '1080p', height: 1080, mimeType: 'video/mp4; codecs="av02.0.00.08"', isAudio: false },
-          { qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs="flac"', isAudio: true },
+          {
+            itag: 399,
+            qualityLabel: '1080p',
+            height: 1080,
+            mimeType: 'video/mp4; codecs="av02.0.00.08"',
+            isAudio: false,
+          },
         ],
         '1080p',
         1080
       ),
       null
     );
-    // A mimeType without a codecs parameter and a comma-separated list both classify from the first token.
+    // A comma-separated codecs list classifies from its first token.
     assert.equal(
       resolveCodecsFromFormats(
         [
-          { qualityLabel: '1080p', height: 1080, mimeType: 'video/mp4', isAudio: false },
-          { qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs="mp4a.40.2, opus"', isAudio: true },
+          {
+            itag: 399,
+            qualityLabel: '1080p',
+            height: 1080,
+            mimeType: 'video/webm; codecs="vp09.00.51.08, av01"',
+            isAudio: false,
+          },
         ],
         '1080p',
         1080
       ),
-      'AAC'
+      'VP9'
     );
-    // A whitespace-only first codec token resolves to null on its side, and
-    // a missing audio track resolves to null too — neither is guessed.
+    // A mimeType without a codecs parameter has no codec to show.
     assert.equal(
       resolveCodecsFromFormats(
-        [
-          { qualityLabel: '1080p', height: 1080, mimeType: 'video/mp4; codecs="av01.0.08M.08"', isAudio: false },
-          { qualityLabel: null, height: 0, mimeType: 'audio/mp4; codecs=" , opus"', isAudio: true },
-        ],
+        [{ itag: 399, qualityLabel: '1080p', height: 1080, mimeType: 'video/mp4', isAudio: false }],
         '1080p',
         1080
       ),
-      'AV1'
+      null
     );
+    // A whitespace-only codec token resolves to null too.
     assert.equal(
       resolveCodecsFromFormats(
-        [{ qualityLabel: '1080p', height: 1080, mimeType: 'video/mp4; codecs="av01.0.08M.08"', isAudio: false }],
+        [{ itag: 399, qualityLabel: '1080p', height: 1080, mimeType: 'video/mp4; codecs=" , av01"', isAudio: false }],
         '1080p',
         1080
       ),
-      'AV1'
+      null
     );
   });
 });
