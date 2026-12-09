@@ -1,6 +1,6 @@
 /**
  * Always-on overlay clock (24h `HH:MM`, top-right) with a projected
- * `⌛︎ HH:MM` line while a VOD plays. The clock re-renders on video events
+ * `→ HH:MM` line while a VOD plays. The clock re-renders on video events
  * and on each minute boundary, and pauses its timer while the tab is hidden
  * so it costs nothing when YouTube isn't visible.
  */
@@ -13,9 +13,11 @@ const CLOCK_ID = 'custom-clock';
 // Streams longer than a week report absurd durations (or Infinity for live);
 // treat those as "no end time" rather than projecting a nonsense date.
 const MAX_VOD_DURATION_SEC = 86400 * 7;
-// U+231B + U+FE0E is the monochrome text presentation of the hourglass. The
-// TV renders the bare glyph as a color emoji, which clashes with the clock.
-const END_TIME_ICON = '\u231B\uFE0E';
+// U+2192 is the arrow Roboto itself draws, so the end line stays in the
+// digits' font at their weight, colour and baseline. The hourglass (U+231B)
+// has no glyph in Roboto: the TV falls back to another font for it, which
+// left one thin, foreign mark in front of the time.
+const END_TIME_ICON = '\u2192';
 
 let tickAbort: AbortController | null = null;
 let stylesInstalled = false;
@@ -30,7 +32,7 @@ export function formatClockTime(date: Date): string {
 }
 
 /**
- * Computes the projected end-time label (`⌛︎ HH:MM`) for the active VOD, or `''` for live/invalid streams.
+ * Computes the projected end-time label (`→ HH:MM`) for the active VOD, or `''` for live/invalid streams.
  */
 export function computeEndTimeLabel(
   now: Date,

@@ -16,10 +16,10 @@ describe('clock helpers', () => {
 
   test('computeEndTimeLabel projects end time consistently with formatClockTime and suppresses live streams', () => {
     const now = new Date(2026, 0, 1, 10, 0, 0);
-    assert.equal(computeEndTimeLabel(now, 120, 0, 1), '\u231B\uFE0E 10:02');
-    assert.equal(computeEndTimeLabel(now, 120, 0, 2), '\u231B\uFE0E 10:01');
-    assert.equal(computeEndTimeLabel(now, 90, 0, 1), '\u231B\uFE0E 10:01');
-    assert.equal(computeEndTimeLabel(now, 120, 0, 0), '\u231B\uFE0E 10:02');
+    assert.equal(computeEndTimeLabel(now, 120, 0, 1), '\u2192 10:02');
+    assert.equal(computeEndTimeLabel(now, 120, 0, 2), '\u2192 10:01');
+    assert.equal(computeEndTimeLabel(now, 90, 0, 1), '\u2192 10:01');
+    assert.equal(computeEndTimeLabel(now, 120, 0, 0), '\u2192 10:02');
     assert.equal(computeEndTimeLabel(now, 7200, 7190, 1, true), '');
     assert.equal(computeEndTimeLabel(now, Number.POSITIVE_INFINITY, 0, 1), '');
   });
@@ -140,7 +140,7 @@ describe('clock helpers', () => {
 
     fakeLocation.hash = '#/watch?v=clockTestVid';
     for (const cb of windowListeners.get('hashchange') ?? []) cb();
-    assert.ok(endEl?.textContent.startsWith('\u231B\uFE0E '), `Expected ⌛︎ HH:MM, got ${endEl?.textContent}`);
+    assert.ok(endEl?.textContent.startsWith('\u2192 '), `Expected → HH:MM, got ${endEl?.textContent}`);
 
     isLiveStream = true;
     fakeLocation.hash = '#/watch?v=liveStreamVid';

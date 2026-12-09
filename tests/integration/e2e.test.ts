@@ -347,7 +347,7 @@ describe('End-to-end userscript bundle lifecycle', () => {
       () =>
         elapsedEl.dataset['ttRemaining'] === '-1:30' &&
         durationEl.textContent === '1.25x • 1080p • 2:00' &&
-        Boolean(clockEl.children[0]?.children[1]?.textContent.startsWith('\u231B\uFE0E ')) &&
+        Boolean(clockEl.children[0]?.children[1]?.textContent.startsWith('\u2192 ')) &&
         likeBtn.dataset['ttCount'] === '5K' &&
         dislikeBtn.dataset['ttCount'] === '120' &&
         fetchCalls.some((c) => c.url.includes('sponsor.ajay.app/api/skipSegments')),
@@ -359,7 +359,7 @@ describe('End-to-end userscript bundle lifecycle', () => {
     assert.equal(durationEl.textContent, '1.25x • 1080p • 2:00');
     assert.ok(clockEl.querySelectorAll('div').length >= 1);
     const endEl = clockEl.children[0]?.children[1];
-    assert.ok(endEl?.textContent.startsWith('\u231B\uFE0E '), `Expected ⌛︎ HH:MM, got ${endEl?.textContent}`);
+    assert.ok(endEl?.textContent.startsWith('\u2192 '), `Expected → HH:MM, got ${endEl?.textContent}`);
     assert.equal(likeBtn.dataset['ttCount'], '5K');
     assert.equal(dislikeBtn.dataset['ttCount'], '120');
 
