@@ -69,6 +69,12 @@ const BADGE_SKIP_KEYS = new Set([
 const PAID_BADGE_STYLES = ['BADGE_STYLE_TYPE_YPC', 'BADGE_STYLE_TYPE_PAID', 'PAID_CONTENT'] as const;
 // "Promotion" labels are marketing, not a paywall — excluded in isBlockedBadge below.
 const PAID_BADGE_LABEL_RE = /\b(buy or rent|rent or buy|paid content)\b|^(paid|rent|buy)\b/i;
+// YouTube mixes are auto-generated playlists whose id starts with "RD"
+// (RDMM, RDCM, RDEM, ...). Regular playlists start with PL/UU/LL/OLAK5uy_.
+const MIX_PLAYLIST_ID_PREFIX = 'RD';
+// A bare contentId is only a playlist id when the card says it is one; a
+// video id may start with "RD" by chance, so TYPE_VIDEO must not match.
+const PLAYLIST_CONTENT_TYPE_RE = /PLAYLIST|MIX/i;
 
 function isSurveyTitle(titleText: unknown): boolean {
   if (!titleText) return false;
@@ -98,8 +104,9 @@ export function isBlockedBadge(style: string, label: string): boolean {
 
   if (
     normalizedStyle.includes('MEMBERS_ONLY') ||
+    normalizedStyle.includes('MEMBERS_FIRST') ||
     normalizedStyle.includes('SPONSORS_ONLY') ||
-    /^members[-\s]?only$/i.test(trimmedLabel)
+    /^members[-\s]?(?:only|first)$/i.test(trimmedLabel)
   ) {
     return true;
   }
@@ -339,6 +346,52 @@ export function hasPaidOfferEndpoint(item: FeedItem | null | undefined): boolean
   return collectFeedItemSignals(target).paidOffer;
 }
 
+function isMixPlaylistId(value: unknown): boolean {
+  return typeof value === 'string' && value.startsWith(MIX_PLAYLIST_ID_PREFIX);
+}
+
+/** A mix id hides in a playlist card's `contentId` or in a watch command. */
+function hasMixPlaylistId(node: unknown): boolean {
+  if (!isRecord(node)) return false;
+  if (isMixPlaylistId(node['playlistId'])) return true;
+
+  const watchEndpoint = node['watchEndpoint'];
+  if (isRecord(watchEndpoint) && isMixPlaylistId(watchEndpoint['playlistId'])) return true;
+
+  const watchPlaylistEndpoint = node['watchPlaylistEndpoint'];
+  return isRecord(watchPlaylistEndpoint) && isMixPlaylistId(watchPlaylistEndpoint['playlistId']);
+}
+
+function isMixPlaylistCard(contentType: string | undefined, contentId: string | undefined): boolean {
+  return Boolean(contentType && PLAYLIST_CONTENT_TYPE_RE.test(contentType)) && isMixPlaylistId(contentId);
+}
+
+/**
+ * True for a YouTube mix card. A mix is an auto-generated playlist with an
+ * `RD...` id, carried in the card's playlist id or in its watch command.
+ * Checking the id also catches mixes YouTube ships as ordinary playlist
+ * cards. Direct fields only, so every feed item stays cheap.
+ */
+export function isMixItem(item: FeedItem | null | undefined): boolean {
+  if (!isRecord(item)) return false;
+  const target = unwrapFeedItem(item);
+  // Cheap rejection first: rows and non-media nodes never carry a mix id.
+  if (!target.tileRenderer && !target.lockupViewModel) return false;
+  if (!isDirectMediaCard(target)) return false;
+
+  const card = target.tileRenderer ?? target.lockupViewModel;
+  if (!isRecord(card)) return false;
+  const contentType = typeof card['contentType'] === 'string' ? card['contentType'] : undefined;
+  const contentId = typeof card['contentId'] === 'string' ? card['contentId'] : undefined;
+  if (isMixPlaylistCard(contentType, contentId)) return true;
+
+  // A lockup keeps its watch command one level deeper than a tile does.
+  const command = target.tileRenderer
+    ? card['onSelectCommand']
+    : readRecordPath(card, 'rendererContext', 'commandContext', 'onTap', 'innertubeCommand');
+  return hasMixPlaylistId(command);
+}
+
 function isShelfContainer(item: FeedItem): boolean {
   return Boolean(
     item.shelfRenderer ||
@@ -364,6 +417,9 @@ export function shouldHideFeedItem(item: FeedItem | null | undefined): boolean {
   // A survey key on the wrapper itself: the walk below only sees the
   // unwrapped target, so the wrapper's own keys need this direct check.
   if (Object.keys(item).some((key) => SURVEY_KEY_RE.test(key))) return true;
+  // Mixes are matched by id before the general walk: the check is a few
+  // direct reads, and it keeps mix cards out of the expensive signal scan.
+  if (isMixItem(target)) return true;
 
   const signals = collectFeedItemSignals(target);
 

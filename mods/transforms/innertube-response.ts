@@ -117,6 +117,59 @@ function isUntitledShelfRenderer(entry: FeedItem): boolean {
   return !sr['title'] && !sr['headerRenderer'] && !sr['header'];
 }
 
+/** Cards still held by one row's content, across the list shapes YouTube TV uses. */
+function countContentItems(content: unknown): number {
+  if (!isRecord(content)) return 0;
+  let count = Array.isArray(content['items']) ? content['items'].length : 0;
+  for (const key of ITEM_LIST_KEYS) {
+    const listContainer = content[key];
+    if (isRecord(listContainer) && Array.isArray(listContainer['items'])) {
+      count += listContainer['items'].length;
+    }
+  }
+  return count;
+}
+
+/**
+ * Total cards a feed row still holds. Captured before processing and again
+ * after, so a row that had cards but lost every one to filtering can be
+ * dropped whole instead of rendering as an empty strip. Rows that were
+ * already empty are left alone (their content may still be loading).
+ */
+function countRowItems(entry: FeedItem): number {
+  let count = 0;
+  const shelf = entry.shelfRenderer;
+  if (shelf) count += countContentItems(shelf.content);
+
+  const isr = readRecordPath(entry, 'itemSectionRenderer');
+  if (isRecord(isr) && Array.isArray(isr['contents'])) count += isr['contents'].length;
+
+  const richContent = readRecordPath(entry, 'richSectionRenderer', 'content');
+  if (isRecord(richContent)) {
+    const richShelf = readRecordPath(richContent, 'richShelfRenderer');
+    if (Array.isArray(richShelf?.['contents'])) {
+      count += richShelf['contents'].length;
+    } else {
+      count += countContentItems(richContent);
+    }
+  }
+
+  for (const key of ITEM_LIST_KEYS) {
+    const listContainer = entry[key];
+    if (isRecord(listContainer) && Array.isArray(listContainer['items'])) {
+      count += listContainer['items'].length;
+    }
+  }
+
+  // A browse row of rows (section list / rich grid) counts its own children.
+  const browseContent = entry['sectionListRenderer'] ?? entry['richGridRenderer'];
+  if (isRecord(browseContent) && Array.isArray(browseContent['contents'])) {
+    count += browseContent['contents'].length;
+  }
+
+  return count;
+}
+
 function processShelvesSync(shelves: FeedItem[], shouldAddPreviews = true): void {
   // Drop paired untitled shelves immediately following a hidden standalone header item.
   // The shelf is swapped for an ad-slot placeholder so the filter below removes it.
@@ -135,29 +188,16 @@ function processShelvesSync(shelves: FeedItem[], shouldAddPreviews = true): void
   filterShelvesInPlaceSync(shelves);
 
   const directItems: FeedItem[] = [];
-  const emptySections = new Set<FeedItem>();
+  const emptiedRows = new Set<FeedItem>();
 
   for (const entry of shelves) {
     if (!isRecord(entry)) continue;
+    const itemCountBefore = countRowItems(entry);
 
     if (entry.shelfRenderer || entry['itemSectionRenderer'] || entry['richSectionRenderer']) {
-      const isr = readRecordPath(entry, 'itemSectionRenderer');
-      const isrContents = Array.isArray(isr?.['contents']) ? isr['contents'] : undefined;
-      const prevLen = isrContents ? isrContents.length : 0;
       processContentNodeSync(entry, shouldAddPreviews);
-      if (isrContents && prevLen > 0 && isrContents.length === 0) {
-        emptySections.add(entry);
-      }
     } else if (entry['sectionListRenderer'] || entry['richGridRenderer']) {
-      // A row whose entries were all filtered out would stay as a blank strip
-      // the D-pad can land on: the row is dropped with its last entry.
-      const row = (entry['sectionListRenderer'] ?? entry['richGridRenderer']) as Record<string, unknown>;
-      const rowContents = Array.isArray(row['contents']) ? row['contents'] : undefined;
-      const prevLen = rowContents ? rowContents.length : 0;
       processBrowseContentSync(entry, shouldAddPreviews);
-      if (rowContents && prevLen > 0 && rowContents.length === 0) {
-        emptySections.add(entry);
-      }
     } else if (ITEM_LIST_KEYS.some((k) => entry[k])) {
       processContentNodeSync(entry, shouldAddPreviews);
     } else if (
@@ -168,12 +208,18 @@ function processShelvesSync(shelves: FeedItem[], shouldAddPreviews = true): void
     ) {
       directItems.push((entry.richItemRenderer?.content ?? entry) as FeedItem);
     }
+
+    // A row whose entries were all filtered out would stay as a blank strip
+    // the D-pad can land on: the row is dropped with its last entry.
+    if (itemCountBefore > 0 && countRowItems(entry) === 0) {
+      emptiedRows.add(entry);
+    }
   }
 
-  if (emptySections.size > 0) {
+  if (emptiedRows.size > 0) {
     for (let i = shelves.length - 1; i >= 0; i--) {
       const entry = shelves[i];
-      if (entry && emptySections.has(entry)) {
+      if (entry && emptiedRows.has(entry)) {
         shelves.splice(i, 1);
       }
     }

@@ -8,6 +8,7 @@ import {
   hasPaidOfferEndpoint,
   isBlockedBadge,
   isHiddenShelf,
+  isMixItem,
   isStandaloneHeaderNode,
   isSurveyItem,
   shouldHideFeedItem,
@@ -184,6 +185,115 @@ describe('paid offers and deep badge scanning', () => {
     assert.equal(hasPaidOfferEndpoint(paidLockup), true);
     assert.equal(shouldHideFeedItem(paidLockup), true);
     assert.equal(hasPaidOfferEndpoint({ tileRenderer: { contentId: 'free' } }), false);
+  });
+});
+
+describe('mixes and member videos', () => {
+  test('detects mix cards by their auto-generated RD playlist id', () => {
+    assert.equal(
+      isMixItem({ tileRenderer: { contentId: 'RDEMmix1', contentType: 'TILE_CONTENT_TYPE_PLAYLIST' } }),
+      true
+    );
+    assert.equal(
+      isMixItem({
+        tileRenderer: { contentId: 'video1', onSelectCommand: { watchPlaylistEndpoint: { playlistId: 'RDMMmix2' } } },
+      }),
+      true
+    );
+    assert.equal(
+      isMixItem({
+        tileRenderer: { contentId: 'video1', onSelectCommand: { watchEndpoint: { playlistId: 'RDCMmix3' } } },
+      }),
+      true
+    );
+    assert.equal(
+      isMixItem({ lockupViewModel: { contentId: 'RDEMmix4', contentType: 'LOCKUP_CONTENT_TYPE_PLAYLIST' } }),
+      true
+    );
+    assert.equal(
+      isMixItem({ lockupViewModel: { contentId: 'RDEMmix5', contentType: 'LOCKUP_CONTENT_TYPE_PLAYLIST' } }),
+      true
+    );
+    assert.equal(
+      isMixItem({
+        richItemRenderer: {
+          content: { tileRenderer: { contentId: 'RDEMmix6', contentType: 'TILE_CONTENT_TYPE_PLAYLIST' } },
+        },
+      }),
+      true
+    );
+    assert.equal(
+      isMixItem({
+        lockupViewModel: {
+          contentId: 'video1',
+          rendererContext: {
+            commandContext: { onTap: { innertubeCommand: { watchPlaylistEndpoint: { playlistId: 'RDEMmix7' } } } },
+          },
+        },
+      }),
+      true
+    );
+    assert.equal(
+      isMixItem({
+        lockupViewModel: {
+          contentId: 'video1',
+          rendererContext: { commandContext: { onTap: { innertubeCommand: { playlistId: 'RDEMmix8' } } } },
+        },
+      }),
+      true
+    );
+
+    // A video whose id starts with "RD" is not a mix: only playlist cards
+    // trust the bare content id, and a non-playlist type rejects it.
+    assert.equal(
+      isMixItem({ tileRenderer: { contentId: 'RDvideo1234', contentType: 'TILE_CONTENT_TYPE_VIDEO' } }),
+      false
+    );
+    assert.equal(isMixItem({ tileRenderer: { contentId: 'RDnoType' } }), false);
+    assert.equal(
+      isMixItem({ tileRenderer: { contentId: 'PLregular', contentType: 'TILE_CONTENT_TYPE_PLAYLIST' } }),
+      false
+    );
+    assert.equal(isMixItem({ tileRenderer: { contentId: 'PLregular' } }), false);
+    assert.equal(
+      isMixItem({ tileRenderer: { contentId: 'video1', onSelectCommand: { watchEndpoint: { videoId: 'video1' } } } }),
+      false
+    );
+    assert.equal(isMixItem({ tileRenderer: { contentId: 'video1', onSelectCommand: {} } }), false);
+    // A media card that is also a shelf container, and a truthy non-record
+    // renderer, are rejected before any id is read.
+    assert.equal(isMixItem({ tileRenderer: {}, shelfRenderer: {} }), false);
+    assert.equal(isMixItem({ tileRenderer: 'not a record' } as unknown as FeedItem), false);
+    assert.equal(isMixItem({ shortsLockupViewModel: {} }), false);
+    assert.equal(isMixItem({ shelfRenderer: { title: { simpleText: 'Mixes' } } }), false);
+    assert.equal(isMixItem(null), false);
+    assert.equal(isMixItem('not an item' as unknown as FeedItem), false);
+  });
+
+  test('hides mix cards and members-first videos, keeps regular cards', () => {
+    const mixTile: FeedItem = { tileRenderer: { contentId: 'RDEMfeed', contentType: 'TILE_CONTENT_TYPE_PLAYLIST' } };
+    const mixLockup: FeedItem = {
+      lockupViewModel: { contentId: 'RDMMfeed', contentType: 'LOCKUP_CONTENT_TYPE_PLAYLIST' },
+    };
+    const memberFirstLabel: FeedItem = {
+      tileRenderer: { contentId: 'member1', badges: [{ metadataBadgeRenderer: { label: 'Members first' } }] },
+    };
+    const memberFirstStyle: FeedItem = {
+      tileRenderer: {
+        contentId: 'member2',
+        badges: [{ metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_MEMBERS_FIRST' } }],
+      },
+    };
+    const regular: FeedItem = { tileRenderer: { contentId: 'regular', onSelectCommand: { watchEndpoint: {} } } };
+
+    assert.equal(shouldHideFeedItem(mixTile), true);
+    assert.equal(shouldHideFeedItem(mixLockup), true);
+    assert.equal(shouldHideFeedItem(memberFirstLabel), true);
+    assert.equal(shouldHideFeedItem(memberFirstStyle), true);
+    assert.equal(shouldHideFeedItem(regular), false);
+
+    assert.equal(isBlockedBadge('BADGE_STYLE_TYPE_MEMBERS_FIRST', ''), true);
+    assert.equal(isBlockedBadge('', 'Members first'), true);
   });
 });
 
