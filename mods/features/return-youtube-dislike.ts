@@ -160,11 +160,11 @@ function installVoteLabelStyles(): void {
         padding-right: 0.25rem;
         font-family: inherit;
         font-size: 1rem;
-        font-weight: 500;
+        font-weight: 400;
         font-variant-numeric: tabular-nums;
         line-height: 1.375;
         letter-spacing: normal;
-        color: #f1f1f1;
+        color: #aaa;
         white-space: nowrap;
         pointer-events: none;
       }

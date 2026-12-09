@@ -68,7 +68,9 @@ function installClockStyles(): void {
         top: max(2%, env(safe-area-inset-top, 0px));
         right: max(4%, env(safe-area-inset-right, 0px));
         font-family: inherit;
-        color: #f1f1f1;
+        /* Matches YouTube TV's own secondary text (measured 24px / 400 /
+         * rgb(170, 170, 170) at the shell's 24px root font size). */
+        color: #aaa;
       }
       #${CLOCK_ID} .tt-clock-inner {
         display: flex;
@@ -78,7 +80,7 @@ function installClockStyles(): void {
         font-size: 1rem;
         line-height: 1.375;
         font-variant-numeric: tabular-nums;
-        font-weight: 500;
+        font-weight: 400;
         text-shadow: 0 0.0625rem 0.25rem rgba(0, 0, 0, 0.8);
       }
       #${CLOCK_ID} .tt-clock-end {

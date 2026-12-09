@@ -29,7 +29,7 @@ describe('clock helpers', () => {
     assert.equal(getNextClockDelayMs(midMinute), 44_750);
   });
 
-  test('initClock installs #f1f1f1 native-font clock, updates Watch end-time, and hides end-time on MSE live streams', (t) => {
+  test('initClock installs a native-font clock matching YouTube TV typography and hides end-time on MSE live streams', (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['window', 'document', 'location', 'CSSStyleSheet']);
 
@@ -115,9 +115,14 @@ describe('clock helpers', () => {
     const uninstallClock = initClock();
 
     const css = fakeDoc.adoptedStyleSheets.map((s) => s.cssText).join('\n');
-    assert.match(css, /color:\s*#f1f1f1/);
+    assert.match(css, /color:\s*#aaa/);
     assert.match(css, /font-family:\s*inherit/);
+    // Measured from YouTube TV's own text on the TV (24px root = 1rem):
+    // size, weight, line-height and the secondary colour all match.
     assert.match(css, /\.tt-clock-inner\s*\{[^}]*font-size:\s*1rem/);
+    assert.match(css, /\.tt-clock-inner\s*\{[^}]*font-weight:\s*400/);
+    assert.match(css, /\.tt-clock-inner\s*\{[^}]*line-height:\s*1\.375/);
+    assert.match(css, /\.tt-clock-end\s*\{[^}]*font-size:\s*0\.875rem/);
     assert.match(css, /\.tt-clock-end\s*\{[^}]*font-variant-emoji:\s*text/);
     assert.match(css, /\.tt-clock-end\s*\{[^}]*white-space:\s*nowrap/);
     assert.doesNotMatch(css, /'YTSans'/);

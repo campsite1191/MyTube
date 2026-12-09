@@ -131,7 +131,7 @@ export function installPlayerBarInfo(): () => void {
       ytlr-progress-bar :is([idomkey="elapsedTime"], [idomkey="duration"]) {
         font-size: 1rem !important;
         line-height: 1.375 !important;
-        font-weight: 500 !important;
+        font-weight: 400 !important;
         font-variant-numeric: tabular-nums !important;
         letter-spacing: normal !important;
         white-space: nowrap !important;
