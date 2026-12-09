@@ -129,16 +129,18 @@ export function installPlayerBarInfo(): () => void {
   playerBarInfoInstalled = true;
 
   injectCss(`
+      /* YouTube TV draws the bar time at 21px (0.875rem) in a 30px line box
+       * at weight 500 — measured on the TV with this sheet removed, which the
+       * 24px/400 page text it is not. Only the colour differs: solid white
+       * instead of YouTube's 70% white (left) and #aaa (right), so the time
+       * and the labels appended to it read over a bright frame. */
       ytlr-progress-bar :is([idomkey="elapsedTime"], [idomkey="duration"]) {
-        font-size: 1rem !important;
-        line-height: 1.375 !important;
-        font-weight: 400 !important;
+        font-size: 0.875rem !important;
+        line-height: 1.4286 !important;
+        font-weight: 500 !important;
         font-variant-numeric: tabular-nums !important;
         letter-spacing: normal !important;
         white-space: nowrap !important;
-        /* YouTube draws the time at 70% white, which reads as grey over a
-         * bright frame: solid white keeps it legible at the bottom of the
-         * screen. */
         color: #fff !important;
       }
       ytlr-progress-bar
