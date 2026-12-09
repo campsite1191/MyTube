@@ -346,6 +346,10 @@ jobs:
           VERSION_SUFFIX=$(printf '%04d' "$BUILD_NUMBER")
           sed -i "s/version_code = \"1\"/version_code = \"${BUILD_NUMBER}\"/" src/cobalt/android/BUILD.gn
           sed -i "s/version_name = \"1.0.0\"/version_name = \"1.0.0.${VERSION_SUFFIX}\"/" src/cobalt/android/BUILD.gn
+          # A sed that matched nothing would ship versionCode 1 and never
+          # install over the previous build, so the result is checked.
+          grep -q "version_code = \"${BUILD_NUMBER}\"" src/cobalt/android/BUILD.gn
+          grep -q "version_name = \"1.0.0.${VERSION_SUFFIX}\"" src/cobalt/android/BUILD.gn
           rm -rf src/cobalt/shell/android/java/res/values-*
           git -C src diff --stat
 
@@ -398,7 +402,10 @@ jobs:
           export CCACHE_BASEDIR="$PWD"
           export CCACHE_NOHASHDIR=true
           export CCACHE_CPP2=yes
-          ccache -M 0
+          # Cap the cache below the repository quota: a per-run cache that
+          # fills the quota makes every later Save fail and every build cold.
+          ccache -M 5G
+          ccache -c
           ccache -z
 
           # Reserve 30m before the 360m job cap so quiescing, Save ccache, and Auto-Retry always complete.
@@ -709,7 +716,9 @@ jobs:
           name: ${{ steps.shared.outputs.release_title }}
           body_path: ./release_notes.md
           fail_on_unmatched_files: true
-          make_latest: 'true'
+          # Only a full gold build is GitHub's "Latest": a qa or JS hotswap
+          # release must not steal it from the build it was made from.
+          make_latest: ${{ env.BUILD_TYPE == 'gold' }}
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

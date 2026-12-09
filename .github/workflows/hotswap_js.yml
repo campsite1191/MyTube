@@ -113,6 +113,18 @@ jobs:
         run: |
           TAG="${RELEASE_TAG_INPUT}"
           PREFIX="custom-${PLATFORM}-${BUILD_TYPE}"
+          # A hand-typed tag must be a custom build of the same platform
+          # and build type: a qa base would otherwise ship labelled gold.
+          if [ -n "$TAG" ]; then
+            if ! printf '%s' "$TAG" | grep -Eq "^custom-${PLATFORM}-(gold|qa)-"; then
+              echo "::error::release_tag ${TAG} is not a custom build tag for ${PLATFORM}"
+              exit 1
+            fi
+            if ! printf '%s' "$TAG" | grep -Eq "^custom-${PLATFORM}-${BUILD_TYPE}-"; then
+              echo "::error::release_tag ${TAG} is not a ${BUILD_TYPE} build"
+              exit 1
+            fi
+          fi
           if [ -z "$TAG" ]; then
             TAG=$(gh release list --repo "${{ github.repository }}" --exclude-drafts --limit 50 \
               --json tagName,createdAt \
