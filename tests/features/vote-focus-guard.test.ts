@@ -150,11 +150,20 @@ describe('vote-focus-guard mounted bars', () => {
       }
     };
     const documentMock = makeDocument({ roots: [bar] as unknown as FakeElement[] });
-    (documentMock.doc as unknown as Record<string, unknown>)['body'] = {};
+    const isShortsPage = (name: string): boolean => name === 'WEB_PAGE_TYPE_SHORTS';
+    const body = { classList: { contains: isShortsPage } };
+    (documentMock.doc as unknown as Record<string, unknown>)['body'] = body;
     globals['document'] = documentMock.doc;
 
     const uninstall = installVoteFocusGuard();
     assert.deepEqual(watched, [true]);
+
+    // A page that is not Shorts never schedules a correction.
+    body.classList = { contains: () => false };
+    onMutation();
+    assert.equal(frames.length, 0);
+    assert.equal(bar.__instance.state['MS'], 0);
+    body.classList = { contains: isShortsPage };
 
     // The bar mounts with Like selected: one correction runs on the next frame.
     onMutation();

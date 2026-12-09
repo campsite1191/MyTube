@@ -180,6 +180,9 @@ let shortsCorrectionScheduled = false;
  * patches), and the ring sits on Like until the first key press without this.
  */
 function scheduleShortsCorrection(): void {
+  // The page mutates continuously everywhere; only a Shorts page can hold the
+  // action bar, so a feed render never pays for a correction.
+  if (typeof document === 'undefined' || !document.body?.classList?.contains('WEB_PAGE_TYPE_SHORTS')) return;
   if (shortsCorrectionScheduled) return;
   shortsCorrectionScheduled = true;
   if (typeof requestAnimationFrame !== 'function') {
