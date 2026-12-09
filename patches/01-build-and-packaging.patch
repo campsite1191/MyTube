@@ -101,13 +101,16 @@ diff --git a/cobalt/build/configs/common.gn b/cobalt/build/configs/common.gn
 index 6fcf0ca..ac43b29 100644
 --- a/cobalt/build/configs/common.gn
 +++ b/cobalt/build/configs/common.gn
-@@ -54,11 +54,12 @@ v8_use_external_startup_data = false
+@@ -54,11 +54,14 @@ v8_use_external_startup_data = false
  enable_hls_demuxer = false
  
  # Many of these come from media_options.gni.
 -enable_hevc_parser_and_hw_decoder = false
 +enable_hevc_parser_and_hw_decoder = true
- enable_av1_decoder = true
+-enable_av1_decoder = true
++# The TV decodes AV1 on its hardware decoder, so the software
++# decoder (libgav1) is not built at all.
++enable_av1_decoder = false
  enable_dav1d_decoder = false
  enable_libaom = false
 -enable_platform_dolby_vision = false

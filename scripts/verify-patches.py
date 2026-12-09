@@ -151,6 +151,7 @@ def verify_patches(cobalt_ref: str) -> None:
 
         common_gn = read_text(tmpdir, "cobalt/build/configs/common.gn")
         require("enable_hevc_parser_and_hw_decoder = true" in common_gn, 'expected: "enable_hevc_parser_and_hw_decoder = true" in common_gn')
+        require("enable_av1_decoder = false" in common_gn, 'expected: "enable_av1_decoder = false" in common_gn')
         require("enable_platform_dolby_vision = true" in common_gn, 'expected: "enable_platform_dolby_vision = true" in common_gn')
         require("enable_platform_dolby_vision = false" not in common_gn, 'expected: "enable_platform_dolby_vision = false" not in common_gn')
         require("enable_platform_encrypted_dolby_vision = true" in common_gn, 'expected: "enable_platform_encrypted_dolby_vision = true" in common_gn')
