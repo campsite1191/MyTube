@@ -131,13 +131,21 @@ function flushPendingTileDom(fromRetryTimer = false): void {
   // Retries stop at navigation — abort clears the pending map, so a stale
   // timer finds nothing to do.
   const missed = updates.filter(([videoId]) => !applied.has(videoId));
-  if (missed.length > 0 && tileDomFlushAttempts < TILE_DOM_FLUSH_MAX_ATTEMPTS) {
-    tileDomFlushAttempts += 1;
-    for (const [videoId, label] of missed) pendingTileDomLabels.set(videoId, label);
-    scheduleTileDomFlushDelayed();
-  } else {
+  if (missed.length === 0) {
     tileDomFlushAttempts = 0;
+    return;
   }
+  // Every missed label stays queued: a tile whose thumbnail loads later — the
+  // home Shorts shelf loads them when it scrolls into view — still lands its
+  // label through the style observer, after the retry budget runs out.
+  for (const [videoId, label] of missed) pendingTileDomLabels.set(videoId, label);
+  if (tileDomFlushAttempts < TILE_DOM_FLUSH_MAX_ATTEMPTS) {
+    tileDomFlushAttempts += 1;
+    scheduleTileDomFlushDelayed();
+    return;
+  }
+  // Out of retries: a style change (or focus) flushes the label instead.
+  tileDomFlushAttempts = 0;
 }
 
 function scheduleTileDomFlush(): void {

@@ -207,6 +207,61 @@ describe('shorts-tile-dom', () => {
     assert.equal(lineA.textContent, '1.2M views • 1 day ago');
   });
 
+  test('keeps a missed label queued after the retry budget and lands it on a later style change', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['document', 'requestAnimationFrame', 'MutationObserver', 'setTimeout'], () => {
+      abortPendingTileDomLabels();
+    });
+
+    const flushes: Array<() => void> = [];
+    globals['requestAnimationFrame'] = (cb: () => void) => flushes.push(cb);
+    const timers: Array<() => void> = [];
+    globals['setTimeout'] = ((cb: () => void) => {
+      timers.push(cb);
+      return timers.length;
+    }) as unknown as typeof setTimeout;
+    let onMutation: () => void = () => {};
+    globals['MutationObserver'] = class {
+      constructor(cb: () => void) {
+        onMutation = cb;
+      }
+      observe(): void {}
+      disconnect(): void {}
+    };
+    const line = { textContent: '' };
+    const tile = { querySelector: (sel: string) => (sel.includes('yt-formatted-string') ? line : null) };
+    const thumb = {
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/tileDomRetry01/oar2.jpg")' },
+      closest: (sel: string) => (sel === SHORT_CARD_SELECTOR ? tile : null),
+    };
+    let mounted = false;
+    globals['document'] = {
+      documentElement: {},
+      querySelectorAll: (sel: string) => (mounted && sel.includes('/tileDomRetry01/') ? [thumb] : []),
+    };
+
+    updateMountedTileDom('tileDomRetry01', '3.3M views • 6 days ago');
+    flushes.shift()?.();
+    // The tile is not mounted for the whole retry budget: the label stays.
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      timers.shift()?.();
+    }
+    assert.equal(timers.length, 0);
+    assert.equal(line.textContent, '');
+
+    // The thumbnail loads later: the watched style change flushes the label.
+    mounted = true;
+    onMutation();
+    flushes.shift()?.();
+    assert.equal(line.textContent, '3.3M views • 6 days ago');
+
+    // A label that lands resets the budget: the next miss starts retrying again.
+    mounted = false;
+    updateMountedTileDom('tileDomRetry02', '4.4M views • 7 days ago');
+    flushes.shift()?.();
+    assert.equal(timers.length, 1);
+  });
+
   test('a flush with no document or no querySelectorAll drops labels without throwing', (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['document', 'requestAnimationFrame'], () => {
