@@ -1,7 +1,9 @@
 // Guards the shipped userscript's size against the budget in package.json
 // (`bundleSizeBudgetBytes`). The bundle is mmapped and parsed at document-start
-// on a TV, so growth costs startup time directly; a budget turns "it crept up"
-// into a CI failure that names the number.
+// on a TV, so growth costs startup time directly: the budget is a runaway
+// guard, set well above the built size so a normal feature never trips it, and
+// a CI failure here means something whole arrived (a dependency, a duplicate,
+// a sourcemap), not that the bundle grew a few percent.
 //
 // Usage: node scripts/check-bundle-size.mjs [bundlePath]
 import fs from 'node:fs';

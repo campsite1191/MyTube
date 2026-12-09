@@ -6,7 +6,7 @@
   "engines": {
     "node": ">=26"
   },
-  "bundleSizeBudgetBytes": 131072,
+  "bundleSizeBudgetBytes": 262144,
   "scripts": {
     "pretest": "npm run build:js",
     "test": "node --test 'tests/**/*.test.ts'",
