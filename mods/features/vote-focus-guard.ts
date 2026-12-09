@@ -100,6 +100,34 @@ function findShortsSafeIndex(buttons: Element[], from: number): number {
   return -1;
 }
 
+/** Bars whose selection setter has been wrapped, so it is wrapped once. */
+const patchedShortsBars = new WeakSet<ShortsBarInstance>();
+
+/**
+ * Wraps the bar's own selection setter so a write that lands on a vote button
+ * is remapped before the bar applies it. The 0 ms timer below alone corrected
+ * the selection one frame after the press, which is the flicker seen on Like.
+ */
+function patchShortsBarSelection(host: ShortsBarHost, instance: ShortsBarInstance): void {
+  const setSelection = instance.K;
+  if (!setSelection || patchedShortsBars.has(instance)) return;
+  patchedShortsBars.add(instance);
+  instance.K = (patch: Record<string, number>): void => {
+    const next: Record<string, number> = { ...patch };
+    const selection = readShortsSelection(next);
+    if (selection) {
+      const found =
+        typeof host.querySelectorAll === 'function' ? host.querySelectorAll<Element>(SHORTS_BAR_BUTTON_SELECTOR) : null;
+      const buttons = found ? Array.from(found) : [];
+      const current = buttons[selection.index];
+      if (current && isVoteTransportElement(current)) {
+        next[selection.key] = findShortsSafeIndex(buttons, selection.index);
+      }
+    }
+    setSelection.call(instance, next);
+  };
+}
+
 /**
  * Moves the Shorts action bar's own selection off the display-only vote
  * buttons.
@@ -118,8 +146,10 @@ export function keepShortsSelectionOffVotes(): void {
   if (!bars) return;
   for (const bar of Array.from(bars)) {
     const instance = bar.__instance;
+    if (!instance || typeof instance.K !== 'function') continue;
+    patchShortsBarSelection(bar, instance);
     const selection = readShortsSelection(instance?.state);
-    if (!instance || typeof instance.K !== 'function' || !selection) continue;
+    if (!selection) continue;
 
     const found =
       typeof bar.querySelectorAll === 'function' ? bar.querySelectorAll<Element>(SHORTS_BAR_BUTTON_SELECTOR) : null;

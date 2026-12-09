@@ -193,6 +193,46 @@ describe('vote-focus-guard on Shorts', () => {
     assert.equal(bar.__instance.state['MS'], 2);
   });
 
+  test('remaps a vote write before the bar applies it, so Like is never the selection', (t) => {
+    const buttons = makeShortsButtons();
+    const bar = makeBar(buttons, { MS: 3 });
+    installBars(t, [bar]);
+    keepShortsSelectionOffVotes();
+
+    // The bar's own key handler writes the vote index: the wrapper remaps it
+    // synchronously, so no frame renders with Like or Dislike selected.
+    bar.__instance.K({ MS: 0 });
+    assert.equal(bar.__instance.state['MS'], 2);
+    bar.__instance.K({ MS: 1 });
+    assert.equal(bar.__instance.state['MS'], 2);
+
+    // A usable selection and a patch that is not a selection pass through.
+    bar.__instance.K({ MS: 3 });
+    assert.equal(bar.__instance.state['MS'], 3);
+    bar.__instance.K({});
+    assert.equal(bar.__instance.state['MS'], 3);
+  });
+
+  test('wraps the bar once and leaves a bar without a button query alone', (t) => {
+    const buttons = makeShortsButtons();
+    const bar = makeBar(buttons, { MS: 3 });
+    const noQuery = makeBar(makeShortsButtons(), { MS: 3 });
+    delete (noQuery as { querySelectorAll?: unknown }).querySelectorAll;
+    // A bar whose state has not been created yet has no selection to read.
+    const noState = makeBar(makeShortsButtons(), { MS: 3 });
+    delete (noState.__instance as { state?: unknown }).state;
+    installBars(t, [bar, noQuery, noState]);
+
+    keepShortsSelectionOffVotes();
+    const wrapped = bar.__instance.K;
+    keepShortsSelectionOffVotes();
+    assert.equal(bar.__instance.K, wrapped);
+
+    // Without its own query the vote index cannot be recognised, so the write stands.
+    noQuery.__instance.K({ MS: 0 });
+    assert.equal(noQuery.__instance.state['MS'], 0);
+  });
+
   test('skips backwards onto a usable button to the left', async (t) => {
     // Comments before the vote button: travelling left from a vote button
     // lands on Comments instead of clearing the selection.
