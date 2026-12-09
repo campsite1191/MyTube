@@ -7,6 +7,7 @@
  */
 import { preconnectOrigins, schedulePostFirstPaint, waitForDomReady } from './core/idle-scheduler.ts';
 import { installInnertubeInterceptor } from './core/innertube-interceptor.ts';
+import { installStyleSheetGuard } from './core/styles.ts';
 import { refreshAiSlopList } from './features/ai-slop.ts';
 import { installDeArrow } from './features/dearrow.ts';
 import { installDisableWhosWatching } from './features/disable-whos-watching.ts';
@@ -79,6 +80,7 @@ const SYNC_INSTALLS: BootstrapInstall[] = [
  * DOM and would only slow down initial load if run eagerly.
  */
 const DEFERRED_INSTALLS: BootstrapInstall[] = [
+  { name: 'StyleSheets', run: installStyleSheetGuard },
   { name: 'Clock', run: initClock },
   { name: 'PreferredVideoQuality', run: installPreferredVideoQuality },
   { name: 'PlaybackRecovery', run: installPlaybackRecovery },
