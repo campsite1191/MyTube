@@ -28,10 +28,15 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { patchPlaybackContextBody } from '../mods/core/innertube-interceptor.ts';
 import { applyAiSlopBadgesToItems, refreshAiSlopList } from '../mods/features/ai-slop.ts';
+import { computeRemainingText } from '../mods/features/player-bar-format.ts';
+import { transformTransportControls } from '../mods/features/transport-controls.ts';
+import { injectChapters, parseTimestamps } from '../mods/transforms/chapters.ts';
 import { filterFeedItemsSync } from '../mods/transforms/feed-filter.ts';
 import { transformInnertubeResponseSync } from '../mods/transforms/innertube-response.ts';
 import { addLongPress } from '../mods/transforms/long-press.ts';
+import { transformPlayerOverlays } from '../mods/transforms/player-overlays.ts';
 import { addPreviews } from '../mods/transforms/previews.ts';
+import { enrichShortsPlayerOverlay } from '../mods/transforms/shorts-overlay.ts';
 import { upgradeFeedThumbnails } from '../mods/transforms/thumbnails.ts';
 import { extractItemChannelName, getExistingMenuItemLists } from '../mods/utils/innertube-ast.ts';
 
@@ -43,6 +48,8 @@ const jsonOutput = args.includes('--json');
 const writeBaseline = args.includes('--baseline');
 const thresholdIndex = args.indexOf('--threshold');
 const threshold = thresholdIndex === -1 ? 0.2 : Number(args[thresholdIndex + 1] ?? 0.2);
+/** Smallest absolute change a case must show to count as faster or slower, in us. */
+const REGRESSION_FLOOR_US = 0.5;
 
 /** A feed tile shaped like the ones YouTube TV serves. */
 function makeTile(index) {
@@ -81,6 +88,40 @@ function makeTile(index) {
   };
 }
 
+/**
+ * A player payload: the transport-controls, chapters and overlay renderers a
+ * Watch response carries, so the stages above measure real work.
+ */
+function makePlayerPayload() {
+  return {
+    playerOverlays: {
+      playerOverlayRenderer: {
+        actions: [
+          {
+            playerOverlayActionRenderer: {
+              transportControlsRenderer: {
+                promotedActions: [
+                  { transportControlsButtonRenderer: { idomkey: 'like-button', isToggled: false } },
+                  { transportControlsButtonRenderer: { idomkey: 'dislike-button', isToggled: false } },
+                ],
+                actions: [{ transportControlsButtonRenderer: { idomkey: 'description' } }],
+              },
+            },
+          },
+        ],
+        chapters: {
+          markerEntity: {
+            chapteredPlayerBarRenderer: {
+              marker: [{ markerRenderer: { timeRangeStartMillis: 0, title: { simpleText: 'Intro' } } }],
+            },
+          },
+        },
+      },
+    },
+    videoDetails: { videoId: 'benchVid001', lengthSeconds: '3600' },
+  };
+}
+
 /** A browse payload: one shelf of `count` tiles, the shape the feed path sees. */
 function makeBrowsePayload(count) {
   return {
@@ -102,6 +143,38 @@ function makeBrowsePayload(count) {
                 ],
               },
             },
+          },
+        },
+      },
+    },
+  };
+}
+
+/** A reel payload: the Shorts player overlay the reel transform enriches. */
+function makeReelPayload(videoId, views, timestamp) {
+  return {
+    overlay: {
+      reelPlayerOverlayRenderer: {
+        reelPlayerHeaderSupportedRenderers: {
+          reelPlayerHeaderRenderer: { timestampText: { simpleText: timestamp } },
+        },
+        buttonBar: {
+          reelActionBarViewModel: {
+            buttonViewModels: [
+              {
+                reelActionBarButtonViewModel: {
+                  buttonViewModel: {
+                    likeButtonViewModel: {
+                      toggleButtonViewModel: {
+                        toggleButtonViewModel: {
+                          defaultButtonViewModel: { buttonViewModel: { title: views } },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            ],
           },
         },
       },
@@ -228,7 +301,16 @@ function compare(results, baseline) {
       continue;
     }
     const delta = (result.usPerCall - previous) / previous;
-    const mark = delta > threshold ? 'REGRESSION' : delta < -threshold ? 'faster' : 'ok';
+    // A sub-microsecond case (a fast path that only checks a flag) swings by
+    // tens of percent on jitter alone: the relative test needs an absolute
+    // change too, or the gate fails on noise rather than on a regression.
+    const absolute = result.usPerCall - previous;
+    const mark =
+      delta > threshold && absolute > REGRESSION_FLOOR_US
+        ? 'REGRESSION'
+        : delta < -threshold && absolute < -REGRESSION_FLOOR_US
+          ? 'faster'
+          : 'ok';
     if (mark === 'REGRESSION') regressions++;
     console.log(
       `  ${mark.padEnd(10)} ${result.name}: ${previous.toFixed(2)} -> ${result.usPerCall.toFixed(2)} us ` +
@@ -326,6 +408,37 @@ async function main() {
           60
         ),
       (input) => upgradeFeedThumbnails(input)
+    ),
+    benchFresh(
+      'stage: transformTransportControls, player payload',
+      () => copies(makePlayerPayload(), 40),
+      (input) => transformTransportControls(input)
+    ),
+    benchFresh(
+      'stage: transformPlayerOverlays, player payload',
+      () => copies(makePlayerPayload(), 40),
+      (input) => transformPlayerOverlays(input)
+    ),
+    benchFresh(
+      'stage: enrichShortsPlayerOverlay, reel payload',
+      () => copies(makeReelPayload('benchShort01', '10,000 views', '1 day ago'), 40),
+      (input) => enrichShortsPlayerOverlay(input)
+    ),
+    benchFresh(
+      'util: parseTimestamps, 400 chapters',
+      () =>
+        Array.from({ length: 40 }, () =>
+          Array.from(
+            { length: 400 },
+            (_, i) => `${Math.floor(i / 6)}:${String((i * 9) % 60).padStart(2, '0')} Chapter ${i}`
+          ).join('\n')
+        ),
+      (text) => parseTimestamps(text)
+    ),
+    benchFresh(
+      'util: computeRemainingText, 1 tick',
+      () => Array.from({ length: 400 }, () => '1:02:03'),
+      (text) => computeRemainingText(text, 3723, 3600, false)
     ),
     benchFresh(
       'stage: addPreviews, 60 tiles',
