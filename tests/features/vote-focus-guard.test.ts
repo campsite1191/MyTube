@@ -112,6 +112,82 @@ function makeShortsButton(kind: FakeShortsButton['kind']): FakeShortsButton {
   return button;
 }
 
+describe('vote-focus-guard mounted bars', () => {
+  test('corrects a bar that mounts with Like selected, without a key press', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['document', 'MutationObserver', 'requestAnimationFrame']);
+
+    const buttons = [
+      makeShortsButton('like'),
+      makeShortsButton('dislike'),
+      makeShortsButton('action'),
+      makeShortsButton('action'),
+    ];
+    const bar = {
+      __instance: {
+        state: { MS: 0 } as Record<string, unknown>,
+        K: (patch: Record<string, number>) => {
+          Object.assign(bar.__instance.state, patch);
+        },
+      },
+      classList: { remove: () => {} },
+      querySelectorAll: () => buttons,
+    };
+    const watched: boolean[] = [];
+    const frames: Array<() => void> = [];
+    globals['requestAnimationFrame'] = (cb: () => void) => frames.push(cb);
+    let onMutation: () => void = () => {};
+    let disconnects = 0;
+    globals['MutationObserver'] = class {
+      constructor(cb: () => void) {
+        onMutation = cb;
+      }
+      observe(target: unknown, options: { childList: boolean; subtree: boolean }): void {
+        watched.push(Boolean(target) && options.subtree);
+      }
+      disconnect(): void {
+        disconnects += 1;
+      }
+    };
+    const documentMock = makeDocument({ roots: [bar] as unknown as FakeElement[] });
+    (documentMock.doc as unknown as Record<string, unknown>)['body'] = {};
+    globals['document'] = documentMock.doc;
+
+    const uninstall = installVoteFocusGuard();
+    assert.deepEqual(watched, [true]);
+
+    // The bar mounts with Like selected: one correction runs on the next frame.
+    onMutation();
+    onMutation();
+    assert.equal(frames.length, 1);
+    frames.shift()?.();
+    assert.equal(bar.__instance.state['MS'], 2);
+
+    // Without requestAnimationFrame the correction runs synchronously.
+    delete globals['requestAnimationFrame'];
+    bar.__instance.state['MS'] = 0;
+    onMutation();
+    assert.equal(bar.__instance.state['MS'], 2);
+
+    uninstall();
+    assert.equal(disconnects, 1);
+
+    // With no body the document element is watched instead.
+    const secondDoc = makeDocument({ roots: [] as unknown as FakeElement[] });
+    (secondDoc.doc as unknown as Record<string, unknown>)['documentElement'] = {};
+    globals['document'] = secondDoc.doc;
+    globals['MutationObserver'] = class {
+      observe(target: unknown): void {
+        watched.push(target !== undefined);
+      }
+      disconnect(): void {}
+    };
+    const secondUninstall = installVoteFocusGuard();
+    assert.deepEqual(watched, [true, true]);
+    secondUninstall();
+  });
+});
+
 describe('vote-focus-guard on Shorts', () => {
   interface FakeShortsBar {
     __instance: {

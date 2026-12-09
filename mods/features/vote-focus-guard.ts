@@ -14,7 +14,7 @@
  * their native focus state, and this guard moves focus off them onto the next
  * action-bar button the moment it lands on one.
  */
-import { NOOP } from '../core/lifecycle.ts';
+import { NOOP, observeDom } from '../core/lifecycle.ts';
 
 const TRANSPORT_CONTROLS_DOM_SELECTOR =
   'ytlr-watch-default [idomkey="transport-controls"], ytlr-watch-default ytlr-player-actions-container';
@@ -171,6 +171,28 @@ function scheduleShortsSelectionFix(): void {
   setTimeout(keepShortsSelectionOffVotes, 0);
 }
 
+/** One Shorts correction per animation frame: the page mutates constantly. */
+let shortsCorrectionScheduled = false;
+
+/**
+ * Corrects the Shorts selection on the next frame, once: a bar mounts with
+ * Like already selected (its state is created without the setter the wrapper
+ * patches), and the ring sits on Like until the first key press without this.
+ */
+function scheduleShortsCorrection(): void {
+  if (shortsCorrectionScheduled) return;
+  shortsCorrectionScheduled = true;
+  if (typeof requestAnimationFrame !== 'function') {
+    shortsCorrectionScheduled = false;
+    keepShortsSelectionOffVotes();
+    return;
+  }
+  requestAnimationFrame(() => {
+    shortsCorrectionScheduled = false;
+    keepShortsSelectionOffVotes();
+  });
+}
+
 function isUsableTransportButton(node: Element | undefined): boolean {
   if (!node || isVoteTransportElement(node)) return false;
   const rect = node.getBoundingClientRect();
@@ -263,6 +285,12 @@ export function installVoteFocusGuard(): () => void {
   };
   doc.addEventListener('focusin', onFocusIn, true);
   doc.addEventListener('keydown', onKeyDown, true);
+  // A bar mounts with Like selected, so the bar is corrected as it appears,
+  // before the first key finds it there.
+  const mountedBars = observeDom(doc.body ?? doc.documentElement, scheduleShortsCorrection, {
+    childList: true,
+    subtree: true,
+  });
 
   const uninstall = (): void => {
     if (activeUninstall !== uninstall) return;
@@ -270,6 +298,8 @@ export function installVoteFocusGuard(): () => void {
     lastDirection = 1;
     doc.removeEventListener('focusin', onFocusIn, true);
     doc.removeEventListener('keydown', onKeyDown, true);
+    mountedBars?.disconnect();
+    shortsCorrectionScheduled = false;
   };
   activeUninstall = uninstall;
   return uninstall;
