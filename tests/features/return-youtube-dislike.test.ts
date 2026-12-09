@@ -402,10 +402,9 @@ describe('return-youtube-dislike', () => {
     await new Promise((resolve) => setTimeout(resolve, 15));
 
     assert.equal(shortLikeBtn.dataset['ttCount'], '385K');
-    // The Shorts vote buttons keep their native focus state. Unlike Watch, the
-    // Shorts action bar does not skip a button whose focus attributes were
-    // cleared - it stops traversing past it, which leaves only Like reachable -
-    // so the vote focus guard moves focus off them instead.
+    // The Shorts action bar keeps its selection in its own state and never
+    // reads these focus attributes, so they are left as YouTube built them;
+    // the vote focus guard moves that selection off the vote buttons.
     assert.equal(shortLikeBtn.inert, false);
     assert.equal(shortLikeBtn.attrs['hybridnavfocusable'], 'true');
     assert.equal(shortLikeBtn.attrs['tabindex'], '0');

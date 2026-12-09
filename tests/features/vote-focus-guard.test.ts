@@ -3,8 +3,8 @@ import { describe, test } from 'node:test';
 import { NOOP } from '../../mods/core/lifecycle.ts';
 import {
   clearStaleVoteFocus,
-  escapeShortsVoteFocus,
   installVoteFocusGuard,
+  keepShortsSelectionOffVotes,
   keepTransportSelectionOffVotes,
 } from '../../mods/features/vote-focus-guard.ts';
 import { preserveGlobals } from '../helpers/sandbox.ts';
@@ -113,130 +113,159 @@ function makeShortsButton(kind: FakeShortsButton['kind']): FakeShortsButton {
 }
 
 describe('vote-focus-guard on Shorts', () => {
-  test('moves focus off a vote button onto the next action-bar button', (t) => {
-    const globals = globalThis as Record<string, unknown>;
-    preserveGlobals(t, ['document']);
-
-    const like = makeShortsButton('like');
-    const dislike = makeShortsButton('dislike');
-    const comment = makeShortsButton('action');
-    const share = makeShortsButton('action');
-    const bar = {
-      querySelectorAll: () => [like, dislike, comment, share],
+  interface FakeShortsBar {
+    __instance: {
+      state: Record<string, unknown>;
+      K: (patch: Record<string, number>) => void;
     };
-    // Every button resolves the bar from itself, and the vote buttons resolve
-    // themselves as the vote selector.
-    for (const button of [like, dislike, comment, share]) {
-      button.parentElement = bar;
-      button.closest = (selector: string) =>
-        selector === 'ytlr-reel-action-bar-view-model'
-          ? bar
-          : button.kind === 'like' || button.kind === 'dislike'
-            ? button
-            : null;
-    }
+    classList: { remove: () => void };
+    querySelectorAll: () => FakeShortsButton[];
+  }
 
-    const { doc, listeners } = makeDocument();
-    globals['document'] = doc;
-    const uninstall = installVoteFocusGuard();
-    t.after(uninstall);
+  /** A bar whose selection lives in its own state, as the live shell has it. */
+  function makeBar(buttons: FakeShortsButton[], state: Record<string, unknown>): FakeShortsBar {
+    return {
+      __instance: {
+        state,
+        K: (patch) => {
+          Object.assign(state, patch);
+        },
+      },
+      classList: { remove: () => {} },
+      querySelectorAll: () => buttons,
+    };
+  }
 
-    const focusIn = [...(listeners.get('focusin') ?? [])];
-    assert.ok(focusIn.length >= 1, 'the guard must listen for focus');
-    for (const fn of focusIn) fn({ target: dislike } as unknown as Event);
+  function installBars(t: { after: (fn: () => void) => void }, bars: FakeShortsBar[]): ReturnType<typeof makeDocument> {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['document']);
+    const documentMock = makeDocument({ roots: bars as unknown as FakeElement[] });
+    globals['document'] = documentMock.doc;
+    return documentMock;
+  }
 
-    // Focus lands on Comments, never stays on the display-only button, and the
-    // stale focus pill is cleared from the vote subtree.
-    assert.deepEqual(comment.focused, ['action']);
-    assert.deepEqual(share.focused, []);
-    assert.deepEqual(like.focused, []);
-    assert.deepEqual(dislike.removed, ['zylon-focus']);
+  function makeShortsButtons(): FakeShortsButton[] {
+    return [
+      makeShortsButton('like'),
+      makeShortsButton('dislike'),
+      makeShortsButton('action'),
+      makeShortsButton('action'),
+    ];
+  }
 
-    // A real action-bar button keeps focus: nothing is moved off it.
-    for (const fn of focusIn) fn({ target: comment } as unknown as Event);
-    assert.deepEqual(comment.focused, ['action']);
-    assert.deepEqual(share.focused, []);
-  });
-
-  test('moves focus backwards at the end of the bar and tolerates missing buttons', (t) => {
+  test('tolerates a document or a bar without a query', (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['document']);
 
-    const like = makeShortsButton('like');
-    const dislike = makeShortsButton('dislike');
-    const comment = makeShortsButton('action');
-    const bar = { querySelectorAll: () => [comment, like, dislike] };
-    for (const button of [comment, like, dislike]) {
-      button.parentElement = bar;
-      button.closest = (selector: string) =>
-        selector === 'ytlr-reel-action-bar-view-model'
-          ? bar
-          : button.kind === 'like' || button.kind === 'dislike'
-            ? button
-            : null;
-    }
+    // No querySelectorAll at all: both guards return before touching anything.
+    globals['document'] = {} as unknown as Document;
+    assert.doesNotThrow(() => keepShortsSelectionOffVotes());
+    assert.doesNotThrow(() => clearStaleVoteFocus());
 
-    const { doc, listeners } = makeDocument();
-    globals['document'] = doc;
+    // querySelectorAll returns nothing: no bars, no vote containers.
+    globals['document'] = { querySelectorAll: () => undefined } as unknown as Document;
+    assert.doesNotThrow(() => keepShortsSelectionOffVotes());
+    assert.doesNotThrow(() => clearStaleVoteFocus());
+
+    // A vote container without its own querySelectorAll loses the class only.
+    const removed: string[] = [];
+    const root = { classList: { remove: (name: string) => removed.push(name) } };
+    globals['document'] = { querySelectorAll: () => [root] } as unknown as Document;
+    clearStaleVoteFocus();
+    assert.deepEqual(removed, ['zylon-focus']);
+
+    // A bar without its own querySelectorAll contributes no buttons.
+    const bar = { __instance: { state: { MS: 0 }, K: () => {} } };
+    globals['document'] = { querySelectorAll: () => [bar] } as unknown as Document;
+    assert.doesNotThrow(() => keepShortsSelectionOffVotes());
+    assert.equal((bar.__instance.state as Record<string, unknown>)['MS'], 0);
+  });
+
+  test('moves the bar selection off Like onto the first usable button', (t) => {
+    const buttons = makeShortsButtons();
+    const bar = makeBar(buttons, { MS: 0 });
+    installBars(t, [bar]);
+
+    keepShortsSelectionOffVotes();
+
+    // The bar's state is patched (not `tabindex`, which its key handling
+    // never reads): the selection lands on Comments, skipping both votes.
+    assert.equal(bar.__instance.state['MS'], 2);
+  });
+
+  test('skips backwards onto a usable button to the left', async (t) => {
+    // Comments before the vote button: travelling left from a vote button
+    // lands on Comments instead of clearing the selection.
+    const comment = makeShortsButton('action');
+    const vote = makeShortsButton('like');
+    const bar = makeBar([comment, vote], { MS: 1 });
+    const { listeners } = installBars(t, [bar]);
     const uninstall = installVoteFocusGuard();
     t.after(uninstall);
 
-    for (const fn of [...(listeners.get('focusin') ?? [])]) fn({ target: dislike } as unknown as Event);
-    // Nothing follows the vote buttons, so focus wraps to the first usable one.
-    assert.deepEqual(comment.focused, ['action']);
-
-    // A vote button with no bar and no focusable neighbour moves nothing.
-    const orphan = makeShortsButton('like');
-    for (const fn of [...(listeners.get('focusin') ?? [])]) fn({ target: orphan } as unknown as Event);
-    assert.deepEqual(comment.focused, ['action']);
+    for (const fn of [...(listeners.get('keydown') ?? [])]) fn({ key: 'ArrowLeft' } as unknown as Event);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(bar.__instance.state['MS'], 0);
   });
-});
 
-test('covers the focus-pill cleanup, an unlisted vote button, and unusable neighbours', (t) => {
-  const globals = globalThis as Record<string, unknown>;
-  preserveGlobals(t, ['document']);
-  globals['document'] = { querySelectorAll: () => [], querySelector: () => null } as unknown as Document;
+  test('leaves a usable selection, an ambiguous state, and a missing bar alone', (t) => {
+    const usable = makeShortsButtons();
+    const usableBar = makeBar(usable, { MS: 3 });
+    // Two numeric fields: which one is the selection is unknowable.
+    const ambiguous = makeShortsButtons();
+    const ambiguousBar = makeBar(ambiguous, { MS: 0, other: 1 });
+    // No numeric field at all.
+    const empty = makeShortsButtons();
+    const emptyBar = makeBar(empty, { MS: 'nope' });
+    // An index past the end of the bar.
+    const past = makeShortsButtons();
+    const pastBar = makeBar(past, { MS: 9 });
+    // No state patch entry point.
+    const noPatch = makeShortsButtons();
+    const noPatchBar = makeBar(noPatch, { MS: 0 });
+    delete (noPatchBar.__instance as { K?: unknown }).K;
+    installBars(t, [usableBar, ambiguousBar, emptyBar, pastBar, noPatchBar]);
 
-  const pillRemovals: string[] = [];
-  const pill = { classList: { remove: (name: string) => pillRemovals.push(name) } };
-  const voteOnlyBar = { querySelectorAll: () => [makeShortsButton('like')] };
+    assert.doesNotThrow(() => keepShortsSelectionOffVotes());
+    assert.equal(usableBar.__instance.state['MS'], 3);
+    assert.equal(ambiguousBar.__instance.state['MS'], 0);
+    assert.equal(emptyBar.__instance.state['MS'], 'nope');
+    assert.equal(pastBar.__instance.state['MS'], 9);
+    assert.equal(noPatchBar.__instance.state['MS'], 0);
+  });
 
-  const voteWithPill = {
-    matches: () => true,
-    classList: { remove: () => {} },
-    querySelectorAll: () => [pill],
-    closest: () => voteOnlyBar,
-  } as unknown as Element;
-  escapeShortsVoteFocus(voteWithPill);
-  // The stale pill inside the vote subtree is cleared with the button.
-  assert.deepEqual(pillRemovals, ['zylon-focus']);
+  test('clears the selection when no usable button lies in the direction of travel', async (t) => {
+    const buttons = makeShortsButtons();
+    const bar = makeBar(buttons, { MS: 1 });
+    const { listeners } = installBars(t, [bar]);
+    const uninstall = installVoteFocusGuard();
+    t.after(uninstall);
 
-  // Without `querySelectorAll` there is no pill to clear.
-  const strippedVote = {
-    matches: () => true,
-    classList: { remove: () => {} },
-    closest: () => voteOnlyBar,
-  } as unknown as Element;
-  assert.doesNotThrow(() => escapeShortsVoteFocus(strippedVote));
+    // Press left: the correction runs after the bar's own handler.
+    for (const fn of [...(listeners.get('keydown') ?? [])]) fn({ key: 'ArrowLeft' } as unknown as Event);
+    await new Promise((resolve) => setTimeout(resolve, 5));
 
-  // A bar with nothing but vote buttons cannot move focus anywhere.
-  const voteInList = makeShortsButton('dislike');
-  const voteBar = { querySelectorAll: () => [voteInList] };
-  (voteInList as unknown as { closest: unknown }).closest = () => voteBar;
-  assert.doesNotThrow(() => escapeShortsVoteFocus(voteInList as unknown as Element));
+    // Nothing usable lies to the left of Dislike, so the selection is
+    // cleared, which releases the bar for native navigation.
+    assert.equal(bar.__instance.state['MS'], -1);
+  });
 
-  // A neighbour without `focus()` is skipped; the next one takes focus.
-  const noFocus = { querySelector: () => null };
-  const share = { focused: [] as string[], focus: () => share.focused.push('share') };
-  const bar = { querySelectorAll: () => [noFocus, share] };
-  const unlistedVote = {
-    matches: () => true,
-    classList: { remove: () => {} },
-    querySelectorAll: () => [],
-    closest: () => bar,
-  } as unknown as Element;
-  escapeShortsVoteFocus(unlistedVote);
-  assert.deepEqual(share.focused, ['share']);
+  test('corrects the selection on focus and after a right press', async (t) => {
+    const buttons = makeShortsButtons();
+    const bar = makeBar(buttons, { MS: 0 });
+    const { listeners } = installBars(t, [bar]);
+    const uninstall = installVoteFocusGuard();
+    t.after(uninstall);
+
+    for (const fn of [...(listeners.get('focusin') ?? [])]) fn({ target: {} } as unknown as Event);
+    assert.equal(bar.__instance.state['MS'], 2);
+
+    // A right press re-selects Like first; the scheduled fix moves it on.
+    bar.__instance.state['MS'] = 0;
+    for (const fn of [...(listeners.get('keydown') ?? [])]) fn({ key: 'ArrowRight' } as unknown as Event);
+    await new Promise((resolve) => setTimeout(resolve, 5));
+    assert.equal(bar.__instance.state['MS'], 2);
+  });
 });
 
 describe('vote-focus-guard', () => {

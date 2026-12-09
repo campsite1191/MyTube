@@ -3,9 +3,9 @@
  * labels, rendered via `data-tt-count` + CSS (`::after`); on Watch the vote
  * buttons are inert and non-focusable, so D-pad navigation skips them instead
  * of landing on a dead button. On Shorts they only get counts: that action bar
- * does not skip a button whose focus attributes were cleared, so focus is moved
- * off them by the vote focus guard instead. `inert` is applied ONLY to the leaf
- * Watch vote buttons —
+ * keeps its selection in its own state and ignores focus attributes, so the
+ * vote focus guard moves the selection off them instead. `inert` is applied
+ * ONLY to the leaf Watch vote buttons —
  * never to an ancestor container (e.g. `ytlr-like-button-renderer` or
  * `[idomkey="like-dislike-container"]`): making an ancestor inert kills focus for
  * the whole Watch transport row, so D-pad skips Description/Comments/Settings and
@@ -30,7 +30,7 @@ import { formatCompactCount } from '../utils/feed-helpers.ts';
 import { readFormattedText } from '../utils/innertube-ast.ts';
 import { readRecordPath } from '../utils/type-guards.ts';
 import {
-  escapeShortsVoteFocus,
+  keepShortsSelectionOffVotes,
   keepTransportSelectionOffVotes,
   SHORTS_DISLIKE_SELECTOR,
   SHORTS_LIKE_SELECTOR,
@@ -273,16 +273,13 @@ function clearShortsOverlayState(): void {
 
 function applyShortsOverlayLabels(shorts: ShortsOverlayCounts): void {
   if (typeof document === 'undefined') return;
-  // The Shorts vote buttons show their counts but are not selectable. Unlike
-  // Watch, their focus attributes are left alone: the Shorts action bar does
-  // not skip a button whose attributes were cleared, it stops traversing past
-  // it, which is how only the like button stayed reachable. Focus is moved
-  // off them by the vote focus guard instead, the moment it lands on one.
+  // The Shorts vote buttons show counts but are not selectable. Their focus
+  // attributes are not touched: this bar keeps its selection in its own state
+  // and never reads `tabindex`/`hybridnavfocusable`, so the guard moves that
+  // selection off them instead (see vote-focus-guard.ts).
   applyButtonLabels(SHORTS_LIKE_SELECTOR, shorts.likeCount, false);
   applyButtonLabels(SHORTS_DISLIKE_SELECTOR, shorts.dislikeCount, false);
-  for (const vote of queryElements(`${SHORTS_LIKE_SELECTOR}, ${SHORTS_DISLIKE_SELECTOR}`)) {
-    escapeShortsVoteFocus(vote);
-  }
+  keepShortsSelectionOffVotes();
 }
 
 /** Displays like counts from `reel_item_watch` and RYD dislike counts on the Shorts action bar. */
