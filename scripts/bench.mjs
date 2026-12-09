@@ -27,7 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { patchPlaybackContextBody } from '../mods/core/innertube-interceptor.ts';
-import { applyAiSlopBadgesToItems, loadAiSlopListFromCache } from '../mods/features/ai-slop.ts';
+import { applyAiSlopBadgesToItems, refreshAiSlopList } from '../mods/features/ai-slop.ts';
 import { filterFeedItemsSync } from '../mods/transforms/feed-filter.ts';
 import { transformInnertubeResponseSync } from '../mods/transforms/innertube-response.ts';
 import { addLongPress } from '../mods/transforms/long-press.ts';
@@ -238,23 +238,18 @@ function compare(results, baseline) {
   return regressions;
 }
 
-function main() {
-  // Load the AI-slop lists so the badge path measures a real match, not the
+async function main() {
+  // Load the AI-slop lists through the real download path (they are kept in RAM
+  // only, never cached) so the badge path measures a real match instead of the
   // empty-list shortcut it takes on a first run.
-  globalThis.localStorage = {
-    getItem: (key) =>
-      key.includes('blocklist')
-        ? Array.from({ length: 500 }, (_, i) => `@channel${i}`).join('\n')
-        : key.includes('warnlist')
-          ? '@channel7\n@channel11'
-          : null,
-    setItem: () => {},
-    removeItem: () => {},
-    clear: () => {},
-    key: () => null,
-    length: 0,
-  };
-  loadAiSlopListFromCache();
+  globalThis.fetch = async (url) => ({
+    ok: true,
+    text: async () =>
+      String(url).includes('warnlist')
+        ? '@channel7\n@channel11'
+        : Array.from({ length: 500 }, (_, i) => `@channel${i}`).join('\n'),
+  });
+  await refreshAiSlopList();
 
   const oneTile = copies(makeTile(0), 400);
   const bodyWithContext = JSON.stringify({
@@ -375,4 +370,4 @@ function main() {
   }
 }
 
-main();
+await main();

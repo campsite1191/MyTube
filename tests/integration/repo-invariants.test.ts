@@ -471,6 +471,14 @@ describe('Repository, CI workflow & module invariants', () => {
       assert.equal(yml.includes('--no-package-lock'), true, `${wf} must pass --no-package-lock`);
     }
 
+    // The benchmark script is .mjs, so nothing type-checks it: a broken
+    // import there stayed unnoticed, so CI must at least run it.
+    const lintJsForBench = fs.readFileSync(path.join(workflowsDir, 'lint_js.yml'), 'utf8');
+    assert.ok(
+      lintJsForBench.includes('node scripts/bench.mjs --json'),
+      'lint_js.yml must smoke-run the benchmark script'
+    );
+
     const keepAliveYml = fs.readFileSync(path.join(workflowsDir, 'keep_ccache_alive.yml'), 'utf8');
     assert.equal(keepAliveYml.includes("cron: '17 3 */3 * *'"), true);
   });

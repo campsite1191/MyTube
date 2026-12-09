@@ -81,5 +81,11 @@ jobs:
       - name: Check Bundle Size Budget
         run: node scripts/check-bundle-size.mjs
 
+      # The benchmark script is not type-checked (it is .mjs) and nothing else
+      # runs it: a broken import there sat unnoticed until someone tried it by
+      # hand. One --json run proves it still loads and measures.
+      - name: Smoke-Run the Benchmark Script
+        run: node scripts/bench.mjs --json > /dev/null
+
       - name: Run Regression & E2E Tests with 100% Coverage
         run: npm run lint:coverage
