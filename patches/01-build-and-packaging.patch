@@ -80,7 +80,7 @@ diff --git a/cobalt/build/configs/android-arm/args.gn b/cobalt/build/configs/and
 index 61f94d8..77d7ec2 100644
 --- a/cobalt/build/configs/android-arm/args.gn
 +++ b/cobalt/build/configs/android-arm/args.gn
-@@ -1,3 +1,16 @@
+@@ -1,3 +1,19 @@
  import("//cobalt/build/configs/android_common.gn")
  
  target_cpu = "arm"
@@ -89,8 +89,11 @@ index 61f94d8..77d7ec2 100644
 +arm_version = 8
 +arm_tune = "cortex-a73"
 +
-+# Required with arm_version = 8: Rust .rlib bitcode uses armv7-none-linux-android while C++ uses thumbv8a.
-+use_thin_lto = false
++# ThinLTO for C++ only: Rust has no armv8a Android triple (only
++# armv7-linux-androideabi), so its bitcode cannot join a thumbv8a link.
++# Kept native, Rust links into the LTO'd C++ and the pass still runs.
++use_thin_lto = true
++toolchain_supports_rust_thin_lto = false
 +
 +# Target Android 12 (API 31) directly, dropping legacy < API 31 compatibility.
 +# Keep NDK C/C++ sysroot at API 29 so OpenSL ES (deprecated in API 30) compiles cleanly under -Werror.

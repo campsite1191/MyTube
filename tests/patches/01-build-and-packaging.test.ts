@@ -48,11 +48,12 @@ describe(PATCH_NAME, () => {
     assert.equal(hasContextLineContaining(buildGn, 'disable_compression = true'), true);
   });
 
-  test('[CP-01-04] tunes android-arm for ARMv8 Cortex-A73 with form-factor-neutral comments and disables ThinLTO', () => {
+  test('[CP-01-04] tunes android-arm for ARMv8 Cortex-A73 and enables ThinLTO for C++ only', () => {
     const argsGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/build/configs/android-arm/args.gn');
     assert.equal(hasAddedLineContaining(argsGn, 'arm_version = 8'), true);
     assert.equal(hasAddedLineContaining(argsGn, 'arm_tune = "cortex-a73"'), true);
-    assert.equal(hasAddedLineContaining(argsGn, 'use_thin_lto = false'), true);
+    assert.equal(hasAddedLineContaining(argsGn, 'use_thin_lto = true'), true);
+    assert.equal(hasAddedLineContaining(argsGn, 'toolchain_supports_rust_thin_lto = false'), true);
     assert.equal(
       argsGn.added.some((line) => /\btv\b/i.test(line)),
       false,
