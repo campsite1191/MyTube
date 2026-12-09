@@ -402,10 +402,9 @@ jobs:
           export CCACHE_BASEDIR="$PWD"
           export CCACHE_NOHASHDIR=true
           export CCACHE_CPP2=yes
-          # Cap the cache below the repository quota: a per-run cache that
-          # fills the quota makes every later Save fail and every build cold.
-          ccache -M 5G
-          ccache -c
+          # No ccache cap: GitHub owns the cache and its quota, so the size
+          # is left to the repository's cache handling.
+          ccache -M 0
           ccache -z
 
           # Reserve 30m before the 360m job cap so quiescing, Save ccache, and Auto-Retry always complete.
