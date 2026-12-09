@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 import { NOOP } from '../../mods/core/lifecycle.ts';
 import {
   clearStaleVoteFocus,
+  escapeShortsVoteFocus,
   installVoteFocusGuard,
   keepTransportSelectionOffVotes,
 } from '../../mods/features/vote-focus-guard.ts';
@@ -78,6 +79,165 @@ function makeButtons(count: number): {
   };
   return { instance, calls };
 }
+
+interface FakeShortsButton {
+  kind: 'like' | 'dislike' | 'action';
+  removed: string[];
+  focused: string[];
+  matches: (selector: string) => boolean;
+  querySelector: () => null;
+  querySelectorAll: () => never[];
+  classList: { remove: (name: string) => void };
+  focus: () => void;
+  closest: (selector: string) => unknown;
+  parentElement: unknown;
+}
+
+/** One button of a Shorts action bar; `kind` decides how it matches. */
+function makeShortsButton(kind: FakeShortsButton['kind']): FakeShortsButton {
+  const button: FakeShortsButton = {
+    kind,
+    removed: [],
+    focused: [],
+    matches: (selector) =>
+      (kind === 'like' && selector.includes('ytlr-toggle-button-view-model')) ||
+      (kind === 'dislike' && selector.includes('aria-label="Dislike"')),
+    querySelector: () => null,
+    querySelectorAll: () => [],
+    classList: { remove: (name: string) => button.removed.push(name) },
+    focus: () => button.focused.push(kind),
+    closest: () => null,
+    parentElement: null,
+  };
+  return button;
+}
+
+describe('vote-focus-guard on Shorts', () => {
+  test('moves focus off a vote button onto the next action-bar button', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['document']);
+
+    const like = makeShortsButton('like');
+    const dislike = makeShortsButton('dislike');
+    const comment = makeShortsButton('action');
+    const share = makeShortsButton('action');
+    const bar = {
+      querySelectorAll: () => [like, dislike, comment, share],
+    };
+    // Every button resolves the bar from itself, and the vote buttons resolve
+    // themselves as the vote selector.
+    for (const button of [like, dislike, comment, share]) {
+      button.parentElement = bar;
+      button.closest = (selector: string) =>
+        selector === 'ytlr-reel-action-bar-view-model'
+          ? bar
+          : button.kind === 'like' || button.kind === 'dislike'
+            ? button
+            : null;
+    }
+
+    const { doc, listeners } = makeDocument();
+    globals['document'] = doc;
+    const uninstall = installVoteFocusGuard();
+    t.after(uninstall);
+
+    const focusIn = [...(listeners.get('focusin') ?? [])];
+    assert.ok(focusIn.length >= 1, 'the guard must listen for focus');
+    for (const fn of focusIn) fn({ target: dislike } as unknown as Event);
+
+    // Focus lands on Comments, never stays on the display-only button, and the
+    // stale focus pill is cleared from the vote subtree.
+    assert.deepEqual(comment.focused, ['action']);
+    assert.deepEqual(share.focused, []);
+    assert.deepEqual(like.focused, []);
+    assert.deepEqual(dislike.removed, ['zylon-focus']);
+
+    // A real action-bar button keeps focus: nothing is moved off it.
+    for (const fn of focusIn) fn({ target: comment } as unknown as Event);
+    assert.deepEqual(comment.focused, ['action']);
+    assert.deepEqual(share.focused, []);
+  });
+
+  test('moves focus backwards at the end of the bar and tolerates missing buttons', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['document']);
+
+    const like = makeShortsButton('like');
+    const dislike = makeShortsButton('dislike');
+    const comment = makeShortsButton('action');
+    const bar = { querySelectorAll: () => [comment, like, dislike] };
+    for (const button of [comment, like, dislike]) {
+      button.parentElement = bar;
+      button.closest = (selector: string) =>
+        selector === 'ytlr-reel-action-bar-view-model'
+          ? bar
+          : button.kind === 'like' || button.kind === 'dislike'
+            ? button
+            : null;
+    }
+
+    const { doc, listeners } = makeDocument();
+    globals['document'] = doc;
+    const uninstall = installVoteFocusGuard();
+    t.after(uninstall);
+
+    for (const fn of [...(listeners.get('focusin') ?? [])]) fn({ target: dislike } as unknown as Event);
+    // Nothing follows the vote buttons, so focus wraps to the first usable one.
+    assert.deepEqual(comment.focused, ['action']);
+
+    // A vote button with no bar and no focusable neighbour moves nothing.
+    const orphan = makeShortsButton('like');
+    for (const fn of [...(listeners.get('focusin') ?? [])]) fn({ target: orphan } as unknown as Event);
+    assert.deepEqual(comment.focused, ['action']);
+  });
+});
+
+test('covers the focus-pill cleanup, an unlisted vote button, and unusable neighbours', (t) => {
+  const globals = globalThis as Record<string, unknown>;
+  preserveGlobals(t, ['document']);
+  globals['document'] = { querySelectorAll: () => [], querySelector: () => null } as unknown as Document;
+
+  const pillRemovals: string[] = [];
+  const pill = { classList: { remove: (name: string) => pillRemovals.push(name) } };
+  const voteOnlyBar = { querySelectorAll: () => [makeShortsButton('like')] };
+
+  const voteWithPill = {
+    matches: () => true,
+    classList: { remove: () => {} },
+    querySelectorAll: () => [pill],
+    closest: () => voteOnlyBar,
+  } as unknown as Element;
+  escapeShortsVoteFocus(voteWithPill);
+  // The stale pill inside the vote subtree is cleared with the button.
+  assert.deepEqual(pillRemovals, ['zylon-focus']);
+
+  // Without `querySelectorAll` there is no pill to clear.
+  const strippedVote = {
+    matches: () => true,
+    classList: { remove: () => {} },
+    closest: () => voteOnlyBar,
+  } as unknown as Element;
+  assert.doesNotThrow(() => escapeShortsVoteFocus(strippedVote));
+
+  // A bar with nothing but vote buttons cannot move focus anywhere.
+  const voteInList = makeShortsButton('dislike');
+  const voteBar = { querySelectorAll: () => [voteInList] };
+  (voteInList as unknown as { closest: unknown }).closest = () => voteBar;
+  assert.doesNotThrow(() => escapeShortsVoteFocus(voteInList as unknown as Element));
+
+  // A neighbour without `focus()` is skipped; the next one takes focus.
+  const noFocus = { querySelector: () => null };
+  const share = { focused: [] as string[], focus: () => share.focused.push('share') };
+  const bar = { querySelectorAll: () => [noFocus, share] };
+  const unlistedVote = {
+    matches: () => true,
+    classList: { remove: () => {} },
+    querySelectorAll: () => [],
+    closest: () => bar,
+  } as unknown as Element;
+  escapeShortsVoteFocus(unlistedVote);
+  assert.deepEqual(share.focused, ['share']);
+});
 
 describe('vote-focus-guard', () => {
   test('remaps vote selections in both directions, falls back, and skips unusable slots', (t) => {

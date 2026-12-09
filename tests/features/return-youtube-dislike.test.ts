@@ -402,18 +402,18 @@ describe('return-youtube-dislike', () => {
     await new Promise((resolve) => setTimeout(resolve, 15));
 
     assert.equal(shortLikeBtn.dataset['ttCount'], '385K');
-    // Shorts vote buttons are inert display-only labels, like Watch: YouTube's
-    // focus container skips them, so focus flows to the other action-bar buttons
-    // instead of landing on a dead button.
-    assert.equal(shortLikeBtn.inert, true);
-    assert.equal(shortLikeBtn.attrs['hybridnavfocusable'], 'false');
-    assert.equal(shortLikeBtn.attrs['tabindex'], '-1');
+    // The Shorts vote buttons keep their native focus state. Unlike Watch, the
+    // Shorts action bar does not skip a button whose focus attributes were
+    // cleared - it stops traversing past it, which leaves only Like reachable -
+    // so the vote focus guard moves focus off them instead.
+    assert.equal(shortLikeBtn.inert, false);
+    assert.equal(shortLikeBtn.attrs['hybridnavfocusable'], 'true');
+    assert.equal(shortLikeBtn.attrs['tabindex'], '0');
     assert.equal(shortDislikeBtn.dataset['ttCount'], '3.2K');
-    assert.equal(shortDislikeBtn.inert, true);
-    assert.equal(shortDislikeBtn.attrs['hybridnavfocusable'], 'false');
-    assert.equal(shortDislikeBtn.attrs['tabindex'], '-1');
-    // The comment button was never touched: it stays focusable, so D-pad
-    // navigation can reach it past the vote buttons.
+    assert.equal(shortDislikeBtn.inert, false);
+    assert.equal(shortDislikeBtn.attrs['hybridnavfocusable'], 'true');
+    assert.equal(shortDislikeBtn.attrs['tabindex'], '0');
+    // The comment button is left exactly as YouTube built it.
     assert.equal(shortCommentBtn.inert, false);
     assert.equal(shortCommentBtn.attrs['hybridnavfocusable'], 'true');
     assert.equal(shortCommentBtn.attrs['tabindex'], '0');

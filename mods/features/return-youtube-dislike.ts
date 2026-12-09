@@ -1,8 +1,11 @@
 /**
- * Return YouTube Dislike for TV: live like + RYD dislike counts as display-only labels,
- * rendered via `data-tt-count` + CSS (`::after`); the vote buttons are inert and
- * non-focusable on Watch and Shorts alike, so D-pad navigation skips them instead of
- * landing on a dead button. `inert` is applied ONLY to the leaf vote buttons —
+ * Return YouTube Dislike for TV: live like + RYD dislike counts as display-only
+ * labels, rendered via `data-tt-count` + CSS (`::after`); on Watch the vote
+ * buttons are inert and non-focusable, so D-pad navigation skips them instead
+ * of landing on a dead button. On Shorts they only get counts: that action bar
+ * does not skip a button whose focus attributes were cleared, so focus is moved
+ * off them by the vote focus guard instead. `inert` is applied ONLY to the leaf
+ * Watch vote buttons —
  * never to an ancestor container (e.g. `ytlr-like-button-renderer` or
  * `[idomkey="like-dislike-container"]`): making an ancestor inert kills focus for
  * the whole Watch transport row, so D-pad skips Description/Comments/Settings and
@@ -26,7 +29,12 @@ import { injectCss } from '../core/styles.ts';
 import { formatCompactCount } from '../utils/feed-helpers.ts';
 import { readFormattedText } from '../utils/innertube-ast.ts';
 import { readRecordPath } from '../utils/type-guards.ts';
-import { keepTransportSelectionOffVotes } from './vote-focus-guard.ts';
+import {
+  escapeShortsVoteFocus,
+  keepTransportSelectionOffVotes,
+  SHORTS_DISLIKE_SELECTOR,
+  SHORTS_LIKE_SELECTOR,
+} from './vote-focus-guard.ts';
 
 const LIKE_BUTTON_SELECTOR =
   'ytlr-watch-default yt-button-container[idomkey="like-button"], ytlr-watch-default [idomkey="like-button"]';
@@ -52,10 +60,6 @@ let rydInstalled = false;
 
 const VOTE_TARGET =
   ':is(ytlr-like-button-renderer, [idomkey="like-dislike-container"], [idomkey="like-button"], [idomkey="dislike-button"])';
-const SHORTS_LIKE_SELECTOR =
-  'ytlr-reel-action-bar-view-model ytlr-reel-action-bar-button-view-model:has(ytlr-toggle-button-view-model)';
-const SHORTS_DISLIKE_SELECTOR =
-  'ytlr-reel-action-bar-view-model ytlr-reel-action-bar-button-view-model:has(yt-button-container[aria-label="Dislike"])';
 const SHORTS_COUNT_TARGET = 'ytlr-reel-action-bar-button-view-model[data-tt-count]';
 const VOTE_COUNT_RE = /^(\d[\d,]*(?:\.\d+)?)\s*([KMBT])?$/i;
 
@@ -269,11 +273,16 @@ function clearShortsOverlayState(): void {
 
 function applyShortsOverlayLabels(shorts: ShortsOverlayCounts): void {
   if (typeof document === 'undefined') return;
-  // Like Watch, the Shorts vote buttons are inert display-only labels:
-  // YouTube's own focus container skips inert elements, so focus flows
-  // to the other action-bar buttons (comment, share, …) instead.
-  applyButtonLabels(SHORTS_LIKE_SELECTOR, shorts.likeCount);
-  applyButtonLabels(SHORTS_DISLIKE_SELECTOR, shorts.dislikeCount);
+  // The Shorts vote buttons show their counts but are not selectable. Unlike
+  // Watch, their focus attributes are left alone: the Shorts action bar does
+  // not skip a button whose attributes were cleared, it stops traversing past
+  // it, which is how only the like button stayed reachable. Focus is moved
+  // off them by the vote focus guard instead, the moment it lands on one.
+  applyButtonLabels(SHORTS_LIKE_SELECTOR, shorts.likeCount, false);
+  applyButtonLabels(SHORTS_DISLIKE_SELECTOR, shorts.dislikeCount, false);
+  for (const vote of queryElements(`${SHORTS_LIKE_SELECTOR}, ${SHORTS_DISLIKE_SELECTOR}`)) {
+    escapeShortsVoteFocus(vote);
+  }
 }
 
 /** Displays like counts from `reel_item_watch` and RYD dislike counts on the Shorts action bar. */
