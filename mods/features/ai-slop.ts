@@ -12,7 +12,10 @@
  * badge; nothing is hidden.
  *
  * The published lists are handle-only today, so matching accepts whichever
- * identity a payload exposes: channel handle and/or `UC...` channel id.
+ * identity a payload exposes: channel handle and/or `UC...` channel id. A
+ * channel id seen next to its own handle is remembered, because YouTube TV's
+ * home tiles carry only the id while the watch page's related shelf carries
+ * both: the pair is learned there and the home feed matches through it.
  */
 import { LIST_REQUEST_TIMEOUT_MS, withRequestTimeout } from '../core/request-timeout.ts';
 import type { FeedItem } from '../types/innertube.ts';
@@ -90,10 +93,26 @@ export interface ChannelIdentity {
 const EMPTY_IDENTITY: ChannelIdentity = { handles: [], channelIds: [] };
 
 /**
+ * Channel id (`UC...`) to handle, learned from payloads carrying both. The
+ * lists are handle-only and a home tile has no handle anywhere, so this map
+ * is what lets a home tile match at all. It grows with the channels the page
+ * has already shown — a session's feeds, not time — at ~70 bytes a pair.
+ */
+const channelHandleById = new Map<string, string>();
+
+/** Records one id/handle pair, skipping a rewrite of the pair already known. */
+function rememberChannelHandle(channelId: string, handle: string): void {
+  if (channelHandleById.get(channelId) !== handle) channelHandleById.set(channelId, handle);
+}
+
+/**
  * Collects the channel handles and ids a feed item references (channel links,
  * menu commands, browse endpoints), walking at most 10 levels deep. Non-media
  * entries (shelves, headers) return an empty identity: their children are
  * processed individually and a shelf aggregates many channels.
+ *
+ * Also records each id seen next to its own handle (`channelHandleById`), so a
+ * later item carrying only the id — what the home feed sends — can match.
  */
 export function extractChannelIdentity(item: FeedItem | null | undefined): ChannelIdentity {
   const target = unwrapFeedItem(item);
@@ -107,6 +126,12 @@ export function extractChannelIdentity(item: FeedItem | null | undefined): Chann
     if (Array.isArray(node)) {
       for (const element of node) visit(element, depth + 1);
       return;
+    }
+    const record = node as Record<string, unknown>;
+    const ownChannelId = normalizeChannelId(record['browseId']);
+    if (ownChannelId) {
+      const ownHandle = normalizeChannelHandle(HANDLE_PATH_RE.exec(String(record['canonicalBaseUrl'] ?? ''))?.[1]);
+      if (ownHandle) rememberChannelHandle(ownChannelId, ownHandle);
     }
     for (const key of Object.keys(node)) {
       if (IDENTITY_SKIP_KEYS.has(key)) continue;
@@ -137,6 +162,8 @@ function identityMatchesList(list: ReadonlySet<string>, identity: ChannelIdentit
   }
   for (const channelId of identity.channelIds) {
     if (list.has(`c:${channelId}`)) return true;
+    const learned = channelHandleById.get(channelId);
+    if (learned && list.has(`h:${learned}`)) return true;
   }
   return false;
 }

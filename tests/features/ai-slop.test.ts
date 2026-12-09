@@ -191,6 +191,43 @@ describe('severity matching', () => {
     assert.equal(getAiSlopSeverity({ handles: ['unknown'], channelIds: [] }), null);
     assert.equal(getAiSlopSeverity(EMPTY_IDENTITY), null);
   });
+
+  test('matches a tile that carries only the channel id through the pair learned elsewhere', async () => {
+    await seedLists('@LearnedHandle\n', '@WarnLearned\n');
+
+    const channelId = (name: string): string => `UC${name.padEnd(22, '0')}`;
+    const blockId = channelId('learnedchannel');
+    const pair = {
+      menu: {
+        menuRenderer: {
+          items: [
+            { navigationEndpoint: { browseEndpoint: { browseId: blockId, canonicalBaseUrl: '/@LearnedHandle' } } },
+          ],
+        },
+      },
+    };
+    // The watch page's related shelf carries both; the same pair twice is recorded once.
+    extractChannelIdentity(makeTile(pair));
+    extractChannelIdentity(makeTile(pair));
+
+    // A home tile carries only the id, and the learned pair matches it.
+    assert.equal(getAiSlopSeverity({ handles: [], channelIds: [blockId] }), 'block');
+
+    extractChannelIdentity(
+      makeTile({ browseEndpoint: { browseId: channelId('warnlearned'), canonicalBaseUrl: '/@WarnLearned' } })
+    );
+    assert.equal(getAiSlopSeverity({ handles: [], channelIds: [channelId('warnlearned')] }), 'warn');
+
+    // A learned pair whose handle is on neither list stays unlisted.
+    extractChannelIdentity(
+      makeTile({ browseEndpoint: { browseId: channelId('unlistedchannel'), canonicalBaseUrl: '/@UnlistedHandle' } })
+    );
+    assert.equal(getAiSlopSeverity({ handles: [], channelIds: [channelId('unlistedchannel')] }), null);
+
+    // An id without a handle teaches nothing, and an unknown id still matches nothing.
+    extractChannelIdentity(makeTile({ browseEndpoint: { browseId: channelId('idonlychannel') } }));
+    assert.equal(getAiSlopSeverity({ handles: [], channelIds: [channelId('idonlychannel')] }), null);
+  });
 });
 
 describe('refresh', () => {
