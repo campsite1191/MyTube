@@ -422,8 +422,13 @@ describe('innertube-interceptor Request bodies', () => {
     globals['Request'] = MockRequest;
 
     const bodies: unknown[] = [];
+    let sentToReclaim = 0;
     globals['window'] = {
       fetch: (resource: unknown, init?: { body?: unknown }) => {
+        if (String(resource) === 'https://reclaim') {
+          sentToReclaim += 1;
+          return Promise.reject(new Error('network down'));
+        }
         bodies.push(init?.body ?? resource);
         return Promise.resolve({ ok: true });
       },
@@ -477,5 +482,10 @@ describe('innertube-interceptor Request bodies', () => {
     const locked = new LockedRequest('https://l');
     await patchedFetch(locked);
     assert.equal(bodies[7], locked);
+
+    // A patched fetch that rejects is sent once, not a second time by the
+    // fallback: the catch only covers the body read.
+    await assert.rejects(() => patchedFetch('https://reclaim', { body: new MockRequest('https://r') }));
+    assert.equal(sentToReclaim, 1);
   });
 });

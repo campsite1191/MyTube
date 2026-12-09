@@ -371,7 +371,9 @@ jobs:
           name: ${{ needs.sign.outputs.release_title }}
           body_path: ./release_notes.md
           fail_on_unmatched_files: true
-          make_latest: 'true'
+          # A JS hotswap never displaces the full gold build it was made
+          # from as GitHub's Latest, whether its base was gold or qa.
+          make_latest: 'false'
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

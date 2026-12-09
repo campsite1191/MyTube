@@ -205,17 +205,20 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
       } catch {
         return origFetch.call(targetWindow, resource, init);
       }
+      // The catch covers only the body read: a patched fetch that rejects
+      // must not be sent a second time by the fallback below.
       return clone
         .text()
+        .catch(() => null)
         .then((text) => {
+          if (text === null) return origFetch.call(targetWindow, resource, init);
           const patchedBody = patchPlaybackContextBody(text);
           if (patchedBody === null) return origFetch.call(targetWindow, resource, init);
           const rebuilt = new Request(request, { body: patchedBody });
           return requestAsBody
             ? origFetch.call(targetWindow, resource, { ...init, body: rebuilt as unknown as BodyInit })
             : origFetch.call(targetWindow, new Request(rebuilt, init));
-        })
-        .catch(() => origFetch.call(targetWindow, resource, init));
+        });
     };
     targetWindow.fetch = patchedFetch;
     stack.defer(() => {
