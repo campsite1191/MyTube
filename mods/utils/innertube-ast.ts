@@ -68,11 +68,15 @@ export function findCommand(
   return found;
 }
 
+// Real formatted text nests one `text`/`attributedString` level at most; the
+// cap turns a hand-built cycle into an empty string instead of a stack overflow.
+const MAX_FORMATTED_TEXT_DEPTH = 6;
+
 /**
  * Extracts plain text from an InnerTube formatted text node (`simpleText`, `content`, or `runs`).
  */
-export function readFormattedText(node: unknown): string {
-  if (!node) return '';
+export function readFormattedText(node: unknown, depth = 0): string {
+  if (!node || depth > MAX_FORMATTED_TEXT_DEPTH) return '';
   if (typeof node === 'string') return node;
   if (!isRecord(node)) return '';
 
@@ -82,11 +86,11 @@ export function readFormattedText(node: unknown): string {
     return node['runs'].map((run) => (isRecord(run) && typeof run['text'] === 'string' ? run['text'] : '')).join('');
   }
   if (isRecord(node['text'])) {
-    const nested = readFormattedText(node['text']);
+    const nested = readFormattedText(node['text'], depth + 1);
     if (nested) return nested;
   }
   if (isRecord(node['attributedString'])) {
-    const attributed = readFormattedText(node['attributedString']);
+    const attributed = readFormattedText(node['attributedString'], depth + 1);
     if (attributed) return attributed;
   }
   const accessLabel = readRecordPath(node, 'accessibility', 'accessibilityData')?.['label'];

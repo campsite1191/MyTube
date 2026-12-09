@@ -318,6 +318,28 @@ describe('vote-focus-guard on Shorts', () => {
     assert.equal(noQuery.__instance.state['MS'], 0);
   });
 
+  test('learns the bar selection key from a patch, so a second numeric field never disables it', (t) => {
+    const buttons = makeShortsButtons();
+    // Two numeric fields: which one is the selection is unknowable until a
+    // press writes one of them.
+    const bar = makeBar(buttons, { MS: 3, other: 1 });
+    installBars(t, [bar]);
+
+    keepShortsSelectionOffVotes();
+    assert.equal(bar.__instance.state['MS'], 3);
+
+    // The press writes only the selection: the wrapper learns its key and
+    // remaps the vote index before the bar applies it.
+    bar.__instance.K({ MS: 1 });
+    assert.equal(bar.__instance.state['MS'], 2);
+    assert.equal(bar.__instance.state['other'], 1);
+
+    // Once the learned field is gone, the bar has no selection to read.
+    bar.__instance.state['MS'] = 'gone';
+    keepShortsSelectionOffVotes();
+    assert.equal(bar.__instance.state['MS'], 'gone');
+  });
+
   test('skips backwards onto a usable button to the left', async (t) => {
     // Comments before the vote button: travelling left from a vote button
     // lands on Comments instead of clearing the selection.

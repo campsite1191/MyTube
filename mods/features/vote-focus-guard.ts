@@ -102,6 +102,24 @@ function findShortsSafeIndex(buttons: Element[], from: number): number {
 
 /** Bars whose selection setter has been wrapped, so it is wrapped once. */
 const patchedShortsBars = new WeakSet<ShortsBarInstance>();
+/** The selection key each bar was first seen with, so a later field is never taken for it. */
+const shortsSelectionKeys = new WeakMap<object, string>();
+
+/**
+ * The bar's selection, read through the key it was first seen with. A bar that
+ * gains a second numeric field would otherwise read as ambiguous forever and
+ * silently disable the guard.
+ */
+function readShortsSelectionKey(instance: ShortsBarInstance): { key: string; index: number } | null {
+  const known = shortsSelectionKeys.get(instance);
+  if (known !== undefined) {
+    const value = instance.state?.[known];
+    return typeof value === 'number' ? { key: known, index: value } : null;
+  }
+  const selection = readShortsSelection(instance.state);
+  if (selection) shortsSelectionKeys.set(instance, selection.key);
+  return selection;
+}
 
 /**
  * Wraps the bar's own selection setter so a write that lands on a vote button
@@ -114,7 +132,13 @@ function patchShortsBarSelection(host: ShortsBarHost, instance: ShortsBarInstanc
   patchedShortsBars.add(instance);
   instance.K = (patch: Record<string, number>): void => {
     const next: Record<string, number> = { ...patch };
-    const selection = readShortsSelection(next);
+    const known = shortsSelectionKeys.get(instance);
+    const knownIndex = known !== undefined ? next[known] : undefined;
+    const selection =
+      known !== undefined && typeof knownIndex === 'number'
+        ? { key: known, index: knownIndex }
+        : readShortsSelection(next);
+    if (known === undefined && selection) shortsSelectionKeys.set(instance, selection.key);
     if (selection) {
       const found =
         typeof host.querySelectorAll === 'function' ? host.querySelectorAll<Element>(SHORTS_BAR_BUTTON_SELECTOR) : null;
@@ -148,7 +172,7 @@ export function keepShortsSelectionOffVotes(): void {
     const instance = bar.__instance;
     if (!instance || typeof instance.K !== 'function') continue;
     patchShortsBarSelection(bar, instance);
-    const selection = readShortsSelection(instance?.state);
+    const selection = readShortsSelectionKey(instance);
     if (!selection) continue;
 
     const found =

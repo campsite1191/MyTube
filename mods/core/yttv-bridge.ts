@@ -156,8 +156,11 @@ export function whenYttvReady(callback: () => void): () => void {
       if (window._yttv && Object.keys(window._yttv).length > 0) {
         flush();
       } else {
+        // `_yttv` never appeared: keep the waiters, so a later
+        // `whenYttvReady` call re-arms the watcher for them instead of
+        // every menu and custom action dying silently for the session.
+        console.warn('[YttvBridge] _yttv never appeared; keeping the waiters for a later try');
         stopYttvWatcher();
-        yttvReadyCallbacks.clear();
       }
       return;
     }

@@ -9,6 +9,53 @@ import {
 } from '../../mods/core/innertube-calls.ts';
 import { preserveGlobals } from '../helpers/sandbox.ts';
 
+describe('innertube-calls deadlines', () => {
+  test('gives up on a stalled stream and unsubscribes on every exit', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'setTimeout']);
+
+    let unsubscribed = 0;
+    const serviceMap = new Map<string, unknown>([
+      [
+        'KabukiInnerTubeClient',
+        {
+          fetch: () => ({
+            subscribe: () => ({
+              unsubscribe: () => {
+                unsubscribed += 1;
+              },
+            }),
+          }),
+        },
+      ],
+    ]);
+    globals['window'] = { _yttv: { services: { mappings: serviceMap } } };
+
+    let fireImmediately = true;
+    const timers: Array<() => void> = [];
+    globals['setTimeout'] = ((cb: () => void) => {
+      if (fireImmediately) cb();
+      else timers.push(cb);
+      return timers.length;
+    }) as unknown as typeof setTimeout;
+
+    // A deadline that already passed resolves null instead of waiting.
+    assert.deepEqual(await getFeedbackPanelTokens('p', 'params'), []);
+    assert.equal(unsubscribed, 1);
+
+    // A deadline that fires while the call waits resolves null too.
+    fireImmediately = false;
+    unsubscribed = 0;
+    const pendingCall = getFeedbackPanelTokens('p', 'params');
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    while (timers.length > 0) timers.shift()?.();
+    assert.deepEqual(await pendingCall, []);
+    assert.equal(unsubscribed, 1);
+  });
+});
+
 describe('innertube-calls error and fallback paths', () => {
   test('handles missing services, empty panels, lockupViewModel items, and rejections gracefully', async (t) => {
     const globals = globalThis as Record<string, unknown>;
@@ -406,5 +453,48 @@ describe('innertube-calls error and fallback paths', () => {
     } finally {
       (globalThis as { window?: unknown }).window = origWindow;
     }
+  });
+});
+
+describe('innertube-calls navigation cancel', () => {
+  test('gives up on a stream when a navigation happens while it waits', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window']);
+
+    let unsubscribed = 0;
+    const navigationListeners = new Map<string, Set<() => void>>();
+    const serviceMap = new Map<string, unknown>([
+      [
+        'KabukiInnerTubeClient',
+        {
+          fetch: () => ({
+            subscribe: () => ({
+              unsubscribe: () => {
+                unsubscribed += 1;
+              },
+            }),
+          }),
+        },
+      ],
+    ]);
+    globals['window'] = {
+      _yttv: { services: { mappings: serviceMap } },
+      addEventListener: (type: string, fn: () => void) => {
+        const set = navigationListeners.get(type) ?? new Set<() => void>();
+        navigationListeners.set(type, set);
+        set.add(fn);
+      },
+      removeEventListener: (type: string, fn: () => void) => navigationListeners.get(type)?.delete(fn),
+      history: { pushState: () => {}, replaceState: () => {} },
+      location: { hash: '#/', search: '' },
+    };
+
+    const pendingCall = getFeedbackPanelTokens('p', 'params');
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    for (const fn of [...(navigationListeners.get('hashchange') ?? [])]) fn();
+    assert.deepEqual(await pendingCall, []);
+    assert.equal(unsubscribed, 1);
   });
 });

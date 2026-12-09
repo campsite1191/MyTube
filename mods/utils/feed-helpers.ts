@@ -80,12 +80,20 @@ export function isDirectMediaCard(node: Record<string, unknown>): boolean {
 export function compactInPlace<T>(items: T[], shouldRemove: (item: T) => boolean): T[] {
   if (!Array.isArray(items)) return items;
 
+  const original = items.slice();
   let writeIndex = 0;
-  for (let readIndex = 0; readIndex < items.length; readIndex++) {
-    const item = items[readIndex] as T;
-    if (shouldRemove(item)) continue;
-    items[writeIndex] = item;
-    writeIndex++;
+  try {
+    for (let readIndex = 0; readIndex < items.length; readIndex++) {
+      const item = items[readIndex] as T;
+      if (shouldRemove(item)) continue;
+      items[writeIndex] = item;
+      writeIndex++;
+    }
+  } catch (error) {
+    // A throwing predicate must not leave a half-compacted list behind.
+    console.error('[FeedHelpers] compactInPlace predicate failed:', error);
+    items.splice(0, items.length, ...original);
+    return items;
   }
 
   items.length = writeIndex;

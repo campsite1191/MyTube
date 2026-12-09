@@ -167,6 +167,20 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
     });
   }
 
+  /**
+   * Rebuilds a Request with `text` patched, or passes the call through when
+   * the body has nothing to patch. `send` takes the Request or a body.
+   */
+  const rebuildRequest = (
+    request: Request,
+    text: string,
+    send: (request: Request) => Promise<Response>
+  ): Promise<Response> => {
+    const patchedBody = patchPlaybackContextBody(text);
+    if (patchedBody === null) return send(request);
+    return send(new Request(request, { body: patchedBody }));
+  };
+
   // 3. Intercept fetch() & XMLHttpRequest.send() for outgoing playbackContext modifications.
   // Only string bodies are inspected; the body is re-serialized only when
   // patchPlaybackContextBody actually changed it.
@@ -179,6 +193,27 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
         if (patchedBody !== null) {
           return origFetch.call(targetWindow, resource, { ...init, body: patchedBody });
         }
+      }
+      // A Request carries its own body, which the string check above never
+      // sees. The body is read from a clone, so the original stays usable,
+      // and the call is rebuilt with the patched text.
+      if (typeof Request !== 'undefined' && init?.body instanceof Request) {
+        const bodyRequest = init.body;
+        return bodyRequest
+          .clone()
+          .text()
+          .then((text) =>
+            rebuildRequest(bodyRequest, text, (body) =>
+              origFetch.call(targetWindow, resource, { ...init, body: body as unknown as BodyInit })
+            )
+          );
+      }
+      if (typeof Request !== 'undefined' && !init && resource instanceof Request) {
+        const requestResource = resource;
+        return requestResource
+          .clone()
+          .text()
+          .then((text) => rebuildRequest(requestResource, text, (body) => origFetch.call(targetWindow, body)));
       }
       return origFetch.call(targetWindow, resource, init);
     };

@@ -63,10 +63,13 @@ export function transformGuideResponse(r: unknown): unknown {
     // Only the first section is rebuilt in the configured order; the rest
     // are filtered to allowed entries but otherwise left as YouTube sent them.
     if (section === firstSection) {
-      section['items'] = SIDEBAR_ORDER.flatMap((id) => {
+      const rebuilt = SIDEBAR_ORDER.flatMap((id) => {
         const entry = itemById.get(id);
         return entry ? [entry] : [];
       });
+      // Only a section with something recognised is rebuilt: an upstream
+      // rename would otherwise empty it and hide Settings entirely.
+      if (rebuilt.length > 0) section['items'] = rebuilt;
     } else {
       section['items'] = section['items'].filter((entry) => {
         const item = isRecord(entry) ? (entry['guideEntryRenderer'] as GuideEntryRendererData | undefined) : undefined;

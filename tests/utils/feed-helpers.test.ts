@@ -36,6 +36,24 @@ describe('isDirectMediaCard', () => {
 });
 
 describe('compactInPlace', () => {
+  test('restores the list when the predicate throws', (t) => {
+    const originalError = console.error;
+    t.after(() => {
+      console.error = originalError;
+    });
+    console.error = () => {};
+
+    const items = ['keep', 'throw', 'keep-2'];
+    assert.equal(
+      compactInPlace(items, (item) => {
+        if (item === 'throw') throw new Error('boom');
+        return item.startsWith('remove');
+      }),
+      items
+    );
+    assert.deepEqual(items, ['keep', 'throw', 'keep-2']);
+  });
+
   test('removes matching entries in place and preserves survivor order', () => {
     const items = ['keep', 'remove', 'keep-2', 'remove-2'];
     assert.equal(

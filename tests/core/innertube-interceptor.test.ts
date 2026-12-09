@@ -376,3 +376,80 @@ describe('innertube-interceptor hooks', () => {
     }
   });
 });
+
+describe('innertube-interceptor Request bodies', () => {
+  test('patches a body carried by a Request, both as init.body and as the resource', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'Request', 'XMLHttpRequest']);
+
+    class MockRequest {
+      input: unknown;
+      init?: { body?: unknown } | undefined;
+      constructor(input: unknown, init?: { body?: unknown } | undefined) {
+        this.input = input;
+        this.init = init;
+      }
+      clone(): MockRequest {
+        return new MockRequest(this.input, this.init);
+      }
+      text(): Promise<string> {
+        return Promise.resolve('{"playbackContext":{"contentPlaybackContext":{"isInlinePlaybackNoAd":false}}}');
+      }
+    }
+    class PlainRequest extends MockRequest {
+      override clone(): PlainRequest {
+        return new PlainRequest(this.input, this.init);
+      }
+      override text(): Promise<string> {
+        return Promise.resolve('{"playbackContext":{}}');
+      }
+    }
+    class UnreadableRequest extends MockRequest {
+      override clone(): UnreadableRequest {
+        return new UnreadableRequest(this.input, this.init);
+      }
+      override text(): Promise<string> {
+        return Promise.reject(new Error('unreadable'));
+      }
+    }
+    globals['Request'] = MockRequest;
+
+    const bodies: unknown[] = [];
+    globals['window'] = {
+      fetch: (resource: unknown, init?: { body?: unknown }) => {
+        bodies.push(init?.body ?? resource);
+        return Promise.resolve({ ok: true });
+      },
+    };
+    delete globals['XMLHttpRequest'];
+
+    const uninstall = installInnertubeInterceptor(() => {});
+    t.after(uninstall);
+    const patchedFetch = (globals['window'] as { fetch: (resource: unknown, init?: unknown) => Promise<unknown> })
+      .fetch;
+
+    // A Request as init.body: the rebuilt Request carries the patched text.
+    await patchedFetch('https://x', { body: new MockRequest('') });
+    const rebuilt = bodies[0] as MockRequest;
+    assert.ok(rebuilt instanceof MockRequest);
+    assert.match(String(rebuilt.init?.body), /isInlinePlaybackNoAd":true/);
+
+    // A Request as the resource: the rebuilt Request is the call.
+    await patchedFetch(new MockRequest('https://y'));
+    const rebuiltResource = bodies[1] as MockRequest;
+    assert.ok(rebuiltResource instanceof MockRequest);
+    assert.match(String(rebuiltResource.init?.body), /isInlinePlaybackNoAd":true/);
+
+    // Nothing to patch: the Request passes through as it was.
+    const plain = new PlainRequest('https://z');
+    await patchedFetch(plain);
+    assert.equal(bodies[2], plain);
+
+    // A string body that fails to parse passes through as it was.
+    await patchedFetch('https://w', { body: '{"playbackContext":{"contentPlaybackContext":' });
+    assert.equal(bodies[3], '{"playbackContext":{"contentPlaybackContext":');
+
+    // An unreadable Request body rejects rather than sending a half-patched call.
+    await assert.rejects(() => patchedFetch(new UnreadableRequest('https://v')));
+  });
+});

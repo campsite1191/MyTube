@@ -303,6 +303,22 @@ export function patchResolveCommand(): void {
     const wrappedResolve = function (this: unknown, rawCmd: unknown, arg?: unknown): unknown {
       activeResolveInstance = instance as ResolveInstance;
       if (!isRecord(rawCmd)) return ogResolve.call(this, rawCmd, arg);
+      try {
+        return resolvePatchedCommand.call(this, instance, ogResolve, rawCmd, arg);
+      } catch (error) {
+        // A malformed command must not kill the click: YouTube's own resolver
+        // still gets it, exactly as if nothing had been intercepted.
+        console.error('[ResolveCommand] Failed to intercept a command:', error);
+        return ogResolve.call(this, rawCmd, arg);
+      }
+    };
+    const resolvePatchedCommand = function (
+      this: unknown,
+      instance: ResolveInstance,
+      ogResolve: (cmd: unknown, arg?: unknown) => unknown,
+      rawCmd: Record<string, unknown>,
+      arg?: unknown
+    ): unknown {
       const effectiveCmd = unwrapInnertubeCommand(rawCmd);
       // Inline playback previews on the watch page would start a second video
       // over the one already playing; swallow the command instead.

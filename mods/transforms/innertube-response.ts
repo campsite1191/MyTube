@@ -33,10 +33,14 @@ const ITEM_LIST_KEYS = ['horizontalListRenderer', 'gridRenderer', 'shelfListRend
 
 const processedPayloads = new WeakSet<object>();
 
-/** Feed items already enriched (at most once per item object); the same object can be reached
- * via several paths (shelf + continuation), and the weak set lets old
- * entries be collected with their payloads. */
+/**
+ * Feed items already enriched, once per previews setting: the same object can be
+ * reached via several paths (shelf + continuation), and a weak set lets old
+ * entries be collected with their payloads. The second set lets a watch page
+ * strip the previews an object gained on the feed.
+ */
 const enrichedFeedItems = new WeakSet<object>();
+const enrichedFeedItemsWithoutPreviews = new WeakSet<object>();
 
 function processShelfContentSync(content: unknown, shouldAddPreviews = true): void {
   if (!isRecord(content)) return;
@@ -53,10 +57,11 @@ function processShelfContentSync(content: unknown, shouldAddPreviews = true): vo
 
 function enrichFeedItemsSync(items: FeedItem[], shouldAddPreviews = true): FeedItem[] {
   // Enrich each item object once per pass; the returned list is unchanged.
+  const enriched = shouldAddPreviews ? enrichedFeedItems : enrichedFeedItemsWithoutPreviews;
   const toEnrich: FeedItem[] = [];
   for (const item of items) {
-    if (isRecord(item) && !enrichedFeedItems.has(item)) {
-      enrichedFeedItems.add(item);
+    if (isRecord(item) && !enriched.has(item)) {
+      enriched.add(item);
       toEnrich.push(item);
     }
   }
@@ -144,7 +149,15 @@ function processShelvesSync(shelves: FeedItem[], shouldAddPreviews = true): void
         emptySections.add(entry);
       }
     } else if (entry['sectionListRenderer'] || entry['richGridRenderer']) {
+      // A row whose entries were all filtered out would stay as a blank strip
+      // the D-pad can land on: the row is dropped with its last entry.
+      const row = (entry['sectionListRenderer'] ?? entry['richGridRenderer']) as Record<string, unknown>;
+      const rowContents = Array.isArray(row['contents']) ? row['contents'] : undefined;
+      const prevLen = rowContents ? rowContents.length : 0;
       processBrowseContentSync(entry, shouldAddPreviews);
+      if (rowContents && prevLen > 0 && rowContents.length === 0) {
+        emptySections.add(entry);
+      }
     } else if (ITEM_LIST_KEYS.some((k) => entry[k])) {
       processContentNodeSync(entry, shouldAddPreviews);
     } else if (

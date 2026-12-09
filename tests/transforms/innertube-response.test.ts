@@ -5,6 +5,130 @@ import { transformInnertubeResponseSync } from '../../mods/transforms/innertube-
 import { clearStoredStreamingFormats, readStoredStreamingFormats } from '../../mods/utils/streaming-formats.ts';
 import { preserveGlobals } from '../helpers/sandbox.ts';
 
+describe('innertube-response previews per page', () => {
+  test('strips the previews of an object first enriched on the feed when a watch page parses it again', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'document']);
+
+    const tile: { tileRenderer: Record<string, unknown> } = {
+      tileRenderer: {
+        contentId: 'prev1',
+        onSelectCommand: { watchEndpoint: { videoId: 'prev1' } },
+        metadata: { tileMetadataRenderer: { title: { simpleText: 't' } } },
+      },
+    };
+    const payload = {
+      contents: {
+        tvBrowseRenderer: {
+          content: {
+            tvSurfaceContentRenderer: {
+              content: {
+                sectionListRenderer: {
+                  contents: [{ shelfRenderer: { content: { horizontalListRenderer: { items: [tile] } } } }],
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    // The feed adds the inline preview command.
+    transformInnertubeResponseSync(payload);
+    assert.ok(tile.tileRenderer['onFocusCommand']);
+
+    // The same item object, reached from a fresh watch-page payload: the
+    // preview is stripped (a payload container is parsed once, so the item
+    // object is what has to be re-enriched).
+    const watchPayload = {
+      contents: {
+        tvBrowseRenderer: {
+          content: {
+            tvSurfaceContentRenderer: {
+              content: {
+                sectionListRenderer: {
+                  contents: [{ shelfRenderer: { content: { horizontalListRenderer: { items: [tile] } } } }],
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    globals['window'] = { location: { hash: '#/watch?v=prev1', search: '' } };
+    transformInnertubeResponseSync(watchPayload);
+    assert.deepEqual(tile.tileRenderer['onFocusCommand'], {});
+  });
+});
+
+describe('innertube-response emptied rows', () => {
+  test('drops a section row whose entries were all hidden and keeps one with entries', () => {
+    const row = (contents: unknown[]): Record<string, unknown> => ({ sectionListRenderer: { contents } });
+    const payload = {
+      contents: {
+        tvBrowseRenderer: {
+          content: {
+            tvSurfaceContentRenderer: {
+              content: {
+                sectionListRenderer: {
+                  contents: [
+                    row([{ feedNudgeRenderer: {} }]),
+                    row([
+                      {
+                        shelfRenderer: {
+                          content: {
+                            horizontalListRenderer: {
+                              items: [
+                                {
+                                  tileRenderer: {
+                                    contentId: 'keep1',
+                                    onSelectCommand: { watchEndpoint: { videoId: 'keep1' } },
+                                  },
+                                },
+                              ],
+                            },
+                          },
+                        },
+                      },
+                    ]),
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    transformInnertubeResponseSync(payload);
+
+    const rows = payload.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer
+      .contents as Array<{ sectionListRenderer: { contents: unknown[] } }>;
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0]?.sectionListRenderer.contents.length, 1);
+
+    // A rich grid row emptied the same way is dropped too, and a row without
+    // a contents list is left alone.
+    const grid = {
+      richGridRenderer: {
+        contents: [{ richItemRenderer: { content: { feedNudgeRenderer: {} } } }],
+      },
+    };
+    const emptyGrid = { richGridRenderer: {} };
+    const gridPayload = {
+      contents: {
+        tvBrowseRenderer: {
+          content: { tvSurfaceContentRenderer: { content: { sectionListRenderer: { contents: [grid, emptyGrid] } } } },
+        },
+      },
+    };
+    transformInnertubeResponseSync(gridPayload);
+    const gridRows = gridPayload.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer
+      .contents as unknown[];
+    assert.deepEqual(gridRows, [emptyGrid]);
+  });
+});
+
 describe('innertube-response synchronous transforms', () => {
   test('transforms tvBrowseRenderer home feed shelves synchronously', () => {
     const homePayload = {

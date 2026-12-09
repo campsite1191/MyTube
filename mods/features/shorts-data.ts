@@ -7,6 +7,7 @@
  */
 import pLimit from 'p-limit';
 import { asDisposable } from '../core/lifecycle.ts';
+import { withRequestTimeout } from '../core/request-timeout.ts';
 import { formatCompactCount } from '../utils/feed-helpers.ts';
 import { META_SEPARATOR, readFormattedText } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
@@ -223,7 +224,9 @@ export function fetchShortsMetadata(videoId: string, controller: AbortController
             playerRequest: { videoId },
             disablePlayerResponse: true,
           }),
-          signal,
+          // A deadline: one stalled call would otherwise block the serial
+          // queue behind it and leave every later shelf card blank.
+          signal: withRequestTimeout(signal),
         });
         if (response.ok) {
           let json: unknown;

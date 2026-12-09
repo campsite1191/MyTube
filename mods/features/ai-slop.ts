@@ -208,8 +208,16 @@ export async function refreshAiSlopList(): Promise<void> {
 
   const blockText = block.status === 'fulfilled' ? block.value : null;
   const warnText = warn.status === 'fulfilled' ? warn.value : null;
-  if (blockText !== null) blocklist = parseAiSlopList(blockText);
-  if (warnText !== null) warnlist = parseAiSlopList(warnText);
+  if (blockText !== null) {
+    const parsed = parseAiSlopList(blockText);
+    // A 200 body that parses to nothing (an error page) is not a list: keep
+    // the one already in memory instead of replacing it with nothing.
+    if (parsed.size > 0) blocklist = parsed;
+  }
+  if (warnText !== null) {
+    const parsed = parseAiSlopList(warnText);
+    if (parsed.size > 0) warnlist = parsed;
+  }
 }
 
 /** Items already badged, so a re-processed object never gets duplicate badges. */

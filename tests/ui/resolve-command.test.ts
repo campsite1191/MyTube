@@ -663,3 +663,45 @@ describe('resolve-command', () => {
     await new Promise((r) => setTimeout(r, 15));
   });
 });
+
+describe('resolve-command failures', () => {
+  test('falls through to the original resolver when intercepting a command throws', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'document']);
+
+    const resolvedCmds: unknown[] = [];
+    const host = {
+      instance: {
+        resolveCommand: (cmd: unknown) => {
+          resolvedCmds.push(cmd);
+          return 'resolved';
+        },
+      },
+    };
+    globals['window'] = { _yttv: { jy: host } };
+    globals['document'] = {
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+
+    const originalError = console.error;
+    const errors: unknown[] = [];
+    console.error = (...args: unknown[]) => errors.push(args);
+    t.after(() => {
+      console.error = originalError;
+    });
+
+    patchResolveCommand();
+
+    // A getter that throws inside the command: YouTube's resolver still runs.
+    const command = {
+      get openPopupAction(): unknown {
+        throw new Error('boom');
+      },
+    };
+    assert.equal(host.instance.resolveCommand(command), 'resolved');
+    assert.deepEqual(resolvedCmds, [command]);
+    assert.equal(errors.length, 1);
+  });
+});

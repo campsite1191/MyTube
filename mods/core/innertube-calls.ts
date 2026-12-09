@@ -183,16 +183,42 @@ export function findFeedbackToken(obj: unknown, depth = 0): string | null {
   return null;
 }
 
-/** Single InnerTube call: `null` when there is no client or the stream completes without emitting. */
+/** Deadline for one Kabuki call: a stalled stream would hang its caller for good. */
+const INNERTUBE_CALL_TIMEOUT_MS = 10_000;
+
+/**
+ * Single InnerTube call: `null` when there is no client, the stream completes
+ * without emitting, the deadline passes, or a navigation happens while it is in
+ * flight. The subscription is unsubscribed on every exit path — a stall used to
+ * leave it (and the caller) pending for good.
+ */
 async function fetchInnertube(path: string, payload: Record<string, unknown>): Promise<unknown> {
   const client = getKabukiInnerTubeClient();
   if (!client) return null;
   const identity = await resolveOptionalIdentity();
+  const cancel = new AbortController();
+  const stopNavigation = onNavigation(() => cancel.abort());
+  const timer = setTimeout(() => cancel.abort(), INNERTUBE_CALL_TIMEOUT_MS);
   const { promise, resolve, reject } = Promise.withResolvers<unknown>();
-  client
+  const subscription = client
     .fetch({ ...(identity !== undefined ? { identity } : {}), path, payload })
     .subscribe(resolve, reject, () => resolve(null));
-  return promise;
+  try {
+    return await Promise.race([
+      promise,
+      new Promise<unknown>((resolveCancelled) => {
+        if (cancel.signal.aborted) {
+          resolveCancelled(null);
+          return;
+        }
+        cancel.signal.addEventListener('abort', () => resolveCancelled(null), { once: true });
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+    stopNavigation();
+    subscription?.unsubscribe?.();
+  }
 }
 
 /**
