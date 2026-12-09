@@ -385,6 +385,8 @@ describe('innertube-interceptor Request bodies', () => {
     class MockRequest {
       input: unknown;
       init?: { body?: unknown } | undefined;
+      method = 'POST';
+      url = 'https://www.youtube.com/youtubei/v1/player';
       constructor(input: unknown, init?: { body?: unknown } | undefined) {
         this.input = input;
         this.init = init;
@@ -410,6 +412,11 @@ describe('innertube-interceptor Request bodies', () => {
       }
       override text(): Promise<string> {
         return Promise.reject(new Error('unreadable'));
+      }
+    }
+    class LockedRequest extends MockRequest {
+      override clone(): LockedRequest {
+        throw new Error('body already used');
       }
     }
     globals['Request'] = MockRequest;
@@ -438,7 +445,9 @@ describe('innertube-interceptor Request bodies', () => {
     await patchedFetch(new MockRequest('https://y'));
     const rebuiltResource = bodies[1] as MockRequest;
     assert.ok(rebuiltResource instanceof MockRequest);
-    assert.match(String(rebuiltResource.init?.body), /isInlinePlaybackNoAd":true/);
+    // The rebuilt Request is passed as the call, so the patched body is its
+    // own input's body (what a real Request would stream).
+    assert.match(String((rebuiltResource.input as MockRequest | undefined)?.init?.body), /isInlinePlaybackNoAd":true/);
 
     // Nothing to patch: the Request passes through as it was.
     const plain = new PlainRequest('https://z');
@@ -449,7 +458,24 @@ describe('innertube-interceptor Request bodies', () => {
     await patchedFetch('https://w', { body: '{"playbackContext":{"contentPlaybackContext":' });
     assert.equal(bodies[3], '{"playbackContext":{"contentPlaybackContext":');
 
-    // An unreadable Request body rejects rather than sending a half-patched call.
-    await assert.rejects(() => patchedFetch(new UnreadableRequest('https://v')));
+    // An unreadable Request body passes the call through instead of breaking it.
+    await patchedFetch(new UnreadableRequest('https://v'));
+    assert.equal(bodies[4] instanceof UnreadableRequest, true);
+
+    // A GET and a non-InnerTube POST are never read: the body stays untouched.
+    const getRequest = new MockRequest('https://g');
+    getRequest.method = 'GET';
+    await patchedFetch(getRequest);
+    assert.equal(bodies[5], getRequest);
+    const otherPost = new MockRequest('https://o');
+    otherPost.url = 'https://example.com/api';
+    await patchedFetch(otherPost);
+    assert.equal(bodies[6], otherPost);
+
+    // A body that cannot be cloned (already used) passes the call through
+    // instead of throwing out of fetch.
+    const locked = new LockedRequest('https://l');
+    await patchedFetch(locked);
+    assert.equal(bodies[7], locked);
   });
 });

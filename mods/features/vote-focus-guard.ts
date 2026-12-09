@@ -114,7 +114,9 @@ function readShortsSelectionKey(instance: ShortsBarInstance): { key: string; ind
   const known = shortsSelectionKeys.get(instance);
   if (known !== undefined) {
     const value = instance.state?.[known];
-    return typeof value === 'number' ? { key: known, index: value } : null;
+    if (typeof value === 'number') return { key: known, index: value };
+    // The learned field is gone: a mislearn must not pin the bar forever.
+    shortsSelectionKeys.delete(instance);
   }
   const selection = readShortsSelection(instance.state);
   if (selection) shortsSelectionKeys.set(instance, selection.key);

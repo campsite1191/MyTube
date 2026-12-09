@@ -68,12 +68,20 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
   let cancelled = false;
   let subscription: { unsubscribe?: () => void } | undefined;
   let unsubscribeNavigation: (() => void) | null = null;
+  // A stalled response would keep the navigation listener and the
+  // subscription alive for the rest of the session.
+  const deadline = setTimeout(() => cancel(), INNERTUBE_CALL_TIMEOUT_MS);
   const cancel = (): void => {
     if (cancelled) return;
     cancelled = true;
+    clearTimeout(deadline);
     unsubscribeNavigation?.();
     unsubscribeNavigation = null;
-    subscription?.unsubscribe?.();
+    try {
+      subscription?.unsubscribe?.();
+    } catch {
+      // A throwing unsubscribe must not leave the cancel half done.
+    }
     if (activeChannelNavCancel === cancel) activeChannelNavCancel = null;
   };
   activeChannelNavCancel = cancel;
@@ -82,8 +90,10 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
   // a navigation command for a video the user already left).
   unsubscribeNavigation = onNavigation(cancel);
 
-  void identityService
-    .get()
+  // Resolved through `Promise.resolve` so a synchronous throw from the
+  // identity lookup lands in the rejection path instead of escaping.
+  void Promise.resolve()
+    .then(() => identityService.get())
     .then((identity) => {
       if (cancelled) return;
       // The request body mirrors what the TV client sends for a watch page:
@@ -151,8 +161,13 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
         (err) => {
           cancel();
           console.error('[InnerTubeCalls] Failed to resolve channel navigation:', err);
-        }
+        },
+        // A stream that completes without a response is done either way.
+        () => cancel()
       );
+      // A synchronous emit already cancelled the request: the subscription
+      // was assigned after that, so it has to be released here.
+      if (cancelled) subscription?.unsubscribe?.();
     })
     .catch((err) => {
       cancel();
@@ -195,15 +210,18 @@ const INNERTUBE_CALL_TIMEOUT_MS = 10_000;
 async function fetchInnertube(path: string, payload: Record<string, unknown>): Promise<unknown> {
   const client = getKabukiInnerTubeClient();
   if (!client) return null;
-  const identity = await resolveOptionalIdentity();
   const cancel = new AbortController();
   const stopNavigation = onNavigation(() => cancel.abort());
+  // The deadline covers the identity lookup too: a hanging identity service
+  // must not leave the call pending for good.
   const timer = setTimeout(() => cancel.abort(), INNERTUBE_CALL_TIMEOUT_MS);
-  const { promise, resolve, reject } = Promise.withResolvers<unknown>();
-  const subscription = client
-    .fetch({ ...(identity !== undefined ? { identity } : {}), path, payload })
-    .subscribe(resolve, reject, () => resolve(null));
+  let subscription: { unsubscribe?: () => void } | undefined;
   try {
+    const identity = await resolveOptionalIdentity();
+    const { promise, resolve, reject } = Promise.withResolvers<unknown>();
+    subscription = client
+      .fetch({ ...(identity !== undefined ? { identity } : {}), path, payload })
+      .subscribe(resolve, reject, () => resolve(null));
     return await Promise.race([
       promise,
       new Promise<unknown>((resolveCancelled) => {
@@ -217,7 +235,11 @@ async function fetchInnertube(path: string, payload: Record<string, unknown>): P
   } finally {
     clearTimeout(timer);
     stopNavigation();
-    subscription?.unsubscribe?.();
+    try {
+      subscription?.unsubscribe?.();
+    } catch {
+      // A throwing unsubscribe must not mask the call's own result.
+    }
   }
 }
 

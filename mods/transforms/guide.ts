@@ -56,6 +56,8 @@ export function transformGuideResponse(r: unknown): unknown {
     }
   }
 
+  const emptiedSections: unknown[] = [];
+
   for (const rawSection of r['items']) {
     if (!isRecord(rawSection)) continue;
     const section = isRecord(rawSection['guideSectionRenderer']) ? rawSection['guideSectionRenderer'] : undefined;
@@ -68,16 +70,26 @@ export function transformGuideResponse(r: unknown): unknown {
         return entry ? [entry] : [];
       });
       // Only a section with something recognised is rebuilt: an upstream
-      // rename would otherwise empty it and hide Settings entirely.
+      // change that renames every entry would otherwise empty the sidebar.
       if (rebuilt.length > 0) section['items'] = rebuilt;
     } else {
-      section['items'] = section['items'].filter((entry) => {
+      const filtered = section['items'].filter((entry) => {
         const item = isRecord(entry) ? (entry['guideEntryRenderer'] as GuideEntryRendererData | undefined) : undefined;
         if (!item || item.thumbnail) return false;
         const itemId = getGuideItemId(item);
         return Boolean(itemId && ALLOWED_SIDEBAR_CONTENTS.has(itemId));
       });
+      // A section the filter emptied would render as a blank strip.
+      if (filtered.length === 0 && section['items'].length > 0) {
+        emptiedSections.push(rawSection);
+      } else {
+        section['items'] = filtered;
+      }
     }
+  }
+
+  if (emptiedSections.length > 0) {
+    r['items'] = r['items'].filter((entry) => !emptiedSections.includes(entry));
   }
 
   return r;

@@ -334,6 +334,13 @@ describe('vote-focus-guard on Shorts', () => {
     assert.equal(bar.__instance.state['MS'], 2);
     assert.equal(bar.__instance.state['other'], 1);
 
+    // The bar gains a second numeric field, and the learned key still reads it
+    // (a sole-numeric-field read would call it ambiguous and do nothing).
+    bar.__instance.state['MS'] = 0;
+    bar.__instance.state['extra'] = 1;
+    keepShortsSelectionOffVotes();
+    assert.equal(bar.__instance.state['MS'], 2);
+
     // Once the learned field is gone, the bar has no selection to read.
     bar.__instance.state['MS'] = 'gone';
     keepShortsSelectionOffVotes();

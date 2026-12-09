@@ -231,6 +231,83 @@ describe('whenYttvReady watcher paths', () => {
     }
   });
 
+  test('keeps the waiters past the fast poll and flushes them on the next interaction', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'document', 'setTimeout', 'clearTimeout']);
+
+    let nextTimerId = 1;
+    const scheduledTimers = new Map<number, () => void>();
+    globals['setTimeout'] = ((fn: () => void) => {
+      const id = nextTimerId++;
+      scheduledTimers.set(id, fn);
+      return id;
+    }) as unknown as typeof setTimeout;
+    globals['clearTimeout'] = ((id: number) => {
+      scheduledTimers.delete(id);
+    }) as unknown as typeof clearTimeout;
+
+    const interactions = new Map<string, () => void>();
+    const fakeWindow: Record<string, unknown> = { addEventListener: () => {}, removeEventListener: () => {} };
+    globals['window'] = fakeWindow;
+    globals['document'] = {
+      addEventListener: (type: string, cb: () => void) => {
+        interactions.set(type, cb);
+      },
+      removeEventListener: () => {},
+    };
+
+    const originalWarn = console.warn;
+    const originalError = console.error;
+    const warnings: unknown[] = [];
+    console.warn = (...args: unknown[]) => warnings.push(args);
+    console.error = () => {};
+    t.after(() => {
+      console.warn = originalWarn;
+      console.error = originalError;
+    });
+
+    let lateCalled = 0;
+    whenYttvReady(() => {
+      lateCalled++;
+    });
+    // Drain the fast poll with no `_yttv` at all: the waiter is kept.
+    for (let i = 0; i < 160 && scheduledTimers.size > 0; i++) {
+      const entry = scheduledTimers.entries().next().value as [number, () => void] | undefined;
+      if (!entry) break;
+      scheduledTimers.delete(entry[0]);
+      entry[1]();
+    }
+    assert.equal(lateCalled, 0);
+    assert.equal(warnings.length, 1);
+
+    // An interaction before `_yttv` appears flushes nothing.
+    interactions.get('click')?.();
+    assert.equal(lateCalled, 0);
+
+    // The next interaction after `_yttv` appears flushes the kept waiter.
+    fakeWindow['_yttv'] = { host: { instance: { resolveCommand: () => true } } };
+    interactions.get('click')?.();
+    assert.equal(lateCalled, 1);
+
+    // A second fast poll that gives up re-registers its own re-check.
+    delete fakeWindow['_yttv'];
+    const secondInteractions = new Map<string, () => void>();
+    globals['document'] = {
+      addEventListener: (type: string, cb: () => void) => {
+        secondInteractions.set(type, cb);
+      },
+      removeEventListener: () => {},
+    };
+    whenYttvReady(() => {});
+    for (let i = 0; i < 160 && scheduledTimers.size > 0; i++) {
+      const entry = scheduledTimers.entries().next().value as [number, () => void] | undefined;
+      if (!entry) break;
+      scheduledTimers.delete(entry[0]);
+      entry[1]();
+    }
+    assert.equal(secondInteractions.size, 3);
+  });
+
   test('whenYttvReady waits for resolveCommand host and patchResolveCommand re-patches replaced or late hosts', async () => {
     const origWindow = (globalThis as { window?: unknown }).window;
     const origDoc = (globalThis as { document?: unknown }).document;

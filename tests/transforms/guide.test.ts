@@ -104,3 +104,41 @@ describe('transformGuideResponse', () => {
     assert.deepEqual(ids, ['search', 'FEtopics', 'FEsubscriptions', 'FElibrary', 'FEtopics_news', 'SETTINGS']);
   });
 });
+
+describe('transformGuideResponse guards', () => {
+  test('keeps a first section without Settings and drops a secondary section the filter emptied', () => {
+    const payload = {
+      items: [
+        {
+          guideSectionRenderer: {
+            items: [{ guideEntryRenderer: { navigationEndpoint: { browseEndpoint: { browseId: 'FEtopics' } } } }],
+          },
+        },
+        {
+          guideSectionRenderer: {
+            items: [
+              { guideEntryRenderer: { thumbnail: { thumbnails: [] }, icon: { iconType: 'SETTINGS' } } },
+              { guideEntryRenderer: { icon: { iconType: 'UNKNOWN_ICON' } } },
+            ],
+          },
+        },
+        {
+          guideSectionRenderer: {
+            items: [{ guideEntryRenderer: { navigationEndpoint: { browseEndpoint: { browseId: 'FElibrary' } } } }],
+          },
+        },
+      ],
+    };
+
+    const out = transformGuideResponse(payload) as {
+      items: Array<{ guideSectionRenderer?: { items: unknown[] } }>;
+    };
+
+    // Nothing recognised in the first section: YouTube's own is kept as is.
+    assert.equal(out.items[0]?.guideSectionRenderer?.items.length, 1);
+    // The secondary section filtered to empty is dropped; the one with an
+    // allowed entry stays.
+    assert.equal(out.items.length, 2);
+    assert.equal(out.items[1]?.guideSectionRenderer?.items.length, 1);
+  });
+});

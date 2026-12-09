@@ -83,6 +83,10 @@ function stopYttvWatcher(): void {
   yttvWatcherAbort?.abort();
   yttvWatcherAbort = null;
   yttvWatcherActive = false;
+  // A new watch cycle replaces any late-interaction re-check left over from
+  // the previous one, so a stale one can never swallow the new waiters.
+  lateYttvAbort?.abort();
+  lateYttvAbort = null;
 }
 
 /**
@@ -95,6 +99,42 @@ function removeYttvReadyCallback(callback: () => void): void {
   if (yttvWatcherActive && yttvReadyCallbacks.size === 0) {
     stopYttvWatcher();
   }
+}
+
+/** Runs every waiter and clears the set; a failing waiter never blocks the rest. */
+function flushYttvWaiters(): void {
+  const callbacks = [...yttvReadyCallbacks];
+  yttvReadyCallbacks.clear();
+  for (const cb of callbacks) {
+    try {
+      cb();
+    } catch (err) {
+      console.error('[YttvBridge] Ready callback failed:', err);
+    }
+  }
+}
+
+let lateYttvAbort: AbortController | null = null;
+
+/**
+ * Re-checks `_yttv` on the next interaction after the fast poll gave up: a
+ * waiter kept for a later try would otherwise never run if `_yttv` appears
+ * between two registrations, with no watch left running.
+ */
+function watchForLateYttv(): void {
+  // Only ever called after a give-up that already had a document to watch
+  // (`whenYttvReady` needs one), and after `stopYttvWatcher` cleared the
+  // previous re-check, so there is never a second one to guard against.
+  const abort = new AbortController();
+  lateYttvAbort = abort;
+  const recheck = (): void => {
+    if (!isYttvPopulated()) return;
+    lateYttvAbort?.abort();
+    lateYttvAbort = null;
+    flushYttvWaiters();
+  };
+  document.addEventListener('click', recheck, { capture: true, signal: abort.signal });
+  document.addEventListener('keydown', recheck, { capture: true, signal: abort.signal });
 }
 
 /**
@@ -135,15 +175,7 @@ export function whenYttvReady(callback: () => void): () => void {
 
   const flush = (): void => {
     stopYttvWatcher();
-    const callbacks = [...yttvReadyCallbacks];
-    yttvReadyCallbacks.clear();
-    for (const cb of callbacks) {
-      try {
-        cb();
-      } catch (err) {
-        console.error('[YttvBridge] Ready callback failed:', err);
-      }
-    }
+    flushYttvWaiters();
   };
 
   const check = (): void => {
@@ -158,9 +190,11 @@ export function whenYttvReady(callback: () => void): () => void {
       } else {
         // `_yttv` never appeared: keep the waiters, so a later
         // `whenYttvReady` call re-arms the watcher for them instead of
-        // every menu and custom action dying silently for the session.
+        // every menu and custom action dying silently for the session, and
+        // flush them on the next interaction if it appears in between.
         console.warn('[YttvBridge] _yttv never appeared; keeping the waiters for a later try');
         stopYttvWatcher();
+        watchForLateYttv();
       }
       return;
     }

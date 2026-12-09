@@ -705,3 +705,39 @@ describe('resolve-command failures', () => {
     assert.equal(errors.length, 1);
   });
 });
+
+describe('resolve-command double dispatch', () => {
+  test('never dispatches a command twice when the original resolver itself throws', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'document']);
+
+    let calls = 0;
+    const host = {
+      instance: {
+        resolveCommand: (_cmd?: unknown) => {
+          calls += 1;
+          throw new Error('resolver failed');
+        },
+      },
+    };
+    globals['window'] = { _yttv: { jy: host } };
+    globals['document'] = {
+      querySelectorAll: () => [],
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+
+    const originalError = console.error;
+    console.error = () => {};
+    t.after(() => {
+      console.error = originalError;
+    });
+
+    patchResolveCommand();
+
+    // A plain command reaches the original, which throws: the catch must not
+    // run it a second time.
+    assert.equal(host.instance.resolveCommand({ signalAction: { signal: 'SKIP_TO_NEXT' } }), false);
+    assert.equal(calls, 1);
+  });
+});

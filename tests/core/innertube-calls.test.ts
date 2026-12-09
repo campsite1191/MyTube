@@ -53,6 +53,21 @@ describe('innertube-calls deadlines', () => {
     while (timers.length > 0) timers.shift()?.();
     assert.deepEqual(await pendingCall, []);
     assert.equal(unsubscribed, 1);
+
+    // A throwing unsubscribe must not mask the call's own result.
+    (serviceMap.get('KabukiInnerTubeClient') as { fetch: () => unknown }).fetch = () => ({
+      subscribe: () => ({
+        unsubscribe: () => {
+          throw new Error('unsubscribe failed');
+        },
+      }),
+    });
+    const throwingCall = getFeedbackPanelTokens('p', 'params');
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    while (timers.length > 0) timers.shift()?.();
+    assert.deepEqual(await throwingCall, []);
   });
 });
 
@@ -496,5 +511,113 @@ describe('innertube-calls navigation cancel', () => {
     for (const fn of [...(navigationListeners.get('hashchange') ?? [])]) fn();
     assert.deepEqual(await pendingCall, []);
     assert.equal(unsubscribed, 1);
+  });
+});
+
+describe('innertube-calls channel navigation cancel', () => {
+  test('cancels a channel navigation whose unsubscribe throws and skips sections without an owner', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window']);
+
+    let unsubscribed = 0;
+    const captured: { next: ((res: unknown) => void) | null } = { next: null };
+    const navigationListeners = new Map<string, Set<() => void>>();
+    const serviceMap = new Map<string, unknown>([
+      ['CurrentIdentityService', { get: async () => ({ id: 'id-1' }) }],
+      [
+        'KabukiInnerTubeClient',
+        {
+          fetch: () => ({
+            subscribe: (onNext: (res: unknown) => void) => {
+              captured.next = onNext;
+              return {
+                unsubscribe: () => {
+                  unsubscribed += 1;
+                  throw new Error('unsubscribe failed');
+                },
+              };
+            },
+          }),
+        },
+      ],
+    ]);
+    globals['window'] = {
+      _yttv: { services: { mappings: serviceMap } },
+      addEventListener: (type: string, fn: () => void) => {
+        const set = navigationListeners.get(type) ?? new Set<() => void>();
+        navigationListeners.set(type, set);
+        set.add(fn);
+      },
+      removeEventListener: (type: string, fn: () => void) => navigationListeners.get(type)?.delete(fn),
+      history: { pushState: () => {}, replaceState: () => {} },
+      location: { hash: '#/', search: '' },
+    };
+    const originalError = console.error;
+    console.error = () => {};
+    t.after(() => {
+      console.error = originalError;
+    });
+
+    requestNextAndNavigateChannel({ tileRenderer: { contentId: 'vid1' } });
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+
+    // Sections without contents and without an owner dispatch nothing, and the
+    // throwing unsubscribe (from the handler's cancel) is caught.
+    captured.next?.({
+      contents: {
+        singleColumnWatchNextResults: {
+          results: {
+            results: {
+              contents: [
+                { itemSectionRenderer: {} },
+                { itemSectionRenderer: { contents: [{ videoMetadataRenderer: {} }] } },
+              ],
+            },
+          },
+        },
+      },
+    });
+    assert.ok(unsubscribed >= 1);
+
+    // A stalling request is cancelled by its deadline.
+    let deadlineUnsubscribed = 0;
+    const timers: Array<() => void> = [];
+    globals['setTimeout'] = ((cb: () => void) => {
+      timers.push(cb);
+      return timers.length;
+    }) as unknown as typeof setTimeout;
+    (serviceMap.get('KabukiInnerTubeClient') as { fetch: () => unknown }).fetch = () => ({
+      subscribe: () => ({
+        unsubscribe: () => {
+          deadlineUnsubscribed += 1;
+        },
+      }),
+    });
+    requestNextAndNavigateChannel({ tileRenderer: { contentId: 'vid3' } });
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    while (timers.length > 0) timers.shift()?.();
+    assert.equal(deadlineUnsubscribed, 1);
+
+    // A stream that completes without a response is cancelled too.
+    let completeUnsubscribed = 0;
+    (serviceMap.get('KabukiInnerTubeClient') as { fetch: () => unknown }).fetch = () => ({
+      subscribe: (_onNext: unknown, _onErr: unknown, complete?: () => void) => {
+        complete?.();
+        return {
+          unsubscribe: () => {
+            completeUnsubscribed += 1;
+          },
+        };
+      },
+    });
+    requestNextAndNavigateChannel({ tileRenderer: { contentId: 'vid4' } });
+    await new Promise((resolve) => {
+      setImmediate(resolve);
+    });
+    assert.equal(completeUnsubscribed, 1);
   });
 });

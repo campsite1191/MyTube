@@ -303,13 +303,19 @@ export function patchResolveCommand(): void {
     const wrappedResolve = function (this: unknown, rawCmd: unknown, arg?: unknown): unknown {
       activeResolveInstance = instance as ResolveInstance;
       if (!isRecord(rawCmd)) return ogResolve.call(this, rawCmd, arg);
+      let dispatched = false;
+      const dispatchOriginal = (cmd: unknown, innerArg?: unknown): unknown => {
+        dispatched = true;
+        return ogResolve.call(this, cmd, innerArg);
+      };
       try {
-        return resolvePatchedCommand.call(this, instance, ogResolve, rawCmd, arg);
+        return resolvePatchedCommand.call(this, instance, dispatchOriginal, rawCmd, arg);
       } catch (error) {
         // A malformed command must not kill the click: YouTube's own resolver
-        // still gets it, exactly as if nothing had been intercepted.
+        // still gets it, exactly as if nothing had been intercepted — and a
+        // command it already received is never dispatched a second time.
         console.error('[ResolveCommand] Failed to intercept a command:', error);
-        return ogResolve.call(this, rawCmd, arg);
+        return dispatched ? false : ogResolve.call(this, rawCmd, arg);
       }
     };
     const resolvePatchedCommand = function (
