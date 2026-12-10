@@ -5,8 +5,8 @@
  * so it costs nothing when YouTube isn't visible.
  */
 import { createInstaller } from '../core/installer.ts';
-import { observeDom, onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
-import { PLAYER_SELECTOR } from '../core/player-observer.ts';
+import { onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
+import { observeBodyMutations, PLAYER_SELECTOR } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
 import type { YtPlayerElement } from '../types/yttv.ts';
 
@@ -225,19 +225,14 @@ export const initClock = createInstaller(
     const nodeContainsVideo = (node: Node): boolean =>
       node.nodeName === 'VIDEO' ||
       (typeof (node as Element).querySelector === 'function' && (node as Element).querySelector('video') !== null);
-    observeDom(
-      targetDoc.body ?? targetDoc.documentElement,
-      (mutations) => {
-        for (const mutation of mutations) {
-          if ([...mutation.addedNodes, ...mutation.removedNodes].some(nodeContainsVideo)) {
-            renderAndSchedule();
-            return;
-          }
+    observeBodyMutations((mutations) => {
+      for (const mutation of mutations) {
+        if ([...mutation.addedNodes, ...mutation.removedNodes].some(nodeContainsVideo)) {
+          renderAndSchedule();
+          return;
         }
-      },
-      { childList: true, subtree: true },
-      installAbort.signal
-    );
+      }
+    }, installAbort.signal);
 
     renderAndSchedule();
 

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 
-import { observeVideo, onPlayer } from '../../mods/core/player-observer.ts';
+import { observeBodyMutations, observeVideo, onPlayer } from '../../mods/core/player-observer.ts';
 import { preserveGlobals } from '../helpers/sandbox.ts';
 
 describe('player-observer document-start guard', () => {
@@ -349,17 +349,135 @@ describe('observeVideo', () => {
     }, preAborted.signal);
     assert.equal(calls, 0);
 
-    // No signal: binds immediately, observing from documentElement (no body).
+    // With a signal: binds immediately, observing from documentElement (no body).
+    const liveCtrl = new AbortController();
     observeVideo(() => {
       calls++;
-    });
+    }, liveCtrl.signal);
     assert.equal(calls, 1);
     assert.deepEqual(observedTargets, [fakeDocumentElement]);
+    liveCtrl.abort();
 
     delete globals['document'];
     observeVideo(() => {
       calls++;
     });
     assert.equal(calls, 1);
+  });
+
+  test('shares one body observer across subscribers and disconnects when the last leaves', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const ctrlA = new AbortController();
+    const ctrlB = new AbortController();
+    const ctrlC = new AbortController();
+    preserveGlobals(t, ['document', 'MutationObserver'], () => {
+      ctrlA.abort();
+      ctrlB.abort();
+      ctrlC.abort();
+    });
+
+    class FakeMO {
+      static instances: FakeMO[] = [];
+      readonly cb: MutationCallback;
+      target: unknown = null;
+      disconnects = 0;
+      constructor(cb: MutationCallback) {
+        this.cb = cb;
+        FakeMO.instances.push(this);
+      }
+      observe(target: unknown): void {
+        this.target = target;
+      }
+      disconnect(): void {
+        this.disconnects++;
+      }
+    }
+    globals['MutationObserver'] = FakeMO;
+
+    const fakeVideo = { isConnected: true };
+    const bodyA = { isConnected: true };
+    const bodyB = { isConnected: true };
+    const fakeDoc: Record<string, unknown> = {
+      body: bodyA,
+      documentElement: bodyA,
+      querySelector: () => fakeVideo,
+    };
+    globals['document'] = fakeDoc;
+
+    observeVideo(() => {}, ctrlA.signal);
+    observeVideo(() => {}, ctrlB.signal);
+    assert.equal(FakeMO.instances.length, 1);
+    assert.equal(FakeMO.instances[0]?.target, bodyA);
+
+    ctrlA.abort();
+    assert.equal(FakeMO.instances[0]?.disconnects, 0);
+
+    // The observed body detaches while subscribed: the next subscribe
+    // replaces the stale observer instead of reusing it.
+    bodyA.isConnected = false;
+    fakeDoc['body'] = bodyB;
+    observeVideo(() => {}, ctrlC.signal);
+    assert.equal(FakeMO.instances.length, 2);
+    assert.equal(FakeMO.instances[0]?.disconnects, 1);
+    assert.equal(FakeMO.instances[1]?.target, bodyB);
+
+    ctrlB.abort();
+    assert.equal(FakeMO.instances[1]?.disconnects, 0);
+    ctrlC.abort();
+    assert.equal(FakeMO.instances[1]?.disconnects, 1);
+
+    // A stale dispatcher invocation with zero subscribers is a no-op.
+    FakeMO.instances[1]?.cb([], FakeMO.instances[1] as unknown as MutationObserver);
+  });
+
+  test('defers the shared observer until DOMContentLoaded when no body exists yet', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const ctrlA = new AbortController();
+    const ctrlB = new AbortController();
+    const ctrlC = new AbortController();
+    preserveGlobals(t, ['document', 'MutationObserver'], () => {
+      ctrlA.abort();
+      ctrlB.abort();
+      ctrlC.abort();
+    });
+
+    const instances: Array<{ target: unknown }> = [];
+    globals['MutationObserver'] = class {
+      target: unknown = null;
+      constructor() {
+        instances.push(this);
+      }
+      observe(target: unknown): void {
+        this.target = target;
+      }
+      disconnect(): void {}
+    };
+
+    const domReadyCallbacks: Array<() => void> = [];
+    const fakeBody = { isConnected: true };
+    const fakeVideo = { isConnected: true };
+    const fakeDoc: Record<string, unknown> = {
+      body: null,
+      documentElement: null,
+      querySelector: () => fakeVideo,
+      addEventListener: (type: string, cb: () => void) => {
+        if (type === 'DOMContentLoaded') domReadyCallbacks.push(cb);
+      },
+    };
+    globals['document'] = fakeDoc;
+
+    observeVideo(() => {}, ctrlA.signal);
+    observeVideo(() => {}, ctrlB.signal);
+    assert.equal(instances.length, 0);
+    assert.equal(domReadyCallbacks.length, 1);
+
+    fakeDoc['body'] = fakeBody;
+    domReadyCallbacks[0]?.();
+    assert.equal(instances.length, 1);
+    assert.equal(instances[0]?.target, fakeBody);
+
+    // Subscribing with no document at all is a no-op, not a throw.
+    delete globals['document'];
+    assert.doesNotThrow(() => observeBodyMutations(() => {}, ctrlC.signal));
   });
 });

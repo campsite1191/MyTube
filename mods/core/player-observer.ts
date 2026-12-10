@@ -154,6 +154,66 @@ export function onVideo(callback: VideoWaiter, signal?: AbortSignal): void {
   enqueueWaiter(videoWaiters, callback, signal);
 }
 
+/**
+ * Shared body-mutation subscription: one `MutationObserver` on <body> serves
+ * every subscriber (`observeVideo` syncs, the clock's removal watch) instead
+ * of one observer per feature each re-scanning the DOM per mutation batch.
+ * Disconnects when the last subscriber leaves; recreated on the next
+ * subscribe, or once the DOM appears if subscribing happened before <body>.
+ */
+const bodyMutationSubscribers = new Set<MutationCallback>();
+let sharedBodyObserver: MutationObserver | null = null;
+let sharedBodyTarget: Node | null = null;
+
+function ensureSharedBodyObserver(): void {
+  if (sharedBodyObserver && sharedBodyTarget?.isConnected !== false) return;
+  if (sharedBodyObserver) {
+    sharedBodyObserver.disconnect();
+    sharedBodyObserver = null;
+    sharedBodyTarget = null;
+  }
+  if (typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
+  const target = document.body ?? document.documentElement;
+  if (!target) {
+    if (domReadyListenerAttached) return;
+    domReadyListenerAttached = true;
+    document.addEventListener(
+      'DOMContentLoaded',
+      () => {
+        domReadyListenerAttached = false;
+        ensureSharedBodyObserver();
+      },
+      { once: true }
+    );
+    return;
+  }
+  sharedBodyTarget = target;
+  const observer = new MutationObserver((mutations) => {
+    for (const subscriber of [...bodyMutationSubscribers]) subscriber(mutations, observer);
+  });
+  sharedBodyObserver = observer;
+  observer.observe(target, { childList: true, subtree: true });
+}
+
+/**
+ * Subscribes to childList mutations anywhere under <body> (or the document
+ * element if there is no body yet), sharing one observer with every other
+ * subscriber. Aborting `signal` unsubscribes; the shared observer
+ * disconnects when the last subscriber leaves.
+ */
+export function observeBodyMutations(callback: MutationCallback, signal?: AbortSignal): void {
+  bodyMutationSubscribers.add(callback);
+  ensureSharedBodyObserver();
+  onAbort(signal, () => {
+    bodyMutationSubscribers.delete(callback);
+    if (bodyMutationSubscribers.size === 0 && sharedBodyObserver) {
+      sharedBodyObserver.disconnect();
+      sharedBodyObserver = null;
+      sharedBodyTarget = null;
+    }
+  });
+}
+
 /** A bind of {@link observeVideo}: the current `<video>` plus its lifetime signal. */
 export type VideoBindCallback = (video: HTMLVideoElement, signal: AbortSignal) => void;
 
@@ -199,7 +259,7 @@ export function observeVideo(callback: VideoBindCallback, signal?: AbortSignal):
   onAbort(signal, unbind);
   sync();
   if (!boundVideo) onVideo(sync, signal);
-  observeDom(document.body ?? document.documentElement, sync, { childList: true, subtree: true }, signal);
+  observeBodyMutations(sync, signal);
 }
 
 /** Selector for the Watch player progress bar element. */
