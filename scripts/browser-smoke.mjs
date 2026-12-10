@@ -105,6 +105,9 @@ try {
     }
   });
 
+  try {
+    await page.coverage.startJSCoverage({ resetOnNavigation: false, reportAnonymousScripts: true });
+  } catch {}
   await page.evaluateOnNewDocument(fs.readFileSync(BUNDLE_PATH, 'utf8'));
   await page.goto('https://www.youtube.com/tv', { waitUntil: 'domcontentloaded', timeout: 60_000 });
 
@@ -238,6 +241,48 @@ try {
       `displayed=${JSON.stringify(clock.text)} expected=${JSON.stringify(clock.expected)}`
     );
   }
+
+  // Byte-level JS coverage of the injected bundle (anonymous script: pick
+  // the largest entry). Diagnostic for scenario breadth — the 100%
+  // line/branch gate stays with the unit suite (see browser-harness.mjs).
+  try {
+    const entries = await page.coverage.stopJSCoverage();
+    // Identify our bundle by exact text match (it is injected anonymously,
+    // and YouTube's own multi-MB scripts would otherwise win a size race).
+    const bundleText = fs.readFileSync(BUNDLE_PATH, 'utf8');
+    let best = null;
+    for (const entry of entries) {
+      // puppeteer-core v26 coverage entries carry covered ranges only:
+      // [{start, end}] byte offsets into the script text.
+      let total = entry.text?.length ?? 0;
+      const intervals = [];
+      for (const range of entry.ranges ?? []) {
+        total = Math.max(total, range.end);
+        intervals.push([range.start, range.end]);
+      }
+      const isBundle = entry.text === bundleText;
+      if (!best || (isBundle && !best.isBundle) || (isBundle === best.isBundle && total > best.total)) {
+        best = { total, intervals, isBundle };
+      }
+    }
+    if (best && best.total > 0) {
+      best.intervals.sort((a, b) => a[0] - b[0]);
+      let covered = 0;
+      let cursor = -1;
+      for (const [start, end] of best.intervals) {
+        if (start >= cursor) {
+          covered += end - start;
+          cursor = end;
+        } else if (end > cursor) {
+          covered += end - cursor;
+          cursor = end;
+        }
+      }
+      console.log(
+        `info browser coverage (bundle): ${((covered / best.total) * 100).toFixed(1)}% (${covered}/${best.total} bytes)`
+      );
+    }
+  } catch {}
 
   if (screenshotPath) {
     await page.screenshot({ path: screenshotPath });

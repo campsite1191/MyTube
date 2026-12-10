@@ -107,6 +107,33 @@ await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 const harnessUrl = `http://127.0.0.1:${server.address().port}/harness.html`;
 
 const results = [];
+// V8 coverage accumulated across scenario pages, keyed by script URL:
+// merged [start, end) intervals of ranges with count > 0, plus the largest
+// end offset seen (the script's effective length). Byte-level only — the
+// gold bundle is minified without a source map, so this measures breadth,
+// not per-line coverage (the 100% line/branch gate stays with the unit
+// suite; browser coverage is a diagnostic for scenario breadth).
+const coverageIntervals = new Map();
+const coverageTotals = new Map();
+const addCoverage = (entries) => {
+  for (const entry of entries) {
+    const intervals = coverageIntervals.get(entry.url) ?? [];
+    let total = coverageTotals.get(entry.url) ?? entry.text?.length ?? 0;
+    // puppeteer-core v26 coverage entries carry covered ranges only:
+    // [{start, end}] byte offsets into the script text.
+    for (const range of entry.ranges ?? []) {
+      total = Math.max(total, range.end);
+      intervals.push([range.start, range.end]);
+    }
+    coverageIntervals.set(entry.url, intervals);
+    coverageTotals.set(entry.url, total);
+  }
+};
+const collectCoverage = async (page) => {
+  try {
+    addCoverage(await page.coverage.stopJSCoverage());
+  } catch {}
+};
 const check = (name, ok, detail = '') => {
   console.log(`${ok ? 'ok  ' : 'FAIL'} ${name}${detail ? ` — ${detail}` : ''}`);
   results.push(ok);
@@ -147,6 +174,9 @@ try {
     });
     page.on('pageerror', (error) => bundleErrors.push(String(error).slice(0, 300)));
     page.on('crash', () => bundleErrors.push('page crashed'));
+    try {
+      await page.coverage.startJSCoverage({ resetOnNavigation: false, reportAnonymousScripts: true });
+    } catch {}
     await page.goto(harnessUrl, { waitUntil: 'load', timeout: 30_000 });
     await page.waitForFunction(() => !!document.getElementById('custom-clock'), { timeout: 15_000 });
     await page.evaluate(() => {
@@ -285,6 +315,7 @@ try {
     });
     check('rewind applies on replaced element', rewind.after < rewind.resumePos - 2, JSON.stringify(rewind));
     check('no bundle errors (clock page)', bundleErrors.length === 0, bundleErrors.slice(0, 2).join(' | '));
+    await collectCoverage(page);
     await page.close();
   });
 
@@ -312,6 +343,7 @@ try {
     );
     check('sponsorblock skips on replaced element', sponsor.afterReplacementSeek >= 2.95, JSON.stringify(sponsor));
     check('no bundle errors (sponsorblock page)', bundleErrors.length === 0, bundleErrors.slice(0, 2).join(' | '));
+    await collectCoverage(page);
     await page.close();
   });
 
@@ -365,6 +397,7 @@ try {
       `t=${recovery.afterStallTime}`
     );
     check('no bundle errors (recovery page)', bundleErrors.length === 0, bundleErrors.slice(0, 2).join(' | '));
+    await collectCoverage(page);
     await page.close();
   });
 
@@ -433,6 +466,7 @@ try {
       bundleErrors.length === 0,
       bundleErrors.slice(0, 2).join(' | ')
     );
+    await collectCoverage(page);
     await page.close();
   });
 } catch (error) {
@@ -442,6 +476,25 @@ try {
   if (browser) await browser.close().catch(() => {});
   server.close();
   fs.rmSync(profileDir, { recursive: true, force: true });
+}
+
+const bundleCoveredUrl = [...coverageIntervals.keys()].find((u) => u.endsWith('/userscript.js'));
+if (bundleCoveredUrl) {
+  const intervals = [...(coverageIntervals.get(bundleCoveredUrl) ?? [])].sort((a, b) => a[0] - b[0]);
+  let covered = 0;
+  let cursor = -1;
+  for (const [start, end] of intervals) {
+    if (start >= cursor) {
+      covered += end - start;
+      cursor = end;
+    } else if (end > cursor) {
+      covered += end - cursor;
+      cursor = end;
+    }
+  }
+  const total = coverageTotals.get(bundleCoveredUrl) ?? 0;
+  const pct = total > 0 ? ((covered / total) * 100).toFixed(1) : '0.0';
+  console.log(`info browser coverage (userscript.js): ${pct}% (${covered}/${total} bytes)`);
 }
 
 const passed = results.filter(Boolean).length;
