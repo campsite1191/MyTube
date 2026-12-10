@@ -533,6 +533,89 @@ describe('getVideoCodec and video format ordering', () => {
       [337, 701, 266]
     );
   });
+
+  test('ranks probed-supported video first, then resolution, then AV1/VP9 by bitrate', () => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevMediaSource = globals['MediaSource'];
+    const probes: string[] = [];
+    globals['MediaSource'] = {
+      isTypeSupported: (mime: string) => {
+        probes.push(mime);
+        if (mime.includes('throw')) throw new Error('bad mime');
+        // AV1 at 2160p is rejected by this decoder; everything else is supported.
+        return !(mime.includes('av01') && mime.includes('height=2160'));
+      },
+    };
+    try {
+      const formats: StreamingFormatEntry[] = [
+        // Unsupported by probe, so it sinks below every supported format
+        // despite being 2160p AV1. Probe carries the extended MSE parameters.
+        {
+          itag: 701,
+          mimeType: 'video/mp4; codecs="av01.0.12M.10"',
+          width: 3840,
+          height: 2160,
+          frameRate: 30,
+          bitrate: 18_000_000,
+        },
+        // Supported 2160p leads the supported group on resolution alone.
+        { itag: 266, mimeType: 'video/mp4; codecs="avc1.640033"', height: 2160, bitrate: 24_000_000 },
+        // Supported 1080p: VP9 out-bitrates AV1, so VP9 leads at this height.
+        {
+          itag: 248,
+          mimeType: 'video/webm; codecs="vp9"',
+          width: 1920,
+          height: 1080,
+          frameRate: 30,
+          bitrate: 8_000_000,
+        },
+        {
+          itag: 399,
+          mimeType: 'video/mp4; codecs="av01.0.05M.08"',
+          width: 1920,
+          height: 1080,
+          frameRate: 30,
+          bitrate: 5_000_000,
+        },
+        // No mime to probe counts as supported and never reaches MediaSource.
+        { itag: 999, mimeType: '', height: 720, bitrate: 1_000_000 },
+        // A throwing probe counts as unsupported; non-modern codec trails AV1 at 2160p.
+        { itag: 998, mimeType: 'video/webm; codecs="throw"', height: 2160, bitrate: 30_000_000 },
+        // Invalid numeric fields are omitted from the probe (bare-mime probe).
+        {
+          itag: 997,
+          mimeType: 'video/webm; codecs="vp9"',
+          width: '1920',
+          height: 0,
+          frameRate: Number.NaN,
+          bitrate: -1,
+        },
+      ];
+      assert.deepEqual(
+        filterStreamingFormats(formats).map((f) => f.itag),
+        [266, 248, 399, 999, 997, 701, 998]
+      );
+      assert.ok(
+        probes.includes('video/mp4; codecs="av01.0.12M.10"; width=3840; height=2160; framerate=30; bitrate=18000000')
+      );
+      assert.ok(probes.includes('video/webm; codecs="vp9"'));
+      assert.equal(probes.includes(''), false);
+
+      // MediaSource present but without a usable probe: everything counts as
+      // supported (fail-open) and AV1/VP9 fall back to bitrate at each height.
+      globals['MediaSource'] = {};
+      assert.deepEqual(
+        filterStreamingFormats([
+          { itag: 701, mimeType: 'video/mp4; codecs="av01.0.12M.10"', height: 2160, bitrate: 18_000_000 },
+          { itag: 248, mimeType: 'video/webm; codecs="vp9"', height: 2160, bitrate: 20_000_000 },
+        ]).map((f) => f.itag),
+        [248, 701]
+      );
+    } finally {
+      if (prevMediaSource === undefined) delete globals['MediaSource'];
+      else globals['MediaSource'] = prevMediaSource;
+    }
+  });
 });
 
 describe('disableAutoCaptionsInPayload', () => {

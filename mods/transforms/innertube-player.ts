@@ -181,6 +181,50 @@ export function getVideoCodec(mimeType: string | undefined): 'av1' | 'vp9' | 'av
   return 'other';
 }
 
+function positiveNumberField(fmt: StreamingFormatEntry, key: string): number | null {
+  const value = fmt[key];
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : null;
+}
+
+/**
+ * The MSE type string probed for one video format: its mimeType plus the
+ * width/height/framerate/bitrate parameters when the response carries them,
+ * mirroring the extended-type sweep YouTube's own player runs (a bare-mime
+ * probe accepts tiers the decoder then rejects, such as 8K on this TV).
+ * Null when there is no mime to probe.
+ */
+function videoProbeMime(fmt: StreamingFormatEntry): string | null {
+  if (!fmt.mimeType) return null;
+  let probe = fmt.mimeType;
+  const width = positiveNumberField(fmt, 'width');
+  if (width) probe += `; width=${width}`;
+  const height = positiveNumberField(fmt, 'height');
+  if (height) probe += `; height=${height}`;
+  const frameRate = positiveNumberField(fmt, 'frameRate');
+  if (frameRate) probe += `; framerate=${frameRate}`;
+  const bitrate = positiveNumberField(fmt, 'bitrate');
+  if (bitrate) probe += `; bitrate=${bitrate}`;
+  return probe;
+}
+
+/**
+ * Whether MediaSource claims this video format can play. Formats that cannot
+ * be probed (no mime, or no MediaSource to ask) count as supported so missing
+ * information never demotes; a probe answering false or throwing counts as
+ * unsupported. Mirrors isAudioMimeSupported's fail-open/fail-closed split.
+ */
+function isVideoFormatSupported(fmt: StreamingFormatEntry): boolean {
+  const probe = videoProbeMime(fmt);
+  if (!probe || typeof MediaSource === 'undefined' || typeof MediaSource.isTypeSupported !== 'function') {
+    return true;
+  }
+  try {
+    return MediaSource.isTypeSupported(probe);
+  } catch {
+    return false;
+  }
+}
+
 /** AV1 and VP9 are the modern codecs ranked by bitrate; H.264 and anything else are fallbacks. */
 function isModernVideoCodec(mimeType: string | undefined): boolean {
   const codec = getVideoCodec(mimeType);
@@ -200,10 +244,11 @@ function readBitrate(fmt: StreamingFormatEntry): number {
  * `Original -> Standard -> Auto-Dubbed -> Descriptive` (keeping `sourceDefault` ahead of codec tier
  * for non-original tracks) and sorting formats by `7.1 -> 5.1 -> Clean Stereo -> Voice Boost -> DRC`
  * and bitrate descending, while marking the best track as `audioIsDefault: true`.
- * Video formats are ordered by resolution (height) descending, then by
- * bitrate descending within the AV1/VP9 group, so the highest-bitrate modern
- * stream wins at every resolution. H.264 and other codecs stay after AV1/VP9
- * at the same height as compatibility fallbacks.
+ * Video formats are ordered by probed MediaSource support first, then by
+ * resolution (height) descending, then by bitrate descending within the
+ * AV1/VP9 group, so the highest-bitrate supported modern stream wins at every
+ * resolution. H.264 and other codecs stay after AV1/VP9 at the same height as
+ * compatibility fallbacks, and unsupported formats follow all supported ones.
  * Audio formats are returned as fresh copies (copy-on-write), so the input
  * objects are never mutated in place.
  */
@@ -279,16 +324,25 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
     });
   }
 
-  // Highest resolution first; at the same height the higher-bitrate AV1/VP9
-  // stream wins. H.264/other formats follow as fallbacks. The sort is stable,
-  // so equal height/codec/bitrate entries keep YouTube's own order.
-  const sortedVideo = videoFormats.toSorted((a, b) => {
-    const heightDiff = readHeight(b) - readHeight(a);
-    if (heightDiff !== 0) return heightDiff;
-    const modernDiff = Number(isModernVideoCodec(b.mimeType)) - Number(isModernVideoCodec(a.mimeType));
-    if (modernDiff !== 0) return modernDiff;
-    return readBitrate(b) - readBitrate(a);
-  });
+  // Supported formats first (probed via MediaSource, see isVideoFormatSupported),
+  // then highest resolution; at the same height the higher-bitrate AV1/VP9
+  // stream wins, whichever of the two codecs it is. H.264/other formats follow
+  // as fallbacks. Unsupported formats keep their relative order behind every
+  // supported one rather than being dropped, so a wrong probe can never leave
+  // a video with no playable format. The sort is stable, so equal
+  // support/height/codec/bitrate entries keep YouTube's own order.
+  const sortedVideo = videoFormats
+    .map((fmt) => ({ fmt, supported: isVideoFormatSupported(fmt) }))
+    .toSorted((a, b) => {
+      const supportedDiff = Number(b.supported) - Number(a.supported);
+      if (supportedDiff !== 0) return supportedDiff;
+      const heightDiff = readHeight(b.fmt) - readHeight(a.fmt);
+      if (heightDiff !== 0) return heightDiff;
+      const modernDiff = Number(isModernVideoCodec(b.fmt.mimeType)) - Number(isModernVideoCodec(a.fmt.mimeType));
+      if (modernDiff !== 0) return modernDiff;
+      return readBitrate(b.fmt) - readBitrate(a.fmt);
+    })
+    .map((entry) => entry.fmt);
 
   if (audioEntries.length === 0) return sortedVideo;
 
