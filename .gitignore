@@ -5,3 +5,4 @@ dist/
 mods/ui/ui.min.css
 .DS_Store
 ROADMAP.md
+scripts/bench-baseline.json
