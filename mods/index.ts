@@ -111,6 +111,18 @@ export function bootstrapMods(
   const win = globalThis.window;
   if (!win || win !== win.top) return;
 
+  // Uncaught bundle errors reach TV logcat only as raw Blink console errors
+  // (minified, unprefixed). Re-log them at error level with a [MyTube]
+  // prefix so `adb logcat | grep MyTube` finds every failure a feature did
+  // not catch itself, with the original error/stack preserved. Registered
+  // before any install runs so even bootstrap-time throws are covered.
+  win.addEventListener?.('error', (event: ErrorEvent) => {
+    console.error(`[MyTube] uncaught error: ${event.message}`, event.error ?? `${event.filename}:${event.lineno}`);
+  });
+  win.addEventListener?.('unhandledrejection', (event: PromiseRejectionEvent) => {
+    console.error('[MyTube] unhandled rejection:', event.reason);
+  });
+
   for (const install of syncInstalls) {
     runInstall(install);
   }

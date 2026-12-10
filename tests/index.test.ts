@@ -226,8 +226,9 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     const prevInfo = console.info;
     const recordFeature = (args: unknown[]): void => {
       const text = args.map(String).join(' ');
-      // `ok` goes to console.info, `failed` to console.error; both reach
-      // logcat on a device, so the test collects both.
+      // `ok` goes to console.info (DevTools/qa only — gold TV logcat only
+      // surfaces warn/error), `failed` to console.error (logcat-visible);
+      // the test collects both.
       if (text.startsWith('[MyTube] feature ')) featureLogs.push(text);
     };
     console.error = (...args: unknown[]) => {
@@ -291,6 +292,67 @@ describe('mods/index.ts entrypoint bootstrap', () => {
     ]);
 
     // Let the post-ready preconnect/idle microtasks settle against the mock document.
+    await new Promise((resolve) => setTimeout(resolve, 10));
+  });
+
+  test('uncaught errors and unhandled rejections are re-logged with a [MyTube] prefix', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'document'], () => {
+      console.error = prevError;
+    });
+    const prevError = console.error;
+    const errors: unknown[][] = [];
+    console.error = (...args: unknown[]) => {
+      errors.push(args);
+    };
+
+    const { bootstrapMods } = await import('../mods/index.ts');
+    const handlers = new Map<string, (event: never) => void>();
+    const fakeWin: Record<string, unknown> = {
+      location: { hash: '#/', search: '' },
+      addEventListener: (type: string, cb: (event: never) => void) => {
+        handlers.set(type, cb);
+      },
+      removeEventListener: () => {},
+    };
+    fakeWin['top'] = fakeWin;
+    globals['window'] = fakeWin;
+    globals['document'] = {
+      readyState: 'complete',
+      head: { appendChild: () => {} },
+      createElement: () => ({}),
+      querySelector: () => null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+
+    bootstrapMods([], []);
+
+    const onError = handlers.get('error');
+    assert.ok(onError, 'bootstrap must register an error collector');
+    const boom = new Error('kaboom');
+    onError({ message: 'kaboom', error: boom, filename: 'userscript.js', lineno: 7 } as never);
+    assert.match(String(errors[0]?.[0]), /^\[MyTube\] uncaught error: kaboom$/);
+    assert.equal(errors[0]?.[1], boom);
+
+    // Message-only events (no Error object) fall back to filename:line.
+    onError({ message: 'plain', filename: 'userscript.js', lineno: 9 } as never);
+    assert.match(String(errors[1]?.[0]), /^\[MyTube\] uncaught error: plain$/);
+    assert.equal(errors[1]?.[1], 'userscript.js:9');
+
+    const onRejection = handlers.get('unhandledrejection');
+    assert.ok(onRejection, 'bootstrap must register a rejection collector');
+    const reason = new Error('later failure');
+    onRejection({ reason } as never);
+    assert.match(String(errors[2]?.[0]), /^\[MyTube\] unhandled rejection:$/);
+    assert.equal(errors[2]?.[1], reason);
+
+    // A window without addEventListener must not break bootstrap.
+    const bareWin: Record<string, unknown> = { location: { hash: '#/', search: '' } };
+    bareWin['top'] = bareWin;
+    globals['window'] = bareWin;
+    assert.doesNotThrow(() => bootstrapMods([], []));
+
     await new Promise((resolve) => setTimeout(resolve, 10));
   });
 });
