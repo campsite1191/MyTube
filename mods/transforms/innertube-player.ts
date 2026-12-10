@@ -208,6 +208,16 @@ function videoProbeMime(fmt: StreamingFormatEntry): string | null {
 }
 
 /**
+ * Probe results by extended mime string. The same format strings recur
+ * across the /player, /next, and preview responses for every video, and
+ * each uncached probe is a native call into the platform capability path —
+ * cache them (bounded, cleared wholesale at the limit) so a watch session
+ * probes each distinct format once instead of per parse.
+ */
+const videoSupportCache = new Map<string, boolean>();
+const VIDEO_SUPPORT_CACHE_LIMIT = 1024;
+
+/**
  * Whether MediaSource claims this video format can play. Formats that cannot
  * be probed (no mime, or no MediaSource to ask) count as supported so missing
  * information never demotes; a probe answering false or throwing counts as
@@ -218,11 +228,17 @@ function isVideoFormatSupported(fmt: StreamingFormatEntry): boolean {
   if (!probe || typeof MediaSource === 'undefined' || typeof MediaSource.isTypeSupported !== 'function') {
     return true;
   }
+  const cached = videoSupportCache.get(probe);
+  if (cached !== undefined) return cached;
+  let supported: boolean;
   try {
-    return MediaSource.isTypeSupported(probe);
+    supported = MediaSource.isTypeSupported(probe);
   } catch {
-    return false;
+    supported = false;
   }
+  if (videoSupportCache.size >= VIDEO_SUPPORT_CACHE_LIMIT) videoSupportCache.clear();
+  videoSupportCache.set(probe, supported);
+  return supported;
 }
 
 /** AV1 and VP9 are the modern codecs ranked by bitrate; H.264 and anything else are fallbacks. */
