@@ -160,7 +160,7 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
         },
         (err) => {
           cancel();
-          console.error('[InnerTubeCalls] Failed to resolve channel navigation:', err);
+          console.error('[InnertubeCalls] Failed to resolve channel navigation:', err);
         },
         // A stream that completes without a response is done either way.
         () => cancel()
@@ -171,7 +171,7 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
     })
     .catch((err) => {
       cancel();
-      console.error('[InnerTubeCalls] Failed to read active identity:', err);
+      console.error('[InnertubeCalls] Failed to read active identity:', err);
     });
 }
 

@@ -30,7 +30,7 @@ import { patchPlaybackContextBody } from '../mods/core/innertube-interceptor.ts'
 import { applyAiSlopBadgesToItems, refreshAiSlopList } from '../mods/features/ai-slop.ts';
 import { computeRemainingText } from '../mods/features/player-bar-format.ts';
 import { transformTransportControls } from '../mods/features/transport-controls.ts';
-import { injectChapters, parseTimestamps } from '../mods/transforms/chapters.ts';
+import { parseTimestamps } from '../mods/transforms/chapters.ts';
 import { filterFeedItemsSync } from '../mods/transforms/feed-filter.ts';
 import { transformInnertubeResponseSync } from '../mods/transforms/innertube-response.ts';
 import { addLongPress } from '../mods/transforms/long-press.ts';
@@ -151,7 +151,7 @@ function makeBrowsePayload(count) {
 }
 
 /** A reel payload: the Shorts player overlay the reel transform enriches. */
-function makeReelPayload(videoId, views, timestamp) {
+function makeReelPayload(_videoId, views, timestamp) {
   return {
     overlay: {
       reelPlayerOverlayRenderer: {
