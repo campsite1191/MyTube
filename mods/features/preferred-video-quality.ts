@@ -261,10 +261,21 @@ export function attachPreferredQualityController(
     let availableQualities: readonly YtQualityData[] | null | undefined;
     if (player.getAvailableQualityData) {
       availableQualities = player.getAvailableQualityData();
-      const hasConcreteResolution = Boolean(
-        availableQualities?.some((entry) => Boolean(entry?.quality) && parseResolutionHeight(entry.qualityLabel) > 0)
+      const concreteQualities = (availableQualities ?? []).filter(
+        (entry) => Boolean(entry?.quality) && parseResolutionHeight(entry.qualityLabel) > 0
       );
-      if (!hasConcreteResolution) {
+      if (concreteQualities.length === 0) {
+        return;
+      }
+      // A lone concrete tier matching the current quality may be a partial
+      // list (the player reporting only the tier auto-start picked, e.g.
+      // 720p) rather than the video's whole ladder. Locking it would pin
+      // that tier for the session and dispose the controller before the
+      // full list arrives, so stay armed until more tiers are reported.
+      if (
+        concreteQualities.length === 1 &&
+        player.getPlaybackQuality?.() === selectPlaybackQuality(concreteQualities)
+      ) {
         return;
       }
     }

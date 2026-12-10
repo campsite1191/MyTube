@@ -412,6 +412,46 @@ describe('attachPreferredQualityController', () => {
     controller.dispose();
   });
 
+  test('stays armed when a lone concrete tier already matches the current quality, then locks on the full list', () => {
+    // Auto-start at 720p reports only that tier first: locking it would pin
+    // 720p for the session, so the controller must stay armed instead.
+    const mock = createMockMedia({
+      currentQuality: 'hd720',
+      availableQualities: [{ quality: 'hd720', qualityLabel: '720p' }],
+      playerState: { isPlaying: true },
+    });
+    const controller = attachPreferredQualityController(mock.player);
+    assert.deepEqual(mock.appliedRanges, []);
+    assert.equal(mock.playerListenerCount(), 1);
+
+    mock.setAvailableQualities([
+      { quality: 'hd2160', qualityLabel: '2160p' },
+      { quality: 'hd1080', qualityLabel: '1080p' },
+      { quality: 'hd720', qualityLabel: '720p' },
+    ]);
+    mock.setState({ isPlaying: true });
+    assert.deepEqual(mock.appliedRanges, [['hd2160', 'hd2160']]);
+    assert.equal(mock.playerListenerCount(), 0);
+    controller.dispose();
+
+    // A player with no quality getter cannot match the lone tier, so the
+    // single-tier list still locks as before.
+    const bareMock = createMockMedia({
+      currentQuality: 'hd720',
+      availableQualities: [{ quality: 'hd720', qualityLabel: '720p' }],
+      playerState: { isPlaying: true },
+    });
+    const barePlayer: QualityControllablePlayer = { ...bareMock.player };
+    delete barePlayer.getPlaybackQuality;
+    attachPreferredQualityController(barePlayer);
+    assert.deepEqual(bareMock.appliedRanges, [['hd720', 'hd720']]);
+
+    // A getter returning undefined yields no concrete tiers: stays armed.
+    const undefMock = createMockMedia({ playerState: { isPlaying: true } });
+    attachPreferredQualityController({ ...undefMock.player, getAvailableQualityData: () => undefined });
+    assert.deepEqual(undefMock.appliedRanges, []);
+  });
+
   test('disposes listener cleanly when Watch session AbortSignal aborts before lock', () => {
     const abortController = new AbortController();
     const mock = createMockMedia({ playerState: { isOrWillBePlaying: false } });
