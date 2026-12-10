@@ -50,7 +50,7 @@ index 65a94a1..603ccab 100644
  inline constexpr ExperimentalFeatureKey<bool> kMediaForceDecodeToTexture(
      "Media.ForceDecodeToTexture");
 diff --git a/starboard/android/shared/media_capabilities_cache.cc b/starboard/android/shared/media_capabilities_cache.cc
-index 3e1886d..426e46a 100644
+index 3e1886d..3a50fc0 100644
 --- a/starboard/android/shared/media_capabilities_cache.cc
 +++ b/starboard/android/shared/media_capabilities_cache.cc
 @@ -96,6 +96,7 @@ class MediaCapabilitiesProviderImpl : public MediaCapabilitiesProvider {
@@ -69,6 +69,52 @@ index 3e1886d..426e46a 100644
            continue;
        }
      }
+@@ -264,6 +266,11 @@
+   return supported_bitrates_.Contains(bitrate);
+ }
+ 
++bool VideoCodecCapability::IsResolutionInAdvertisedRanges(Size size) const {
++  return (size.width == 0 || supported_widths_.Contains(size.width)) &&
++         (size.height == 0 || supported_heights_.Contains(size.height));
++}
++
+ bool VideoCodecCapability::AreResolutionAndRateSupported(Size size,
+                                                          int fps) const {
+   if (size.width != 0 && !supported_widths_.Contains(size.width)) {
+@@ -498,8 +505,13 @@
+     // This can help ensure that a hardware decoder is chosen when a device
+     // reports support for a low performing software decoder.
+     if (!require_software_codec && video_capability->is_software_decoder()) {
+-      if (!video_capability->AreResolutionAndRateSupported(Resolution::k1080p,
+-                                                           /*fps=*/0)) {
++      // Range-only check: AreResolutionAndRateSupported would JNI-query the
++      // software decoder's VideoCapabilities, which stalls for seconds on
++      // some vendor AV1 software decoders (MediaTek) and blocks every bare
++      // codec-support probe. The advertised ranges already exclude
++      // software decoders that cannot reach 1080p.
++      if (!video_capability->IsResolutionInAdvertisedRanges(
++              Resolution::k1080p)) {
+         continue;
+       }
+     }
+diff --git a/starboard/android/shared/media_capabilities_cache.h b/starboard/android/shared/media_capabilities_cache.h
+index dd2384b..e66a5c4 100644
+--- a/starboard/android/shared/media_capabilities_cache.h
++++ b/starboard/android/shared/media_capabilities_cache.h
+@@ -132,6 +132,13 @@
+   // supportability.
+   bool AreResolutionAndRateSupported(Size size, int fps) const;
+ 
++  // Range-only resolution check against the advertised supported ranges,
++  // without the JNI VideoCapabilities query that
++  // AreResolutionAndRateSupported performs for non-empty sizes. Some vendor
++  // software-decoder VideoCapabilities stall that query for seconds
++  // (observed for AV1 on MediaTek), blocking bare codec-support probes.
++  bool IsResolutionInAdvertisedRanges(Size size) const;
++
+  protected:
+   VideoCodecCapability(std::string name,
+                        bool is_secure_req,
 diff --git a/starboard/android/shared/player_components_factory.cc b/starboard/android/shared/player_components_factory.cc
 index bb9151a..0a7c5a9 100644
 --- a/starboard/android/shared/player_components_factory.cc

@@ -79,7 +79,7 @@ def verify_patches(cobalt_ref: str) -> None:
                     )
                     owner_by_target[rel] = pname
 
-    require(len(owner_by_target) == 29, f"Expected 29 disjoint target files, found {len(owner_by_target)}")
+    require(len(owner_by_target) == 30, f"Expected 30 disjoint target files, found {len(owner_by_target)}")
     require("starboard/shared/starboard/player/decoded_audio_internal.cc"
         not in owner_by_target, "SIMD must stay behind the experiment key; do not patch the compile-time default")
 
@@ -450,6 +450,17 @@ def verify_patches(cobalt_ref: str) -> None:
                 "          continue;"
             ) in caps_src, 'expected: (\n                f"        case {hdr_type}:\\n"\n                "          supported_transfer_ids.insert(kSbMediaTransferIdSmpteSt2084);\\n"\n                "          continue;"\n            ) in caps_src')
 
+        # The software-decoder gate must not JNI-query VideoCapabilities:
+        # that call stalls for seconds on some vendor AV1 software decoders
+        # (MediaTek) and blocks every bare AV1 codec-support probe.
+        require("bool VideoCodecCapability::IsResolutionInAdvertisedRanges(Size size) const {" in caps_src, 'expected: range-only resolution check implementation in caps_src')
+        require("video_capability->IsResolutionInAdvertisedRanges(" in caps_src, 'expected: software gate uses range-only check in caps_src')
+        require("AreResolutionAndRateSupported(Resolution::k1080p" not in caps_src, 'expected: software gate no longer JNI-queries 1080p in caps_src')
+        caps_header_src = read_text(
+            tmpdir, "starboard/android/shared/media_capabilities_cache.h"
+        )
+        require("bool IsResolutionInAdvertisedRanges(Size size) const;" in caps_header_src, 'expected: range-only declaration in caps_header_src')
+
         # SbPlayerBridge reads the media-layer key, so its default must be true
         # there as well as in the Starboard-layer header.
         media_exp_features_src = read_text(
@@ -490,7 +501,7 @@ def verify_patches(cobalt_ref: str) -> None:
         require('"Media.SkipFlushOnDecoderTeardown", true);' in exp_features_src, 'expected: \'"Media.SkipFlushOnDecoderTeardown", true);\' in exp_features_src')
         require('kMediaEnableFlushDuringSeek(\n    "Media.EnableFlushDuringSeek");' in exp_features_src, 'expected: \'kMediaEnableFlushDuringSeek(\\n    "Media.EnableFlushDuringSeek");\' in exp_features_src')
 
-        print(f"All 8 patches (29 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
+        print(f"All 8 patches (30 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
 
 
 def resolve_upstream_ref() -> str:
