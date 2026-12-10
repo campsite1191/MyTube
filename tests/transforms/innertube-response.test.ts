@@ -977,26 +977,28 @@ describe('innertube-response synchronous transforms', () => {
     }
   });
 
-  test('a slow stage logs a warning naming the stage', () => {
+  test('a slow stage logs an info naming the stage', () => {
+    // Info level: gold TV logcat only surfaces warn/error, and a slow but
+    // successful stage is a profiling diagnostic, not a failure.
     const origNow = performance.now;
-    const origWarn = console.warn;
-    const warnings: unknown[][] = [];
-    console.warn = (...args: unknown[]) => {
-      warnings.push(args);
+    const origInfo = console.info;
+    const infos: unknown[][] = [];
+    console.info = (...args: unknown[]) => {
+      infos.push(args);
     };
     const values = [0, 25];
     let i = 0;
     performance.now = () => values[Math.min(i++, values.length - 1)] ?? 0;
     try {
       transformInnertubeResponseSync({ adPlacements: [] });
-      assert.equal(warnings.length, 1);
-      const firstWarning = warnings[0];
-      assert.ok(firstWarning);
-      assert.ok(typeof firstWarning[0] === 'string' && firstWarning[0].includes('stripPlayerNoise'));
-      assert.ok(typeof firstWarning[0] === 'string' && firstWarning[0].includes('took'));
+      assert.equal(infos.length, 1);
+      const firstInfo = infos[0];
+      assert.ok(firstInfo);
+      assert.ok(typeof firstInfo[0] === 'string' && firstInfo[0].includes('stripPlayerNoise'));
+      assert.ok(typeof firstInfo[0] === 'string' && firstInfo[0].includes('took'));
     } finally {
       performance.now = origNow;
-      console.warn = origWarn;
+      console.info = origInfo;
     }
   });
 
