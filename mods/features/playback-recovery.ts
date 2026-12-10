@@ -13,7 +13,8 @@
  * YouTube never delivers (not a fault), and nothing is attempted while the viewer has it
  * paused. Watch sessions only — a preview or a stuck Short is not worth a seek.
  */
-import { NOOP, onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
+import { createInstaller } from '../core/installer.ts';
+import { onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
 import { observeVideo, PLAYER_SELECTOR } from '../core/player-observer.ts';
 import type { YtPlayerElement, YtQualityData } from '../types/yttv.ts';
 import { parseResolutionHeight } from './preferred-video-quality.ts';
@@ -144,8 +145,6 @@ function runRecoveryAction(action: RecoveryStep, video: HTMLVideoElement): void 
   }
 }
 
-let recoveryInstalled = false;
-
 /**
  * Installs the recovery ladder for every Watch session. The ladder is per video — a new
  * session starts with both rungs available — and both steps are scoped to the session
@@ -153,63 +152,62 @@ let recoveryInstalled = false;
  *
  * @returns An uninstall function (idempotent).
  */
-export function installPlaybackRecovery(): () => void {
-  if (recoveryInstalled || typeof document === 'undefined' || typeof window === 'undefined') return NOOP;
-  recoveryInstalled = true;
+export const installPlaybackRecovery = createInstaller(
+  () => {
+    const unsub = onWatchSession((_videoId, signal) => {
+      // observeVideo rebinds when YouTube swaps the <video> element for the
+      // content source, so the watchdog lands on the element that actually
+      // plays instead of the detached teaser it first appeared on. The ladder
+      // restarts per bind: a stall in the content gets its own two attempts.
+      observeVideo((video, bindSignal) => {
+        const state: RecoveryState = { nudgeApplied: false, qualityDropped: false };
+        let stallTimer: ReturnType<typeof setTimeout> | null = null;
 
-  const unsub = onWatchSession((_videoId, signal) => {
-    // observeVideo rebinds when YouTube swaps the <video> element for the
-    // content source, so the watchdog lands on the element that actually
-    // plays instead of the detached teaser it first appeared on. The ladder
-    // restarts per bind: a stall in the content gets its own two attempts.
-    observeVideo((video, bindSignal) => {
-      const state: RecoveryState = { nudgeApplied: false, qualityDropped: false };
-      let stallTimer: ReturnType<typeof setTimeout> | null = null;
+        const clearStallTimer = (): void => {
+          if (stallTimer === null) return;
+          clearTimeout(stallTimer);
+          stallTimer = null;
+        };
+        onAbort(bindSignal, clearStallTimer);
 
-      const clearStallTimer = (): void => {
-        if (stallTimer === null) return;
-        clearTimeout(stallTimer);
-        stallTimer = null;
-      };
-      onAbort(bindSignal, clearStallTimer);
+        const recover = (fault: PlaybackFault): void => {
+          clearStallTimer();
+          if (!shouldAttemptRecovery(video)) return;
 
-      const recover = (fault: PlaybackFault): void => {
-        clearStallTimer();
-        if (!shouldAttemptRecovery(video)) return;
+          const action = selectRecoveryAction(fault, state);
+          if (action === 'none') return;
 
-        const action = selectRecoveryAction(fault, state);
-        if (action === 'none') return;
+          // A rung is spent when it is tried, not when it succeeds: a step that cannot run
+          // (no player element, nothing lower offered) must not repeat on every later stall.
+          if (action === 'nudge') state.nudgeApplied = true;
+          else state.qualityDropped = true;
+          runRecoveryAction(action, video);
+        };
 
-        // A rung is spent when it is tried, not when it succeeds: a step that cannot run
-        // (no player element, nothing lower offered) must not repeat on every later stall.
-        if (action === 'nudge') state.nudgeApplied = true;
-        else state.qualityDropped = true;
-        runRecoveryAction(action, video);
-      };
+        const armStallTimer = (): void => {
+          if (stallTimer !== null) return;
+          stallTimer = scheduleAbortableTimeout(
+            () => {
+              stallTimer = null;
+              recover('stall');
+            },
+            STALL_TIMEOUT_MS,
+            bindSignal
+          );
+        };
 
-      const armStallTimer = (): void => {
-        if (stallTimer !== null) return;
-        stallTimer = scheduleAbortableTimeout(
-          () => {
-            stallTimer = null;
-            recover('stall');
-          },
-          STALL_TIMEOUT_MS,
-          bindSignal
-        );
-      };
+        video.addEventListener('error', () => recover('error'), { signal: bindSignal });
+        video.addEventListener('stalled', armStallTimer, { signal: bindSignal });
+        video.addEventListener('waiting', armStallTimer, { signal: bindSignal });
+        for (const eventName of PROGRESS_EVENTS) {
+          video.addEventListener(eventName, clearStallTimer, { signal: bindSignal });
+        }
+      }, signal);
+    });
 
-      video.addEventListener('error', () => recover('error'), { signal: bindSignal });
-      video.addEventListener('stalled', armStallTimer, { signal: bindSignal });
-      video.addEventListener('waiting', armStallTimer, { signal: bindSignal });
-      for (const eventName of PROGRESS_EVENTS) {
-        video.addEventListener(eventName, clearStallTimer, { signal: bindSignal });
-      }
-    }, signal);
-  });
-
-  return () => {
-    unsub();
-    recoveryInstalled = false;
-  };
-}
+    return () => {
+      unsub();
+    };
+  },
+  () => typeof document !== 'undefined' && typeof window !== 'undefined'
+);

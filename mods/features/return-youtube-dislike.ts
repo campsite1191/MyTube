@@ -13,9 +13,9 @@
  * icon, so it adds no width to the right-edge action bar and cannot push the ⋮
  * button off-screen.
  */
+import { createInstaller } from '../core/installer.ts';
 import {
   getActiveWatchVideoId,
-  NOOP,
   observeDom,
   observeShortsPage,
   onAbort,
@@ -56,7 +56,6 @@ let currentDislike: VideoVoteCount | null = null;
 let currentShorts: ShortsOverlayCounts | null = null;
 let activeShortsAbort: AbortController | null = null;
 let stylesInstalled = false;
-let rydInstalled = false;
 
 const VOTE_TARGET =
   ':is(ytlr-like-button-renderer, [idomkey="like-dislike-container"], [idomkey="like-button"], [idomkey="dislike-button"])';
@@ -371,130 +370,128 @@ export async function fetchDislikeCount(videoId: string, signal?: AbortSignal): 
 }
 
 /** Displays live YouTube like counts from `/next` alongside uncached RYD dislike counts as non-interactive labels. */
-export function installReturnYouTubeDislike(): () => void {
-  if (rydInstalled || typeof window === 'undefined' || typeof document === 'undefined') return NOOP;
-  rydInstalled = true;
-  installVoteLabelStyles();
+export const installReturnYouTubeDislike = createInstaller(
+  () => {
+    installVoteLabelStyles();
 
-  const targetWindow = window;
-  const onNavigate = (): void => {
-    if (!targetWindow.location.hash.includes('shorts')) {
-      clearShortsOverlayState();
-    }
-  };
-  const stopNavigation = onNavigation(onNavigate);
-  const unobserveShorts = observeShortsPage((active) => {
-    if (!active) clearShortsOverlayState();
-  });
-
-  const unsub = onWatchSession((videoId, signal) => {
-    clearShortsOverlayState();
-    if (currentLike?.videoId !== videoId) currentLike = null;
-    currentDislike = null;
-
-    onAbort(signal, () => {
-      if (currentLike?.videoId === videoId) currentLike = null;
-      if (currentDislike?.videoId === videoId) currentDislike = null;
-    });
-
-    const applyForSession = (): { likeEls: HTMLElement[]; dislikeEls: HTMLElement[] } => {
-      for (const container of queryElements(VOTE_CONTAINER_SELECTOR)) disableFocus(container);
-      // The rendered renderer outranks the intercepted `/next` count: it is
-      // present for cached preview navigations and reflects the active video,
-      // while `currentLike` can be overwritten by a background preview payload.
-      const likeEls = applyButtonLabels(
-        LIKE_BUTTON_SELECTOR,
-        readRenderedLikeCount(videoId) ?? (currentLike?.videoId === videoId ? currentLike.count : null)
-      );
-      const dislikeEls = applyButtonLabels(
-        DISLIKE_BUTTON_SELECTOR,
-        currentDislike?.videoId === videoId ? currentDislike.count : null
-      );
-      keepTransportSelectionOffVotes();
-      return { likeEls, dislikeEls };
+    const targetWindow = window;
+    const onNavigate = (): void => {
+      if (!targetWindow.location.hash.includes('shorts')) {
+        clearShortsOverlayState();
+      }
     };
-
-    void fetchDislikeCount(videoId, signal).then((dislikes) => {
-      if (!dislikes || signal.aborted) return;
-      currentDislike = { videoId, count: dislikes };
-      applyForSession();
+    const stopNavigation = onNavigation(onNavigate);
+    const unobserveShorts = observeShortsPage((active) => {
+      if (!active) clearShortsOverlayState();
     });
 
-    onVideo(() => {
-      let observedTarget: Element | null = null;
-      let hostAbort: AbortController | null = null;
+    const unsub = onWatchSession((videoId, signal) => {
+      clearShortsOverlayState();
+      if (currentLike?.videoId !== videoId) currentLike = null;
+      currentDislike = null;
+
       onAbort(signal, () => {
-        hostAbort?.abort();
-        hostAbort = null;
+        if (currentLike?.videoId === videoId) currentLike = null;
+        if (currentDislike?.videoId === videoId) currentDislike = null;
       });
 
-      const syncTargetObserverAndLabels = (): void => {
-        if (signal.aborted) return;
-        const { likeEls, dislikeEls } = applyForSession();
-        const watchHost = document.querySelector('ytlr-watch-default');
-        const desiredTarget = findObserverTarget(likeEls, dislikeEls, watchHost);
-        if (!desiredTarget || (desiredTarget === observedTarget && observedTarget.isConnected !== false)) return;
-
-        hostAbort?.abort();
-        observedTarget = desiredTarget;
-        hostAbort = new AbortController();
-        observeDom(
-          desiredTarget,
-          syncTargetObserverAndLabels,
-          {
-            childList: true,
-            subtree: true,
-            attributes: true,
-            attributeFilter: ['class', 'hybridnavfocusable', 'tabindex', 'inert'],
-          },
-          hostAbort.signal
+      const applyForSession = (): { likeEls: HTMLElement[]; dislikeEls: HTMLElement[] } => {
+        for (const container of queryElements(VOTE_CONTAINER_SELECTOR)) disableFocus(container);
+        // The rendered renderer outranks the intercepted `/next` count: it is
+        // present for cached preview navigations and reflects the active video,
+        // while `currentLike` can be overwritten by a background preview payload.
+        const likeEls = applyButtonLabels(
+          LIKE_BUTTON_SELECTOR,
+          readRenderedLikeCount(videoId) ?? (currentLike?.videoId === videoId ? currentLike.count : null)
         );
+        const dislikeEls = applyButtonLabels(
+          DISLIKE_BUTTON_SELECTOR,
+          currentDislike?.videoId === videoId ? currentDislike.count : null
+        );
+        keepTransportSelectionOffVotes();
+        return { likeEls, dislikeEls };
       };
 
-      // YouTube replaces the whole vote container when it rebuilds the Watch
-      // transport (preview -> watch, ad -> content, video change). That
-      // disconnects the inner observer without firing it, so watch the page
-      // root as a stable mount signal and re-resolve the vote target there.
-      // `observeDom` no-ops until the root exists; the session then re-runs on
-      // the next navigation. Timer coalescing keeps page-wide childList churn
-      // (previews, progress text) from running a sync per mutation.
-      let queuedSync = false;
-      const scheduleMountedSync = (): void => {
-        if (queuedSync) return;
-        queuedSync = true;
-        scheduleAbortableTimeout(
-          () => {
-            queuedSync = false;
-            syncTargetObserverAndLabels();
-          },
-          0,
+      void fetchDislikeCount(videoId, signal).then((dislikes) => {
+        if (!dislikes || signal.aborted) return;
+        currentDislike = { videoId, count: dislikes };
+        applyForSession();
+      });
+
+      onVideo(() => {
+        let observedTarget: Element | null = null;
+        let hostAbort: AbortController | null = null;
+        onAbort(signal, () => {
+          hostAbort?.abort();
+          hostAbort = null;
+        });
+
+        const syncTargetObserverAndLabels = (): void => {
+          if (signal.aborted) return;
+          const { likeEls, dislikeEls } = applyForSession();
+          const watchHost = document.querySelector('ytlr-watch-default');
+          const desiredTarget = findObserverTarget(likeEls, dislikeEls, watchHost);
+          if (!desiredTarget || (desiredTarget === observedTarget && observedTarget.isConnected !== false)) return;
+
+          hostAbort?.abort();
+          observedTarget = desiredTarget;
+          hostAbort = new AbortController();
+          observeDom(
+            desiredTarget,
+            syncTargetObserverAndLabels,
+            {
+              childList: true,
+              subtree: true,
+              attributes: true,
+              attributeFilter: ['class', 'hybridnavfocusable', 'tabindex', 'inert'],
+            },
+            hostAbort.signal
+          );
+        };
+
+        // YouTube replaces the whole vote container when it rebuilds the Watch
+        // transport (preview -> watch, ad -> content, video change). That
+        // disconnects the inner observer without firing it, so watch the page
+        // root as a stable mount signal and re-resolve the vote target there.
+        // `observeDom` no-ops until the root exists; the session then re-runs on
+        // the next navigation. Timer coalescing keeps page-wide childList churn
+        // (previews, progress text) from running a sync per mutation.
+        let queuedSync = false;
+        const scheduleMountedSync = (): void => {
+          if (queuedSync) return;
+          queuedSync = true;
+          scheduleAbortableTimeout(
+            () => {
+              queuedSync = false;
+              syncTargetObserverAndLabels();
+            },
+            0,
+            signal
+          );
+        };
+        observeDom(
+          document.querySelector('ytlr-watch-default'),
+          scheduleMountedSync,
+          { childList: true, subtree: true },
           signal
         );
-      };
-      observeDom(
-        document.querySelector('ytlr-watch-default'),
-        scheduleMountedSync,
-        { childList: true, subtree: true },
-        signal
-      );
 
-      syncTargetObserverAndLabels();
-    }, signal);
-  });
+        syncTargetObserverAndLabels();
+      }, signal);
+    });
 
-  // Teardowns run in reverse order (dispose() is LIFO), so uninstall unsubscribes, stops the Shorts observer, and leaves the Watch session before clearing overlay state and counts.
-  const stack = new DisposableStack();
-  stack.defer(() => {
-    rydInstalled = false;
-  });
-  stack.defer(() => {
-    currentLike = null;
-    currentDislike = null;
-  });
-  stack.defer(clearShortsOverlayState);
-  stack.defer(unsub);
-  stack.defer(unobserveShorts);
-  stack.defer(stopNavigation);
+    // Teardowns run in reverse order (dispose() is LIFO), so uninstall unsubscribes, stops the Shorts observer, and leaves the Watch session before clearing overlay state and counts.
+    const stack = new DisposableStack();
+    stack.defer(() => {
+      currentLike = null;
+      currentDislike = null;
+    });
+    stack.defer(clearShortsOverlayState);
+    stack.defer(unsub);
+    stack.defer(unobserveShorts);
+    stack.defer(stopNavigation);
 
-  return () => stack.dispose();
-}
+    return () => stack.dispose();
+  },
+  () => typeof window !== 'undefined' && typeof document !== 'undefined'
+);

@@ -10,7 +10,8 @@
  * via route navigation; home inline previews are deliberately untouched (a full-size decode
  * for a thumbnail-sized preview is pure cost).
  */
-import { NOOP, onAbort, onShortsSession, onWatchSession } from '../core/lifecycle.ts';
+import { createInstaller } from '../core/installer.ts';
+import { onAbort, onShortsSession, onWatchSession } from '../core/lifecycle.ts';
 import { onPlayer } from '../core/player-observer.ts';
 import type { YtPlayerState, YtQualityData } from '../types/yttv.ts';
 import { getLocalStorage } from '../utils/storage.ts';
@@ -302,37 +303,35 @@ export function attachPreferredQualityController(
   };
 }
 
-let preferredQualityInstalled = false;
-
 /**
  * Seeds persistent quality preferences and locks Watch sessions and Shorts to the topmost
  * offered tier on initial startup without interrupting Home inline previews.
  */
-export function installPreferredVideoQuality(): () => void {
-  if (preferredQualityInstalled || typeof document === 'undefined' || typeof window === 'undefined') return NOOP;
-  preferredQualityInstalled = true;
-  seedPreferredQualityStorage();
-  seedPreferredAudioStorage();
-  const unsub = onWatchSession((videoId, signal) => {
-    onPlayer((player) => {
-      attachPreferredQualityController(player, signal, videoId);
-    }, signal);
-  });
+export const installPreferredVideoQuality = createInstaller(
+  () => {
+    seedPreferredQualityStorage();
+    seedPreferredAudioStorage();
+    const unsub = onWatchSession((videoId, signal) => {
+      onPlayer((player) => {
+        attachPreferredQualityController(player, signal, videoId);
+      }, signal);
+    });
 
-  // Shorts have no Watch session, so track them separately: each swipe
-  // navigates to a new `/shorts/<id>` route, and the quality controller
-  // locks once per short, just like once per Watch video. Home inline
-  // previews stay untouched — they are thumbnail-sized, so a full-size
-  // decode there would be invisible at full cost.
-  const unsubShorts = onShortsSession((shortsVideoId, signal) => {
-    onPlayer((player) => {
-      attachPreferredQualityController(player, signal, shortsVideoId);
-    }, signal);
-  });
+    // Shorts have no Watch session, so track them separately: each swipe
+    // navigates to a new `/shorts/<id>` route, and the quality controller
+    // locks once per short, just like once per Watch video. Home inline
+    // previews stay untouched — they are thumbnail-sized, so a full-size
+    // decode there would be invisible at full cost.
+    const unsubShorts = onShortsSession((shortsVideoId, signal) => {
+      onPlayer((player) => {
+        attachPreferredQualityController(player, signal, shortsVideoId);
+      }, signal);
+    });
 
-  return () => {
-    unsub();
-    unsubShorts();
-    preferredQualityInstalled = false;
-  };
-}
+    return () => {
+      unsub();
+      unsubShorts();
+    };
+  },
+  () => typeof document !== 'undefined' && typeof window !== 'undefined'
+);

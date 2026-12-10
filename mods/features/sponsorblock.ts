@@ -6,7 +6,8 @@
  * highlight button don't apply there — Shorts have no player overlay to host them.
  */
 import { t } from '../core/i18n.ts';
-import { NOOP, observeDom, onAbort, onShortsSession, onWatchSession } from '../core/lifecycle.ts';
+import { createInstaller } from '../core/installer.ts';
+import { observeDom, onAbort, onShortsSession, onWatchSession } from '../core/lifecycle.ts';
 import { isPlayerBarVisible, observePlayerBar, observeVideo, PLAYER_BAR_SELECTOR } from '../core/player-observer.ts';
 import { withRequestTimeout } from '../core/request-timeout.ts';
 import { injectCss } from '../core/styles.ts';
@@ -393,7 +394,6 @@ let activeSegments: readonly SponsorBlockSegment[] = [];
 type PendingSegmentListener = (segments: readonly SponsorBlockSegment[], isLateAsync: boolean) => void;
 /** Listeners queued by `/next` before `sponsor.ajay.app` responded, bucketed by videoId. A completion only consumes its own video's bucket, so a slow fetch for video A can never swallow video B's listener when navigating A→B quickly. */
 const pendingSegmentListeners = new Map<string, PendingSegmentListener[]>();
-let sponsorBlockInstalled = false;
 let sponsorBlockStylesInstalled = false;
 
 function installSponsorBlockStyles(): void {
@@ -432,58 +432,58 @@ export function onSponsorBlockSegmentsReady(
 }
 
 /** Installs SponsorBlock segment fetching, progress-bar markers, highlight jump, and manual-skip overlay data. Shorts get bars only, one handler per short. */
-export function installSponsorBlock(): () => void {
-  if (sponsorBlockInstalled || typeof window === 'undefined' || typeof document === 'undefined') return NOOP;
-  sponsorBlockInstalled = true;
-  installSponsorBlockStyles();
-  const unsub = onWatchSession((videoId, signal) => {
-    activeVideoId = videoId;
-    activeSegments = [];
-    // Drop buckets for videos navigated away from; only the current video's listeners can still fire.
-    for (const queuedVideoId of pendingSegmentListeners.keys()) {
-      if (queuedVideoId !== videoId) pendingSegmentListeners.delete(queuedVideoId);
-    }
-    onAbort(signal, () => {
-      if (activeVideoId === videoId) {
-        activeVideoId = null;
-        activeSegments = [];
-      }
-      pendingSegmentListeners.delete(videoId);
-    });
-    void new SponsorBlockHandler(videoId, signal).init().then((segments) => {
-      if (signal.aborted) return;
+export const installSponsorBlock = createInstaller(
+  () => {
+    installSponsorBlockStyles();
+    const unsub = onWatchSession((videoId, signal) => {
       activeVideoId = videoId;
-      activeSegments = segments;
-      // Only this video's bucket is consumed; listeners queued for another video survive.
-      const listeners = pendingSegmentListeners.get(videoId) ?? [];
-      pendingSegmentListeners.delete(videoId);
-      if (segments.length > 0) {
-        for (const callback of listeners) {
-          callback(segments, true);
-        }
+      activeSegments = [];
+      // Drop buckets for videos navigated away from; only the current video's listeners can still fire.
+      for (const queuedVideoId of pendingSegmentListeners.keys()) {
+        if (queuedVideoId !== videoId) pendingSegmentListeners.delete(queuedVideoId);
       }
+      onAbort(signal, () => {
+        if (activeVideoId === videoId) {
+          activeVideoId = null;
+          activeSegments = [];
+        }
+        pendingSegmentListeners.delete(videoId);
+      });
+      void new SponsorBlockHandler(videoId, signal).init().then((segments) => {
+        if (signal.aborted) return;
+        activeVideoId = videoId;
+        activeSegments = segments;
+        // Only this video's bucket is consumed; listeners queued for another video survive.
+        const listeners = pendingSegmentListeners.get(videoId) ?? [];
+        pendingSegmentListeners.delete(videoId);
+        if (segments.length > 0) {
+          for (const callback of listeners) {
+            callback(segments, true);
+          }
+        }
+      });
     });
-  });
 
-  // Shorts have no Watch session, so track them separately, mirroring
-  // installPreferredVideoQuality: each swipe navigates to a new
-  // `/shorts/<id>` route and gets its own handler, which fetches that
-  // short's segments and draws the bars on the progress track. The
-  // Watch-only timely actions and highlight button don't apply — Shorts
-  // have no player overlay to host them — and Shorts segments are kept
-  // out of the active/pending bookkeeping, which feeds Watch overlays only.
-  // If Shorts ever use a different progress bar, the handler simply waits
-  // for the track and draws nothing — no crash, no visible change.
-  const unsubShorts = onShortsSession((nextVideoId, signal) => {
-    void new SponsorBlockHandler(nextVideoId, signal).init();
-  });
+    // Shorts have no Watch session, so track them separately, mirroring
+    // installPreferredVideoQuality: each swipe navigates to a new
+    // `/shorts/<id>` route and gets its own handler, which fetches that
+    // short's segments and draws the bars on the progress track. The
+    // Watch-only timely actions and highlight button don't apply — Shorts
+    // have no player overlay to host them — and Shorts segments are kept
+    // out of the active/pending bookkeeping, which feeds Watch overlays only.
+    // If Shorts ever use a different progress bar, the handler simply waits
+    // for the track and draws nothing — no crash, no visible change.
+    const unsubShorts = onShortsSession((nextVideoId, signal) => {
+      void new SponsorBlockHandler(nextVideoId, signal).init();
+    });
 
-  return () => {
-    unsub();
-    unsubShorts();
-    activeVideoId = null;
-    activeSegments = [];
-    pendingSegmentListeners.clear();
-    sponsorBlockInstalled = false;
-  };
-}
+    return () => {
+      unsub();
+      unsubShorts();
+      activeVideoId = null;
+      activeSegments = [];
+      pendingSegmentListeners.clear();
+    };
+  },
+  () => typeof window !== 'undefined' && typeof document !== 'undefined'
+);

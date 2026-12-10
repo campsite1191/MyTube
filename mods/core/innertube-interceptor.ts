@@ -23,6 +23,9 @@ const EXTERNAL_JSON_HOSTS = ['sponsor.ajay.app', 'returnyoutubedislikeapi.com'] 
 // instead of mistaking a native parser for one already wrapped.
 const wrappedJsonParsers = new WeakMap<typeof JSON.parse, typeof JSON.parse>();
 const rawJsonParse: typeof JSON.parse = JSON.parse;
+// Manual flag (not createInstaller): this installer is parameterized by the
+// payload transform, and a re-install after uninstall must bind the NEW
+// transform — a shared createInstaller closure would capture the first one.
 let interceptorInstalled = false;
 
 /**

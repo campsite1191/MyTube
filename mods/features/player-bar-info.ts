@@ -8,7 +8,8 @@
  * codecs from the player's stats. It updates only while the bar is visible, throttled to
  * one render per animation frame per second of playback.
  */
-import { NOOP, onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
+import { createInstaller } from '../core/installer.ts';
+import { onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
 import { isPlayerBarVisible, observePlayerBar, onVideo, PLAYER_SELECTOR } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
 import type { YtPlayerElement } from '../types/yttv.ts';
@@ -121,14 +122,10 @@ function resolveRemainingAttrTarget(elapsedEl: HTMLElement): {
     : { target: elapsedEl, marker, isMarker: false };
 }
 
-let playerBarInfoInstalled = false;
-
 /** Installs remaining-time (`• -m:ss`) and metadata display on the Watch player bar, updating only while visible. */
-export function installPlayerBarInfo(): () => void {
-  if (playerBarInfoInstalled || typeof window === 'undefined' || typeof document === 'undefined') return NOOP;
-  playerBarInfoInstalled = true;
-
-  injectCss(`
+export const installPlayerBarInfo = createInstaller(
+  () => {
+    injectCss(`
       /* The one change to YouTube TV's player bar: its time reads at 100%
        * white instead of the 70% white (left) and #aaa (right) it draws, so
        * the time and the labels appended after it carry over a bright frame.
@@ -153,257 +150,263 @@ export function installPlayerBarInfo(): () => void {
       }
     `);
 
-  const unsub = onWatchSession((videoId, signal) => {
-    let cachedElapsed: ClockTarget | null = null;
-    let cachedDuration: ClockTarget | null = null;
-    let desiredElapsed: string | null = null;
-    let desiredRemaining: string | null = null;
-    let desiredDuration: string | null = null;
-    let lastRenderedElapsedRaw: string | null = null;
-    let lastRenderedDurKey: string | null = null;
-    let boundVideo: HTMLVideoElement | null = null;
-    let videoAbort: AbortController | null = null;
-    let boundPlayer: YtPlayerElement | null = null;
-    let lastAppliedSec = -1;
-    let pendingApply = false;
-    let pendingForceRender = false;
+    const unsub = onWatchSession((videoId, signal) => {
+      let cachedElapsed: ClockTarget | null = null;
+      let cachedDuration: ClockTarget | null = null;
+      let desiredElapsed: string | null = null;
+      let desiredRemaining: string | null = null;
+      let desiredDuration: string | null = null;
+      let lastRenderedElapsedRaw: string | null = null;
+      let lastRenderedDurKey: string | null = null;
+      let boundVideo: HTMLVideoElement | null = null;
+      let videoAbort: AbortController | null = null;
+      let boundPlayer: YtPlayerElement | null = null;
+      let lastAppliedSec = -1;
+      let pendingApply = false;
+      let pendingForceRender = false;
 
-    onAbort(signal, () => {
-      videoAbort?.abort();
-      videoAbort = null;
-      boundVideo = null;
-      boundPlayer = null;
-    });
+      onAbort(signal, () => {
+        videoAbort?.abort();
+        videoAbort = null;
+        boundVideo = null;
+        boundPlayer = null;
+      });
 
-    const getElapsedTarget = (bar: Element): ClockTarget | null => {
-      if (cachedElapsed?.node.isConnected) return cachedElapsed;
-      cachedElapsed = findElapsedTarget(bar);
-      return cachedElapsed;
-    };
+      const getElapsedTarget = (bar: Element): ClockTarget | null => {
+        if (cachedElapsed?.node.isConnected) return cachedElapsed;
+        cachedElapsed = findElapsedTarget(bar);
+        return cachedElapsed;
+      };
 
-    const getDurationTarget = (bar: Element): ClockTarget | null => {
-      if (cachedDuration?.node.isConnected) return cachedDuration;
-      cachedDuration = findDurationTarget(bar);
-      return cachedDuration;
-    };
+      const getDurationTarget = (bar: Element): ClockTarget | null => {
+        if (cachedDuration?.node.isConnected) return cachedDuration;
+        cachedDuration = findDurationTarget(bar);
+        return cachedDuration;
+      };
 
-    const bindVideo = (video: HTMLVideoElement): HTMLVideoElement => {
-      if (video === boundVideo) return boundVideo;
-      videoAbort?.abort();
-      boundVideo = video;
-      videoAbort = new AbortController();
-      const vSignal = videoAbort.signal;
-      for (const name of VIDEO_EVENTS) {
-        video.addEventListener(name, scheduleRender, { signal: vSignal });
-      }
-      return boundVideo;
-    };
-
-    const resolveLiveVideo = (): HTMLVideoElement | null => {
-      const current = document.querySelector<HTMLVideoElement>('video');
-      if (current) return bindVideo(current);
-      return boundVideo?.isConnected !== false ? boundVideo : null;
-    };
-
-    const resolvePlayer = (): YtPlayerElement | null => {
-      const player = document.querySelector<YtPlayerElement>(PLAYER_SELECTOR);
-      if (player && player !== boundPlayer) {
-        boundPlayer = player;
-        player.addEventListener?.('onPlaybackQualityChange', scheduleRender, { signal });
-      }
-      return player ?? boundPlayer;
-    };
-
-    /**
-     * Codec label for the duration line: the player's own stats first,
-     * falling back to the formats recorded from this video's player response,
-     * matched by the itag the player reports as decoding.
-     */
-    const getCodecsLabel = (
-      player: YtPlayerElement | null,
-      video: HTMLVideoElement,
-      qualityLabel: string | null
-    ): string | null => {
-      try {
-        return readActiveCodecsLabel(
-          player,
-          resolveCodecsFromFormats(
-            readStoredStreamingFormats(videoId),
-            qualityLabel,
-            video.videoHeight,
-            readPlayingFormatItag(player)
-          )
-        );
-      } catch {
-        return null;
-      }
-    };
-
-    const render = (
-      bar: Element,
-      video: HTMLVideoElement,
-      labels?: { qualityLabel: string | null; codecsLabel: string | null }
-    ): boolean => {
-      const elapsedTarget = getElapsedTarget(bar);
-      // Live streams have infinite duration, so there is no remaining time — clear any
-      // stale label left over from the previous VOD instead of rendering nonsense.
-      if (video.duration === Number.POSITIVE_INFINITY) {
-        desiredElapsed = null;
-        desiredRemaining = null;
-        desiredDuration = null;
-        lastRenderedElapsedRaw = null;
-        lastRenderedDurKey = null;
-        if (elapsedTarget && !elapsedTarget.isCombinedDurationLabel) {
-          const { target, marker } = resolveRemainingAttrTarget(elapsedTarget.el);
-          writeRemainingAttribute(elapsedTarget.el, null);
-          writeRemainingAttribute(target, null);
-          if (marker) writeRemainingAttribute(marker, null);
+      const bindVideo = (video: HTMLVideoElement): HTMLVideoElement => {
+        if (video === boundVideo) return boundVideo;
+        videoAbort?.abort();
+        boundVideo = video;
+        videoAbort = new AbortController();
+        const vSignal = videoAbort.signal;
+        for (const name of VIDEO_EVENTS) {
+          video.addEventListener(name, scheduleRender, { signal: vSignal });
         }
-        return false;
-      }
+        return boundVideo;
+      };
 
-      let updated = false;
-      const durTarget = elapsedTarget?.isCombinedDurationLabel ? null : getDurationTarget(bar);
-      const durMatch = durTarget ? readTarget(durTarget).match(TRAILING_CLOCK_RE) : null;
-      const durOverride = durMatch ? parseClockSeconds(durMatch[1]) : null;
-      const effectiveDuration =
-        Number.isFinite(video.duration) && video.duration > 0 ? video.duration : (durOverride ?? 0);
+      const resolveLiveVideo = (): HTMLVideoElement | null => {
+        const current = document.querySelector<HTMLVideoElement>('video');
+        if (current) return bindVideo(current);
+        return boundVideo?.isConnected !== false ? boundVideo : null;
+      };
 
-      if (elapsedTarget && effectiveDuration > 0) {
-        const rawElapsedBefore = readTarget(elapsedTarget);
-        if (elapsedTarget.isCombinedDurationLabel) {
-          const nextElapsed = formatRemainingLabel(
-            rawElapsedBefore,
-            effectiveDuration,
-            video.currentTime,
-            durOverride,
-            true
+      const resolvePlayer = (): YtPlayerElement | null => {
+        const player = document.querySelector<YtPlayerElement>(PLAYER_SELECTOR);
+        if (player && player !== boundPlayer) {
+          boundPlayer = player;
+          player.addEventListener?.('onPlaybackQualityChange', scheduleRender, { signal });
+        }
+        return player ?? boundPlayer;
+      };
+
+      /**
+       * Codec label for the duration line: the player's own stats first,
+       * falling back to the formats recorded from this video's player response,
+       * matched by the itag the player reports as decoding.
+       */
+      const getCodecsLabel = (
+        player: YtPlayerElement | null,
+        video: HTMLVideoElement,
+        qualityLabel: string | null
+      ): string | null => {
+        try {
+          return readActiveCodecsLabel(
+            player,
+            resolveCodecsFromFormats(
+              readStoredStreamingFormats(videoId),
+              qualityLabel,
+              video.videoHeight,
+              readPlayingFormatItag(player)
+            )
           );
-          if (nextElapsed !== null) {
-            desiredElapsed = nextElapsed;
-            lastRenderedElapsedRaw = nextElapsed;
-            writeTarget(elapsedTarget, nextElapsed);
-            updated = true;
-          }
-        } else {
-          const nextRemaining = computeRemainingText(
-            rawElapsedBefore,
-            effectiveDuration,
-            video.currentTime,
-            durOverride,
-            false
-          );
-          if (nextRemaining !== null) {
-            desiredRemaining = nextRemaining;
-            lastRenderedElapsedRaw = rawElapsedBefore;
-            const { target, marker, isMarker } = resolveRemainingAttrTarget(elapsedTarget.el);
-            if (isMarker) {
-              writeRemainingAttribute(elapsedTarget.el, null);
-            } else if (marker) {
-              writeRemainingAttribute(marker, null);
-            }
-            writeRemainingAttribute(target, nextRemaining);
-            updated = true;
-          }
-        }
-      }
-
-      if (durTarget) {
-        const player = resolvePlayer();
-        const qualityLabel = labels?.qualityLabel ?? readActiveQualityLabel(player, video);
-        const codecsLabel = labels?.codecsLabel ?? getCodecsLabel(player, video, qualityLabel);
-        const nextDuration = formatDurationLabel(readTarget(durTarget), video.playbackRate, qualityLabel, codecsLabel);
-        if (nextDuration !== null) {
-          desiredDuration = nextDuration;
-          lastRenderedDurKey = `${video.playbackRate}|${qualityLabel ?? ''}|${codecsLabel ?? ''}`;
-          writeTarget(durTarget, nextDuration);
-          updated = true;
-        }
-      }
-
-      return updated;
-    };
-
-    function scheduleRender(e?: Event): void {
-      if (signal.aborted) return;
-      if (e?.type !== 'timeupdate') {
-        // Non-timeupdate events (seek, rate change, resize) force a render even within the same second.
-        pendingForceRender = true;
-      }
-      if (pendingApply) return;
-      const bar = getBar();
-      if (!bar || !isPlayerBarVisible(bar)) return;
-      pendingApply = true;
-      const flush = (): void => {
-        const force = pendingForceRender;
-        pendingApply = false;
-        pendingForceRender = false;
-        if (signal.aborted) return;
-        const video = resolveLiveVideo();
-        const liveBar = getBar();
-        if (!video || !liveBar || !isPlayerBarVisible(liveBar)) return;
-        const sec = Math.floor(video.currentTime);
-        if (!force && sec === lastAppliedSec) return;
-        if (render(liveBar, video)) {
-          lastAppliedSec = sec;
+        } catch {
+          return null;
         }
       };
-      if (typeof requestAnimationFrame === 'function') {
-        requestAnimationFrame(flush);
-      } else {
-        scheduleAbortableTimeout(flush, 16, signal);
-      }
-    }
 
-    const getBar = observePlayerBar(
-      signal,
-      (bar) => {
-        if (!isPlayerBarVisible(bar)) return;
-        const video = resolveLiveVideo();
-        if (!video) return;
+      const render = (
+        bar: Element,
+        video: HTMLVideoElement,
+        labels?: { qualityLabel: string | null; codecsLabel: string | null }
+      ): boolean => {
         const elapsedTarget = getElapsedTarget(bar);
-        const durTarget = elapsedTarget?.isCombinedDurationLabel ? null : getDurationTarget(bar);
-        const rawElapsed = elapsedTarget ? readTarget(elapsedTarget) : null;
-        const player = durTarget ? resolvePlayer() : null;
-        const qualityLabel = durTarget ? readActiveQualityLabel(player, video) : null;
-        const codecsLabel = durTarget ? getCodecsLabel(player, video, qualityLabel) : null;
-        const durKey = durTarget ? `${video.playbackRate}|${qualityLabel ?? ''}|${codecsLabel ?? ''}` : null;
-        const elapsedReady =
-          !elapsedTarget ||
-          (rawElapsed === lastRenderedElapsedRaw &&
-            (elapsedTarget.isCombinedDurationLabel
-              ? desiredElapsed !== null && rawElapsed === desiredElapsed
-              : desiredRemaining !== null &&
-                resolveRemainingAttrTarget(elapsedTarget.el).target.dataset?.['ttRemaining'] === desiredRemaining));
-        const durReady =
-          !durTarget ||
-          (!pendingForceRender &&
-            durKey === lastRenderedDurKey &&
-            desiredDuration !== null &&
-            readTarget(durTarget) === desiredDuration);
-        if (elapsedReady && durReady) return;
-        if (render(bar, video, { qualityLabel, codecsLabel })) {
-          pendingForceRender = false;
-          lastAppliedSec = Math.floor(video.currentTime);
+        // Live streams have infinite duration, so there is no remaining time — clear any
+        // stale label left over from the previous VOD instead of rendering nonsense.
+        if (video.duration === Number.POSITIVE_INFINITY) {
+          desiredElapsed = null;
+          desiredRemaining = null;
+          desiredDuration = null;
+          lastRenderedElapsedRaw = null;
+          lastRenderedDurKey = null;
+          if (elapsedTarget && !elapsedTarget.isCombinedDurationLabel) {
+            const { target, marker } = resolveRemainingAttrTarget(elapsedTarget.el);
+            writeRemainingAttribute(elapsedTarget.el, null);
+            writeRemainingAttribute(target, null);
+            if (marker) writeRemainingAttribute(marker, null);
+          }
+          return false;
         }
-      },
-      {
-        characterData: true,
-        childList: true,
-        subtree: true,
-        attributes: true,
-        attributeFilter: ['hybridnavfocusable', 'class'],
+
+        let updated = false;
+        const durTarget = elapsedTarget?.isCombinedDurationLabel ? null : getDurationTarget(bar);
+        const durMatch = durTarget ? readTarget(durTarget).match(TRAILING_CLOCK_RE) : null;
+        const durOverride = durMatch ? parseClockSeconds(durMatch[1]) : null;
+        const effectiveDuration =
+          Number.isFinite(video.duration) && video.duration > 0 ? video.duration : (durOverride ?? 0);
+
+        if (elapsedTarget && effectiveDuration > 0) {
+          const rawElapsedBefore = readTarget(elapsedTarget);
+          if (elapsedTarget.isCombinedDurationLabel) {
+            const nextElapsed = formatRemainingLabel(
+              rawElapsedBefore,
+              effectiveDuration,
+              video.currentTime,
+              durOverride,
+              true
+            );
+            if (nextElapsed !== null) {
+              desiredElapsed = nextElapsed;
+              lastRenderedElapsedRaw = nextElapsed;
+              writeTarget(elapsedTarget, nextElapsed);
+              updated = true;
+            }
+          } else {
+            const nextRemaining = computeRemainingText(
+              rawElapsedBefore,
+              effectiveDuration,
+              video.currentTime,
+              durOverride,
+              false
+            );
+            if (nextRemaining !== null) {
+              desiredRemaining = nextRemaining;
+              lastRenderedElapsedRaw = rawElapsedBefore;
+              const { target, marker, isMarker } = resolveRemainingAttrTarget(elapsedTarget.el);
+              if (isMarker) {
+                writeRemainingAttribute(elapsedTarget.el, null);
+              } else if (marker) {
+                writeRemainingAttribute(marker, null);
+              }
+              writeRemainingAttribute(target, nextRemaining);
+              updated = true;
+            }
+          }
+        }
+
+        if (durTarget) {
+          const player = resolvePlayer();
+          const qualityLabel = labels?.qualityLabel ?? readActiveQualityLabel(player, video);
+          const codecsLabel = labels?.codecsLabel ?? getCodecsLabel(player, video, qualityLabel);
+          const nextDuration = formatDurationLabel(
+            readTarget(durTarget),
+            video.playbackRate,
+            qualityLabel,
+            codecsLabel
+          );
+          if (nextDuration !== null) {
+            desiredDuration = nextDuration;
+            lastRenderedDurKey = `${video.playbackRate}|${qualityLabel ?? ''}|${codecsLabel ?? ''}`;
+            writeTarget(durTarget, nextDuration);
+            updated = true;
+          }
+        }
+
+        return updated;
+      };
+
+      function scheduleRender(e?: Event): void {
+        if (signal.aborted) return;
+        if (e?.type !== 'timeupdate') {
+          // Non-timeupdate events (seek, rate change, resize) force a render even within the same second.
+          pendingForceRender = true;
+        }
+        if (pendingApply) return;
+        const bar = getBar();
+        if (!bar || !isPlayerBarVisible(bar)) return;
+        pendingApply = true;
+        const flush = (): void => {
+          const force = pendingForceRender;
+          pendingApply = false;
+          pendingForceRender = false;
+          if (signal.aborted) return;
+          const video = resolveLiveVideo();
+          const liveBar = getBar();
+          if (!video || !liveBar || !isPlayerBarVisible(liveBar)) return;
+          const sec = Math.floor(video.currentTime);
+          if (!force && sec === lastAppliedSec) return;
+          if (render(liveBar, video)) {
+            lastAppliedSec = sec;
+          }
+        };
+        if (typeof requestAnimationFrame === 'function') {
+          requestAnimationFrame(flush);
+        } else {
+          scheduleAbortableTimeout(flush, 16, signal);
+        }
       }
-    );
 
-    onVideo((video) => {
-      bindVideo(video);
-      scheduleRender();
-    }, signal);
-  });
+      const getBar = observePlayerBar(
+        signal,
+        (bar) => {
+          if (!isPlayerBarVisible(bar)) return;
+          const video = resolveLiveVideo();
+          if (!video) return;
+          const elapsedTarget = getElapsedTarget(bar);
+          const durTarget = elapsedTarget?.isCombinedDurationLabel ? null : getDurationTarget(bar);
+          const rawElapsed = elapsedTarget ? readTarget(elapsedTarget) : null;
+          const player = durTarget ? resolvePlayer() : null;
+          const qualityLabel = durTarget ? readActiveQualityLabel(player, video) : null;
+          const codecsLabel = durTarget ? getCodecsLabel(player, video, qualityLabel) : null;
+          const durKey = durTarget ? `${video.playbackRate}|${qualityLabel ?? ''}|${codecsLabel ?? ''}` : null;
+          const elapsedReady =
+            !elapsedTarget ||
+            (rawElapsed === lastRenderedElapsedRaw &&
+              (elapsedTarget.isCombinedDurationLabel
+                ? desiredElapsed !== null && rawElapsed === desiredElapsed
+                : desiredRemaining !== null &&
+                  resolveRemainingAttrTarget(elapsedTarget.el).target.dataset?.['ttRemaining'] === desiredRemaining));
+          const durReady =
+            !durTarget ||
+            (!pendingForceRender &&
+              durKey === lastRenderedDurKey &&
+              desiredDuration !== null &&
+              readTarget(durTarget) === desiredDuration);
+          if (elapsedReady && durReady) return;
+          if (render(bar, video, { qualityLabel, codecsLabel })) {
+            pendingForceRender = false;
+            lastAppliedSec = Math.floor(video.currentTime);
+          }
+        },
+        {
+          characterData: true,
+          childList: true,
+          subtree: true,
+          attributes: true,
+          attributeFilter: ['hybridnavfocusable', 'class'],
+        }
+      );
 
-  return () => {
-    unsub();
-    playerBarInfoInstalled = false;
-  };
-}
+      onVideo((video) => {
+        bindVideo(video);
+        scheduleRender();
+      }, signal);
+    });
+
+    return () => {
+      unsub();
+    };
+  },
+  () => typeof window !== 'undefined' && typeof document !== 'undefined'
+);

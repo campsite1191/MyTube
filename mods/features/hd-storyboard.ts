@@ -14,6 +14,9 @@ type AnyFn = (...args: unknown[]) => unknown;
 
 /** Setters already wrapped, keyed by the original function so a second install never double-wraps. */
 const wrappedSetFns = new WeakSet<AnyFn>();
+// Manual flag (not createInstaller): installs are parameterized by target
+// window (tests pass fakes that must bypass the once-guard) and the property
+// traps are irreversible by design, so there is no teardown to register.
 let hdStoryboardInstalled = false;
 
 /** Forces the L3 storyboard flag on in an EXPERIMENT_FLAGS map (creating nothing — caller owns the map). */
