@@ -50,7 +50,7 @@ index 65a94a1..603ccab 100644
  inline constexpr ExperimentalFeatureKey<bool> kMediaForceDecodeToTexture(
      "Media.ForceDecodeToTexture");
 diff --git a/starboard/android/shared/media_capabilities_cache.cc b/starboard/android/shared/media_capabilities_cache.cc
-index 3e1886d..3a50fc0 100644
+index 3e1886d..a9bd2fe 100644
 --- a/starboard/android/shared/media_capabilities_cache.cc
 +++ b/starboard/android/shared/media_capabilities_cache.cc
 @@ -96,6 +96,7 @@ class MediaCapabilitiesProviderImpl : public MediaCapabilitiesProvider {
@@ -69,7 +69,7 @@ index 3e1886d..3a50fc0 100644
            continue;
        }
      }
-@@ -264,6 +266,11 @@
+@@ -264,6 +266,11 @@ bool VideoCodecCapability::IsBitrateSupported(int bitrate) const {
    return supported_bitrates_.Contains(bitrate);
  }
  
@@ -81,7 +81,23 @@ index 3e1886d..3a50fc0 100644
  bool VideoCodecCapability::AreResolutionAndRateSupported(Size size,
                                                           int fps) const {
    if (size.width != 0 && !supported_widths_.Contains(size.width)) {
-@@ -498,8 +505,13 @@
+@@ -279,6 +286,15 @@ bool VideoCodecCapability::AreResolutionAndRateSupported(Size size,
+     return true;
+   }
+ 
++  // Software-decoder VideoCapabilities queries stall for seconds on some
++  // vendor AV1 stacks (MediaTek, observed ~5s on the first AV1 probe of
++  // a session). The advertised ranges above already bound the answer for
++  // software entries; skip the JNI double-check for them and let decoder
++  // creation be the arbiter. Hardware entries keep the exact check.
++  if (is_software_decoder_) {
++    return true;
++  }
++
+   JNIEnv* env = AttachCurrentThread();
+ 
+   if (fps != 0) {
+@@ -498,8 +514,13 @@ std::string MediaCapabilitiesCache::FindVideoDecoder(
      // This can help ensure that a hardware decoder is chosen when a device
      // reports support for a low performing software decoder.
      if (!require_software_codec && video_capability->is_software_decoder()) {
@@ -101,7 +117,7 @@ diff --git a/starboard/android/shared/media_capabilities_cache.h b/starboard/and
 index dd2384b..e66a5c4 100644
 --- a/starboard/android/shared/media_capabilities_cache.h
 +++ b/starboard/android/shared/media_capabilities_cache.h
-@@ -132,6 +132,13 @@
+@@ -132,6 +132,13 @@ class VideoCodecCapability : public CodecCapability {
    // supportability.
    bool AreResolutionAndRateSupported(Size size, int fps) const;
  

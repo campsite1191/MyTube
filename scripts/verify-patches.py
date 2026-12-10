@@ -456,6 +456,7 @@ def verify_patches(cobalt_ref: str) -> None:
         require("bool VideoCodecCapability::IsResolutionInAdvertisedRanges(Size size) const {" in caps_src, 'expected: range-only resolution check implementation in caps_src')
         require("video_capability->IsResolutionInAdvertisedRanges(" in caps_src, 'expected: software gate uses range-only check in caps_src')
         require("AreResolutionAndRateSupported(Resolution::k1080p" not in caps_src, 'expected: software gate no longer JNI-queries 1080p in caps_src')
+        require("if (is_software_decoder_) {\n    return true;\n  }" in caps_src, 'expected: software entries skip the JNI size double-check in caps_src')
         caps_header_src = read_text(
             tmpdir, "starboard/android/shared/media_capabilities_cache.h"
         )

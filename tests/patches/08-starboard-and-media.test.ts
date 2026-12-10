@@ -196,8 +196,11 @@ describe(PATCH_NAME, () => {
       hasRemovedLineContaining(capsCache, 'video_capability->AreResolutionAndRateSupported(Resolution::k1080p,'),
       true
     );
+    // Explicit-size queries also skip the JNI double-check for software
+    // entries: that query is the one observed stalling ~5s on MediaTek AV1.
+    assert.equal(hasAddedLineContaining(capsCache, 'if (is_software_decoder_) {'), true);
     assert.equal(hasAddedLineContaining(capsHeader, 'bool IsResolutionInAdvertisedRanges(Size size) const;'), true);
-    // The JNI-backed check itself stays for explicit-size queries.
+    // The JNI-backed check itself stays for hardware entries' explicit-size queries.
     assert.equal(hasRemovedLineContaining(capsCache, 'Java_MediaCodecUtil_areSizeAndRateSupported'), false);
   });
 });
