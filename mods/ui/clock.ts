@@ -118,6 +118,7 @@ const DOCUMENT_VIDEO_EVENTS = [
   'ratechange',
   'durationchange',
   'ended',
+  'emptied',
 ] as const;
 
 function clearScheduledTick(): void {
