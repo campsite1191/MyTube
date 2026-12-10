@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { extractShortsVideoIdFromRoute, getActiveShortsVideoId } from '../../mods/core/lifecycle.ts';
 import type { QualityControllablePlayer } from '../../mods/features/preferred-video-quality.ts';
 import {
   applyPreferredQualityToPlayer,
   attachPreferredQualityController,
-  extractShortsVideoIdFromRoute,
-  getActiveShortsVideoId,
   installPreferredVideoQuality,
   parseResolutionHeight,
   seedPreferredAudioStorage,

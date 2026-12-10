@@ -9,6 +9,7 @@ import {
   observeDom,
   onAbort,
   onNavigation,
+  onShortsSession,
   onWatchSession,
   scheduleAbortableTimeout,
 } from '../../mods/core/lifecycle.ts';
@@ -427,6 +428,188 @@ describe('onWatchSession helper', () => {
 
     assert.equal(loggedErrors, 1);
     assert.deepEqual(healthy, ['deepLinkVid']);
+  });
+});
+
+describe('onShortsSession helper', () => {
+  test('starts scoped sessions for active shorts and aborts on navigation or swipe', () => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals['window'];
+    const winListeners = new Map<string, Set<() => void>>();
+    const fakeLocation = { hash: '#/', search: '' };
+
+    globals['window'] = {
+      location: fakeLocation,
+      addEventListener: (type: string, fn: () => void) => {
+        let set = winListeners.get(type);
+        if (!set) {
+          set = new Set();
+          winListeners.set(type, set);
+        }
+        set.add(fn);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    const fireHashChange = (): void => {
+      for (const fn of winListeners.get('hashchange') ?? []) fn();
+    };
+
+    const events: string[] = [];
+    const unsubscribe = onShortsSession((videoId, signal) => {
+      events.push(`start:${videoId}`);
+      onAbort(signal, () => {
+        events.push(`abort:${videoId}`);
+      });
+    });
+
+    try {
+      assert.deepEqual(events, []);
+
+      fakeLocation.hash = '#/shorts/firstShort';
+      fireHashChange();
+      assert.deepEqual(events, ['start:firstShort']);
+
+      // A late subscriber joins the active session immediately.
+      const lateEvents: string[] = [];
+      const unsubLate = onShortsSession((videoId) => {
+        lateEvents.push(videoId);
+      });
+      assert.deepEqual(lateEvents, ['firstShort']);
+
+      // Swipe to another short aborts the previous session first.
+      fakeLocation.hash = '#/shorts/secondShort';
+      fireHashChange();
+      assert.deepEqual(events, ['start:firstShort', 'abort:firstShort', 'start:secondShort']);
+      assert.deepEqual(lateEvents, ['firstShort', 'secondShort']);
+
+      // Same-short re-navigation does not restart the session.
+      fireHashChange();
+      assert.deepEqual(events, ['start:firstShort', 'abort:firstShort', 'start:secondShort']);
+
+      unsubLate();
+
+      fakeLocation.hash = '#/';
+      fireHashChange();
+      assert.deepEqual(events, ['start:firstShort', 'abort:firstShort', 'start:secondShort', 'abort:secondShort']);
+    } finally {
+      unsubscribe();
+      assert.equal(winListeners.get('hashchange')?.size ?? 0, 0);
+      delete globals['window'];
+      if (prevWindow !== undefined) globals['window'] = prevWindow;
+    }
+  });
+
+  test('isolates throwing handlers on switch and stops dispatch when a handler aborts the session', () => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevWindow = globals['window'];
+    const winListeners = new Map<string, Set<() => void>>();
+    const fakeLocation = { hash: '#/', search: '' };
+    globals['window'] = {
+      location: fakeLocation,
+      addEventListener: (type: string, fn: () => void) => {
+        let set = winListeners.get(type);
+        if (!set) {
+          set = new Set();
+          winListeners.set(type, set);
+        }
+        set.add(fn);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    const fireHashChange = (): void => {
+      for (const fn of winListeners.get('hashchange') ?? []) fn();
+    };
+
+    const origError = console.error;
+    let loggedErrors = 0;
+    console.error = () => {
+      loggedErrors++;
+    };
+    const unsubscribers: Array<() => void> = [];
+    const seen: string[] = [];
+    try {
+      unsubscribers.push(
+        onShortsSession((videoId) => {
+          seen.push(`thrower:${videoId}`);
+          if (videoId === 'secondShort') throw new Error('switch boom');
+        })
+      );
+      unsubscribers.push(onShortsSession((videoId) => seen.push(`healthy:${videoId}`)));
+
+      fakeLocation.hash = '#/shorts/secondShort';
+      fireHashChange();
+      assert.deepEqual(seen, ['thrower:secondShort', 'healthy:secondShort']);
+      assert.equal(loggedErrors, 1);
+
+      // A handler that navigates mid-dispatch aborts the in-flight session
+      // signal, so the outer dispatch stops before later handlers run for
+      // that short; the reentrant navigation dispatches the new short to all.
+      const lateSeen: string[] = [];
+      unsubscribers.push(
+        onShortsSession((videoId) => {
+          if (videoId !== 'thirdShort') return;
+          fakeLocation.hash = '#/shorts/fourthShort';
+          fireHashChange();
+        })
+      );
+      unsubscribers.push(onShortsSession((videoId) => lateSeen.push(videoId)));
+      assert.deepEqual(lateSeen, ['secondShort']);
+      fakeLocation.hash = '#/shorts/thirdShort';
+      fireHashChange();
+      assert.deepEqual(lateSeen, ['secondShort', 'fourthShort']);
+      assert.deepEqual(seen, [
+        'thrower:secondShort',
+        'healthy:secondShort',
+        'thrower:thirdShort',
+        'healthy:thirdShort',
+        'thrower:fourthShort',
+        'healthy:fourthShort',
+      ]);
+    } finally {
+      for (const unsub of [...unsubscribers].reverse()) unsub();
+      console.error = origError;
+      delete globals['window'];
+      if (prevWindow !== undefined) globals['window'] = prevWindow;
+    }
+  });
+
+  test('[M3] onShortsSession isolates synchronous exceptions when joining an already-active Shorts session', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window'], () => {
+      for (const unsub of [...unsubscribers].reverse()) unsub();
+      console.error = origError;
+    });
+    const origError = console.error;
+
+    let loggedErrors = 0;
+    console.error = () => {
+      loggedErrors++;
+    };
+
+    const unsubscribers: Array<() => void> = [];
+    globals['window'] = {
+      location: { hash: '#/shorts/deepLinkShort', search: '' },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+
+    const healthy: string[] = [];
+    unsubscribers.push(onShortsSession(() => {}));
+    assert.doesNotThrow(() => {
+      unsubscribers.push(
+        onShortsSession(() => {
+          throw new Error('late join boom');
+        })
+      );
+    });
+    unsubscribers.push(onShortsSession((vid) => healthy.push(vid)));
+
+    assert.equal(loggedErrors, 1);
+    assert.deepEqual(healthy, ['deepLinkShort']);
   });
 });
 

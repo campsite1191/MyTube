@@ -10,7 +10,7 @@
  * via route navigation; home inline previews are deliberately untouched (a full-size decode
  * for a thumbnail-sized preview is pure cost).
  */
-import { NOOP, onAbort, onNavigation, onWatchSession } from '../core/lifecycle.ts';
+import { NOOP, onAbort, onShortsSession, onWatchSession } from '../core/lifecycle.ts';
 import { onPlayer } from '../core/player-observer.ts';
 import type { YtPlayerState, YtQualityData } from '../types/yttv.ts';
 import { getLocalStorage } from '../utils/storage.ts';
@@ -305,39 +305,6 @@ export function attachPreferredQualityController(
 let preferredQualityInstalled = false;
 
 /**
- * Extracts the Shorts video id from a route such as `#/shorts/abc123` or
- * `/shorts/abc123` (query strings ignored). Returns null when the route is
- * not a Shorts route. Shorts carry no `v` query param, so the Watch session
- * tracker never fires for them — this is the Shorts equivalent of
- * `extractWatchVideoId`.
- */
-export function extractShortsVideoIdFromRoute(route: string | null | undefined): string | null {
-  if (!route || typeof route !== 'string') return null;
-  const queryIndex = route.indexOf('?');
-  const path = queryIndex === -1 ? route : route.slice(0, queryIndex);
-  const segments = path.split('/').filter((segment) => segment.length > 0);
-  const shortsIndex = segments.indexOf('shorts');
-  if (shortsIndex === -1) return null;
-  const id = segments[shortsIndex + 1]?.trim();
-  return id ? id : null;
-}
-
-/**
- * Reads the active Shorts video id from the URL: the hash route (`#/shorts/<id>`) first,
- * then the pathname (`/shorts/<id>`) when there is no hash. Returns null outside Shorts.
- */
-export function getActiveShortsVideoId(): string | null {
-  if (typeof window === 'undefined') return null;
-  const hash = window.location?.hash;
-  const hashVideoId = extractShortsVideoIdFromRoute(hash);
-  if (hashVideoId) return hashVideoId;
-  if (!hash || hash === '#') {
-    return extractShortsVideoIdFromRoute(window.location?.pathname);
-  }
-  return null;
-}
-
-/**
  * Seeds persistent quality preferences and locks Watch sessions and Shorts to the topmost
  * offered tier on initial startup without interrupting Home inline previews.
  */
@@ -357,35 +324,15 @@ export function installPreferredVideoQuality(): () => void {
   // locks once per short, just like once per Watch video. Home inline
   // previews stay untouched — they are thumbnail-sized, so a full-size
   // decode there would be invisible at full cost.
-  let activeShortsVideoId: string | null = null;
-  let activeShortsAbort: AbortController | null = null;
-  const syncShortsSession = (): void => {
-    const nextVideoId = getActiveShortsVideoId();
-    if (!nextVideoId) {
-      activeShortsAbort?.abort();
-      activeShortsAbort = null;
-      activeShortsVideoId = null;
-      return;
-    }
-    if (nextVideoId === activeShortsVideoId && activeShortsAbort && !activeShortsAbort.signal.aborted) return;
-
-    activeShortsAbort?.abort();
-    activeShortsVideoId = nextVideoId;
-    activeShortsAbort = new AbortController();
-    const { signal } = activeShortsAbort;
+  const unsubShorts = onShortsSession((shortsVideoId, signal) => {
     onPlayer((player) => {
-      attachPreferredQualityController(player, signal, nextVideoId);
+      attachPreferredQualityController(player, signal, shortsVideoId);
     }, signal);
-  };
-  const unsubNav = onNavigation(syncShortsSession);
-  syncShortsSession();
+  });
 
   return () => {
     unsub();
-    unsubNav();
-    activeShortsAbort?.abort();
-    activeShortsAbort = null;
-    activeShortsVideoId = null;
+    unsubShorts();
     preferredQualityInstalled = false;
   };
 }

@@ -6,13 +6,12 @@
  * highlight button don't apply there — Shorts have no player overlay to host them.
  */
 import { t } from '../core/i18n.ts';
-import { NOOP, observeDom, onAbort, onNavigation, onWatchSession } from '../core/lifecycle.ts';
+import { NOOP, observeDom, onAbort, onShortsSession, onWatchSession } from '../core/lifecycle.ts';
 import { isPlayerBarVisible, observePlayerBar, observeVideo, PLAYER_BAR_SELECTOR } from '../core/player-observer.ts';
 import { withRequestTimeout } from '../core/request-timeout.ts';
 import { injectCss } from '../core/styles.ts';
 import { showSubtitleToast } from '../core/yttv-bridge.ts';
 import { isRecord } from '../utils/type-guards.ts';
-import { getActiveShortsVideoId } from './preferred-video-quality.ts';
 import { isValidSegment } from './sponsorblock-segments.ts';
 
 // Segment colors and opacities matching upstream ajayyy/SponsorBlock (`src/config.ts`).
@@ -475,32 +474,13 @@ export function installSponsorBlock(): () => void {
   // out of the active/pending bookkeeping, which feeds Watch overlays only.
   // If Shorts ever use a different progress bar, the handler simply waits
   // for the track and draws nothing — no crash, no visible change.
-  let activeShortsVideoId: string | null = null;
-  let activeShortsAbort: AbortController | null = null;
-  const syncShortsSession = (): void => {
-    const nextVideoId = getActiveShortsVideoId();
-    if (!nextVideoId) {
-      activeShortsAbort?.abort();
-      activeShortsAbort = null;
-      activeShortsVideoId = null;
-      return;
-    }
-    if (nextVideoId === activeShortsVideoId && activeShortsAbort && !activeShortsAbort.signal.aborted) return;
-
-    activeShortsAbort?.abort();
-    activeShortsVideoId = nextVideoId;
-    activeShortsAbort = new AbortController();
-    void new SponsorBlockHandler(nextVideoId, activeShortsAbort.signal).init();
-  };
-  const unsubNav = onNavigation(syncShortsSession);
-  syncShortsSession();
+  const unsubShorts = onShortsSession((nextVideoId, signal) => {
+    void new SponsorBlockHandler(nextVideoId, signal).init();
+  });
 
   return () => {
     unsub();
-    unsubNav();
-    activeShortsAbort?.abort();
-    activeShortsAbort = null;
-    activeShortsVideoId = null;
+    unsubShorts();
     activeVideoId = null;
     activeSegments = [];
     pendingSegmentListeners.clear();

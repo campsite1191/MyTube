@@ -107,6 +107,39 @@ export function getActiveWatchVideoId(): string | null {
   return null;
 }
 
+/**
+ * Extracts the Shorts video id from a route such as `#/shorts/abc123` or
+ * `/shorts/abc123` (query strings ignored). Returns null when the route is
+ * not a Shorts route. Shorts carry no `v` query param, so the Watch session
+ * tracker never fires for them — this is the Shorts equivalent of
+ * `extractWatchVideoId`.
+ */
+export function extractShortsVideoIdFromRoute(route: string | null | undefined): string | null {
+  if (!route || typeof route !== 'string') return null;
+  const queryIndex = route.indexOf('?');
+  const path = queryIndex === -1 ? route : route.slice(0, queryIndex);
+  const segments = path.split('/').filter((segment) => segment.length > 0);
+  const shortsIndex = segments.indexOf('shorts');
+  if (shortsIndex === -1) return null;
+  const id = segments[shortsIndex + 1]?.trim();
+  return id ? id : null;
+}
+
+/**
+ * Reads the active Shorts video id from the URL: the hash route (`#/shorts/<id>`) first,
+ * then the pathname (`/shorts/<id>`) when there is no hash. Returns null outside Shorts.
+ */
+export function getActiveShortsVideoId(): string | null {
+  if (typeof window === 'undefined') return null;
+  const hash = window.location?.hash;
+  const hashVideoId = extractShortsVideoIdFromRoute(hash);
+  if (hashVideoId) return hashVideoId;
+  if (!hash || hash === '#') {
+    return extractShortsVideoIdFromRoute(window.location?.pathname);
+  }
+  return null;
+}
+
 // Shorts has no video id in the URL, so it is detected by the page-type
 // class YouTube TV puts on <body> instead.
 function isShortsPageActive(): boolean {
@@ -178,6 +211,10 @@ type WatchSessionHandler = (videoId: string, signal: AbortSignal) => void;
 const watchSessionHandlers = new Set<WatchSessionHandler>();
 let activeWatchVideoId: string | null = null;
 let activeWatchAbort: AbortController | null = null;
+type ShortsSessionHandler = (videoId: string, signal: AbortSignal) => void;
+const shortsSessionHandlers = new Set<ShortsSessionHandler>();
+let activeShortsVideoId: string | null = null;
+let activeShortsAbort: AbortController | null = null;
 let restoreNavigationRouter: (() => void) | null = null;
 
 type NavigationHandler = () => void;
@@ -196,8 +233,9 @@ function notifyNavigationHandlers(): void {
 
 function handleRouteChange(): void {
   // A navigation happened (hashchange, popstate, pushState, or replaceState):
-  // cancel stale work first, then sync the Watch session.
+  // cancel stale work first, then sync the Watch and Shorts sessions.
   notifyNavigationHandlers();
+  handleShortsRouteChange();
   const nextVideoId = getActiveWatchVideoId();
   if (!nextVideoId) {
     activeWatchAbort?.abort();
@@ -223,11 +261,38 @@ function handleRouteChange(): void {
   }
 }
 
+function handleShortsRouteChange(): void {
+  const nextVideoId = getActiveShortsVideoId();
+  if (!nextVideoId) {
+    activeShortsAbort?.abort();
+    activeShortsAbort = null;
+    activeShortsVideoId = null;
+    return;
+  }
+  // Same short, live session: a hash-only navigation must not restart
+  // per-short work.
+  if (nextVideoId === activeShortsVideoId && activeShortsAbort && !activeShortsAbort.signal.aborted) return;
+
+  activeShortsAbort?.abort();
+  activeShortsVideoId = nextVideoId;
+  activeShortsAbort = new AbortController();
+  const { signal } = activeShortsAbort;
+  for (const handler of shortsSessionHandlers) {
+    if (signal.aborted) break;
+    try {
+      handler(nextVideoId, signal);
+    } catch (error) {
+      console.error('[Lifecycle] Shorts session handler failed:', error);
+    }
+  }
+}
+
 /**
  * Installs the single shared navigation router (hashchange + popstate, plus
  * wrapped `history.pushState`/`replaceState`, which fire no browser event).
- * One-shot; the router is restored once the last navigation and Watch-session
- * subscriber leaves, so the patched `history` methods never outlive their users.
+ * One-shot; the router is restored once the last navigation, Watch-session,
+ * or Shorts-session subscriber leaves, so the patched `history` methods
+ * never outlive their users.
  */
 function installNavigationRouter(): void {
   if (typeof window === 'undefined' || restoreNavigationRouter) return;
@@ -265,15 +330,15 @@ function installNavigationRouter(): void {
  * pushState, or replaceState). Use this instead of owning a `hashchange`
  * listener: SPA navigations via `history.pushState` fire no `hashchange`,
  * so per-module hashchange hooks silently miss them. Returns an unsubscribe
- * function; the router is restored once the last navigation and Watch-session
- * subscriber leaves.
+ * function; the router is restored once the last navigation, Watch-session,
+ * or Shorts-session subscriber leaves.
  */
 export function onNavigation(handler: NavigationHandler): () => void {
   navigationHandlers.add(handler);
   installNavigationRouter();
   return () => {
     navigationHandlers.delete(handler);
-    if (navigationHandlers.size === 0 && watchSessionHandlers.size === 0) {
+    if (navigationHandlers.size === 0 && watchSessionHandlers.size === 0 && shortsSessionHandlers.size === 0) {
       restoreNavigationRouter?.();
     }
   };
@@ -304,7 +369,42 @@ export function onWatchSession(handler: WatchSessionHandler): () => void {
       activeWatchAbort?.abort();
       activeWatchAbort = null;
       activeWatchVideoId = null;
-      if (navigationHandlers.size === 0) {
+      if (navigationHandlers.size === 0 && shortsSessionHandlers.size === 0) {
+        restoreNavigationRouter?.();
+      }
+    }
+  };
+}
+
+/**
+ * Registers a callback invoked whenever a Shorts session becomes active.
+ * Shorts have no Watch session (no `v` param, no Watch route), so features
+ * that need per-short work — quality locks, segment handlers — track Shorts
+ * through this instead of hand-rolling route sync + abort bookkeeping per
+ * feature. Semantics mirror {@link onWatchSession}: the handler runs
+ * immediately with the current short if one is already active, the signal
+ * aborts on navigating away or swiping to another short, and the last
+ * subscriber leaving aborts the session and restores the router.
+ */
+export function onShortsSession(handler: ShortsSessionHandler): () => void {
+  shortsSessionHandlers.add(handler);
+  installNavigationRouter();
+  if (activeShortsAbort && activeShortsVideoId && !activeShortsAbort.signal.aborted) {
+    try {
+      handler(activeShortsVideoId, activeShortsAbort.signal);
+    } catch (error) {
+      console.error('[Lifecycle] onShortsSession handler error:', error);
+    }
+  } else {
+    handleShortsRouteChange();
+  }
+  return () => {
+    shortsSessionHandlers.delete(handler);
+    if (shortsSessionHandlers.size === 0) {
+      activeShortsAbort?.abort();
+      activeShortsAbort = null;
+      activeShortsVideoId = null;
+      if (navigationHandlers.size === 0 && watchSessionHandlers.size === 0) {
         restoreNavigationRouter?.();
       }
     }
