@@ -595,4 +595,138 @@ describe('clock helpers', () => {
     assert.ok(endLine?.textContent.startsWith('\u2192 '), `Expected → HH:MM, got ${endLine?.textContent}`);
     stopClock();
   });
+
+  test('initClock hides the end line when the video element is removed and re-renders when one re-enters', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const scheduled: Array<{ id: number; delay: number; cb: () => void }> = [];
+    let nextId = 1;
+    let stopClock = () => {};
+    preserveGlobals(
+      t,
+      ['window', 'document', 'location', 'CSSStyleSheet', 'setTimeout', 'clearTimeout', 'MutationObserver'],
+      () => {
+        stopClock();
+      }
+    );
+    globals['setTimeout'] = ((cb: () => void, delay: number) => {
+      const id = nextId++;
+      scheduled.push({ id, delay, cb });
+      return id;
+    }) as unknown as typeof setTimeout;
+    globals['clearTimeout'] = (() => {}) as unknown as typeof clearTimeout;
+    globals['CSSStyleSheet'] = class {
+      replaceSync(): void {}
+    };
+
+    const domObservers: MutationCallback[] = [];
+    globals['MutationObserver'] = class {
+      private readonly cb: MutationCallback;
+      constructor(cb: MutationCallback) {
+        this.cb = cb;
+        domObservers.push(cb);
+      }
+      observe(): void {}
+      disconnect(): void {
+        const idx = domObservers.indexOf(this.cb);
+        if (idx >= 0) domObservers.splice(idx, 1);
+      }
+    };
+    const fireDomMutation = (mutations: unknown): void => {
+      for (const cb of [...domObservers]) cb(mutations as MutationRecord[], this as unknown as MutationObserver);
+    };
+
+    const makeEl = () => ({
+      id: '',
+      className: '',
+      textContent: '',
+      isConnected: true,
+      style: { display: '' },
+      children: [] as unknown[],
+      appendChild(c: unknown) {
+        this.children.push(c);
+        return c;
+      },
+      remove() {
+        this.isConnected = false;
+      },
+    });
+    type FakeEl = ReturnType<typeof makeEl>;
+    const created: FakeEl[] = [];
+    const fakeBody = makeEl();
+    const fakeVideo = {
+      duration: 120,
+      currentTime: 0,
+      playbackRate: 1,
+      ended: false,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    let currentVideo: typeof fakeVideo | null = fakeVideo;
+    const fakePlayer = { getVideoData: () => ({ isLive: false }) };
+    const location = { hash: '#/', search: '' };
+    const windowListeners = new Map<string, Set<() => void>>();
+    globals['location'] = location;
+    globals['window'] = {
+      location,
+      addEventListener: (type: string, cb: () => void) => {
+        const set = windowListeners.get(type) ?? new Set();
+        set.add(cb);
+        windowListeners.set(type, set);
+      },
+      removeEventListener: (type: string, cb: () => void) => {
+        windowListeners.get(type)?.delete(cb);
+      },
+    };
+    globals['document'] = {
+      body: fakeBody,
+      documentElement: fakeBody,
+      hidden: false,
+      adoptedStyleSheets: [],
+      getElementById: (id: string) => created.find((el) => el.id === id) ?? null,
+      createElement: () => {
+        const el = makeEl();
+        created.push(el);
+        return el;
+      },
+      querySelector: (sel: string) => {
+        if (sel === 'video') return currentVideo;
+        if (sel === '.html5-video-player') return fakePlayer;
+        return null;
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+
+    stopClock = initClock();
+    const innerEl = created[0]?.children[0] as FakeEl | undefined;
+    const endEl = innerEl?.children[1] as FakeEl | undefined;
+    assert.ok(endEl);
+
+    location.hash = '#/watch?v=clockRemoval';
+    for (const cb of windowListeners.get('hashchange') ?? []) cb();
+    assert.ok(endEl?.textContent.startsWith('\u2192 '), `Expected → HH:MM, got ${endEl?.textContent}`);
+
+    // Mutations that do not involve a <video> must not re-render.
+    const scheduledBefore = scheduled.length;
+    fireDomMutation([{ addedNodes: [{ nodeName: '#text' }], removedNodes: [] }]);
+    assert.equal(scheduled.length, scheduledBefore);
+
+    // The only <video> leaves the DOM: no media event fires, so the DOM
+    // observer is what hides the stale end line.
+    currentVideo = null;
+    fireDomMutation([{ addedNodes: [], removedNodes: [{ nodeName: 'VIDEO' }] }]);
+    assert.equal(endEl?.textContent, '');
+    assert.equal(endEl?.style.display, 'none');
+
+    // A new <video> arriving inside a subtree container re-renders it back.
+    currentVideo = fakeVideo;
+    fireDomMutation([
+      {
+        addedNodes: [{ nodeName: 'DIV', querySelector: (sel: string) => (sel === 'video' ? fakeVideo : null) }],
+        removedNodes: [],
+      },
+    ]);
+    assert.ok(endEl?.textContent.startsWith('\u2192 '), `Expected → HH:MM again, got ${endEl?.textContent}`);
+    stopClock();
+  });
 });

@@ -4,7 +4,7 @@
  * and on each minute boundary, and pauses its timer while the tab is hidden
  * so it costs nothing when YouTube isn't visible.
  */
-import { NOOP, onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
+import { NOOP, observeDom, onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
 import { PLAYER_SELECTOR } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
 import type { YtPlayerElement } from '../types/yttv.ts';
@@ -219,6 +219,27 @@ export function initClock(): () => void {
   for (const evt of DOCUMENT_VIDEO_EVENTS) {
     targetDoc.addEventListener?.(evt, renderAndSchedule, { capture: true, signal: installAbort.signal });
   }
+
+  // A <video> removed without a replacement (or inserted before any media
+  // event fires on it) triggers no media event at all, so the end line
+  // would linger on the detached element until the next minute tick.
+  // Re-render only when a mutation actually adds or removes a <video>.
+  const nodeContainsVideo = (node: Node): boolean =>
+    node.nodeName === 'VIDEO' ||
+    (typeof (node as Element).querySelector === 'function' && (node as Element).querySelector('video') !== null);
+  observeDom(
+    targetDoc.body ?? targetDoc.documentElement,
+    (mutations) => {
+      for (const mutation of mutations) {
+        if ([...mutation.addedNodes, ...mutation.removedNodes].some(nodeContainsVideo)) {
+          renderAndSchedule();
+          return;
+        }
+      }
+    },
+    { childList: true, subtree: true },
+    installAbort.signal
+  );
 
   renderAndSchedule();
 
