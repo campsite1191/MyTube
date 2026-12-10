@@ -757,4 +757,101 @@ describe('Repository, CI workflow & module invariants', () => {
     // to how `t` is imported would silently make this test vacuous.
     assert.ok(literals >= 15, `expected to find the literal t() call sites, found ${literals}`);
   });
+
+  test('[M10] only the lifecycle router listens for hashchange/popstate in mods/', () => {
+    // SPA navigations via pushState fire no hashchange, so per-module
+    // listeners silently miss route changes (the bug class the shared
+    // lifecycle router exists to prevent). Listening belongs there alone.
+    const offenders: string[] = [];
+    for (const file of collectModTsFiles(path.join(ROOT_DIR, 'mods'))) {
+      const rel = path.relative(ROOT_DIR, file);
+      if (rel === path.join('mods', 'core', 'lifecycle.ts')) continue;
+      const source = fs.readFileSync(file, 'utf8');
+      if (
+        /(?:\.addEventListener\?\.\(\s*['"](hashchange|popstate)['"]|\.addEventListener\(\s*['"](hashchange|popstate)['"])/.test(
+          source
+        )
+      ) {
+        offenders.push(rel);
+      }
+    }
+    assert.deepEqual(
+      offenders,
+      [],
+      `Direct hashchange/popstate listener(s) outside lifecycle.ts: ${offenders.join(', ')}`
+    );
+
+    const lifecycle = fs.readFileSync(path.join(ROOT_DIR, 'mods', 'core', 'lifecycle.ts'), 'utf8');
+    assert.match(lifecycle, /addEventListener\?\.\('hashchange'/);
+    assert.match(lifecycle, /addEventListener\?\.\('popstate'/);
+  });
+
+  test('[M11] every global fetch in mods/ is deadline-bounded with an AbortSignal', () => {
+    // A fetch without a deadline can hang its feature (and any serial queue
+    // behind it) forever on a stalled network. The interceptor is exempt:
+    // it IS the fetch wrapper, and its pass-through is the one deliberate
+    // signal-less call. Client-object calls (client.fetch) are the
+    // InnerTube client's own API, not global fetch.
+    const violations: string[] = [];
+    let fetchSites = 0;
+    for (const file of collectModTsFiles(path.join(ROOT_DIR, 'mods'))) {
+      const rel = path.relative(ROOT_DIR, file);
+      if (rel === path.join('mods', 'core', 'innertube-interceptor.ts')) continue;
+      const source = fs.readFileSync(file, 'utf8');
+      let offset = 0;
+      for (const line of source.split('\n')) {
+        const trimmed = line.trimStart();
+        if (!trimmed.startsWith('//') && !trimmed.startsWith('*')) {
+          for (const match of line.matchAll(/(?<![\w.])fetch\(/g)) {
+            fetchSites++;
+            const windowText = source.slice(offset + (match.index ?? 0), offset + (match.index ?? 0) + 800);
+            if (!/signal\s*:/.test(windowText)) {
+              violations.push(`${rel}: fetch without signal near "${line.trim().slice(0, 60)}"`);
+            }
+          }
+        }
+        offset += line.length + 1;
+      }
+    }
+    assert.deepEqual(violations, [], `Unbounded fetch(es) in mods/: ${violations.join('; ')}`);
+    assert.ok(fetchSites >= 5, `expected to find the known fetch sites, found ${fetchSites}`);
+  });
+
+  test('[M12] one-shot onVideo bindings stay in player-observer and its documented rebind-safe callers', () => {
+    // A one-shot onVideo binding strands listeners on the detached teaser
+    // element after YouTube swaps <video> for content (the clock /
+    // SponsorBlock / recovery / rewind bug class). Ongoing bindings must
+    // use observeVideo, which rebinds on replacement. The two feature
+    // exceptions are safe by construction: player-bar-info re-resolves the
+    // live element on every render (resolveLiveVideo), and RYD ignores the
+    // element entirely and observes DOM targets with its own replacement
+    // handling.
+    const allowed = new Set([
+      path.join('mods', 'core', 'player-observer.ts'),
+      path.join('mods', 'features', 'player-bar-info.ts'),
+      path.join('mods', 'features', 'return-youtube-dislike.ts'),
+    ]);
+    const offenders: string[] = [];
+    for (const file of collectModTsFiles(path.join(ROOT_DIR, 'mods'))) {
+      const rel = path.relative(ROOT_DIR, file);
+      if (allowed.has(rel)) continue;
+      if (/(?<![\w.])onVideo\(/.test(fs.readFileSync(file, 'utf8'))) offenders.push(rel);
+    }
+    assert.deepEqual(offenders, [], `One-shot onVideo binding(s) outside the allowlist: ${offenders.join(', ')}`);
+
+    // Guard the guard: the allowlisted call sites and the rebinding helper
+    // must still exist, or this test would pass vacuously.
+    for (const rel of allowed) {
+      assert.match(
+        fs.readFileSync(path.join(ROOT_DIR, rel), 'utf8'),
+        /onVideo\(/,
+        `${rel} should still contain its documented onVideo use`
+      );
+    }
+    assert.match(
+      fs.readFileSync(path.join(ROOT_DIR, 'mods', 'core', 'player-observer.ts'), 'utf8'),
+      /export function observeVideo/,
+      'player-observer must export observeVideo for ongoing bindings'
+    );
+  });
 });

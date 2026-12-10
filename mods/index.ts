@@ -96,6 +96,13 @@ const DEFERRED_INSTALLS: BootstrapInstall[] = [
  * the DOM is ready and first paint has happened. The install lists are
  * parameters so tests can substitute their own. Does nothing outside the
  * top-level frame — the script must not run inside YouTube's iframes.
+ *
+ * Future on-device diagnostics hook points (intentionally not built yet;
+ * see RUNBOOK.md): a debug HUD showing per-install state plus a recent
+ * feature-error ring buffer would read its state from runInstall outcomes
+ * here, and a localStorage kill-switch consulted in runInstall could
+ * disable one misbehaving feature on-device without a rebuild. Add them
+ * only when TV-side diagnosis actually needs them.
  */
 export function bootstrapMods(
   syncInstalls: BootstrapInstall[] = SYNC_INSTALLS,
