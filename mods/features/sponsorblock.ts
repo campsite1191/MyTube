@@ -7,7 +7,7 @@
  */
 import { t } from '../core/i18n.ts';
 import { NOOP, observeDom, onAbort, onNavigation, onWatchSession } from '../core/lifecycle.ts';
-import { isPlayerBarVisible, observePlayerBar, onVideo, PLAYER_BAR_SELECTOR } from '../core/player-observer.ts';
+import { isPlayerBarVisible, observePlayerBar, observeVideo, PLAYER_BAR_SELECTOR } from '../core/player-observer.ts';
 import { withRequestTimeout } from '../core/request-timeout.ts';
 import { injectCss } from '../core/styles.ts';
 import { showSubtitleToast } from '../core/yttv-bridge.ts';
@@ -236,10 +236,13 @@ class SponsorBlockHandler {
 
       this.segments = segments;
 
-      onVideo((video) => {
+      // Rebinds when the <video> element is replaced (teaser -> content), so
+      // auto-skip and the overlay read the element that is actually playing
+      // instead of the detached one first seen.
+      observeVideo((video, bindSignal) => {
         this.video = video;
-        video.addEventListener('durationchange', this.durationChangeHandler, { signal: this.signal });
-        video.addEventListener('timeupdate', () => this.checkAutoSkip(video), { signal: this.signal });
+        video.addEventListener('durationchange', this.durationChangeHandler, { signal: bindSignal });
+        video.addEventListener('timeupdate', () => this.checkAutoSkip(video), { signal: bindSignal });
         this.buildOverlay();
       }, this.signal);
       return segments;

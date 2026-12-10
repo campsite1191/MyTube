@@ -14,7 +14,7 @@
  * paused. Watch sessions only — a preview or a stuck Short is not worth a seek.
  */
 import { NOOP, onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
-import { onVideo, PLAYER_SELECTOR } from '../core/player-observer.ts';
+import { observeVideo, PLAYER_SELECTOR } from '../core/player-observer.ts';
 import type { YtPlayerElement, YtQualityData } from '../types/yttv.ts';
 import { parseResolutionHeight } from './preferred-video-quality.ts';
 
@@ -158,7 +158,11 @@ export function installPlaybackRecovery(): () => void {
   recoveryInstalled = true;
 
   const unsub = onWatchSession((_videoId, signal) => {
-    onVideo((video) => {
+    // observeVideo rebinds when YouTube swaps the <video> element for the
+    // content source, so the watchdog lands on the element that actually
+    // plays instead of the detached teaser it first appeared on. The ladder
+    // restarts per bind: a stall in the content gets its own two attempts.
+    observeVideo((video, bindSignal) => {
       const state: RecoveryState = { nudgeApplied: false, qualityDropped: false };
       let stallTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -167,7 +171,7 @@ export function installPlaybackRecovery(): () => void {
         clearTimeout(stallTimer);
         stallTimer = null;
       };
-      onAbort(signal, clearStallTimer);
+      onAbort(bindSignal, clearStallTimer);
 
       const recover = (fault: PlaybackFault): void => {
         clearStallTimer();
@@ -191,15 +195,15 @@ export function installPlaybackRecovery(): () => void {
             recover('stall');
           },
           STALL_TIMEOUT_MS,
-          signal
+          bindSignal
         );
       };
 
-      video.addEventListener('error', () => recover('error'), { signal });
-      video.addEventListener('stalled', armStallTimer, { signal });
-      video.addEventListener('waiting', armStallTimer, { signal });
+      video.addEventListener('error', () => recover('error'), { signal: bindSignal });
+      video.addEventListener('stalled', armStallTimer, { signal: bindSignal });
+      video.addEventListener('waiting', armStallTimer, { signal: bindSignal });
       for (const eventName of PROGRESS_EVENTS) {
-        video.addEventListener(eventName, clearStallTimer, { signal });
+        video.addEventListener(eventName, clearStallTimer, { signal: bindSignal });
       }
     }, signal);
   });

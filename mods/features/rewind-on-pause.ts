@@ -8,7 +8,7 @@
  * play is the user's choice and is respected.
  */
 import { NOOP, onAbort, onWatchSession } from '../core/lifecycle.ts';
-import { onVideo } from '../core/player-observer.ts';
+import { observeVideo } from '../core/player-observer.ts';
 
 /** A pause counts as "stepped away" at 30s; shorter pauses resume exactly where they left off. */
 const LONG_PAUSE_MS = 30 * 1000;
@@ -41,13 +41,15 @@ export function installRewindOnPause(): () => void {
   rewindInstalled = true;
 
   const unsub = onWatchSession((_videoId, signal) => {
-    onVideo((video) => {
+    // Rebinds on every <video> replacement (teaser -> content), so pauses on
+    // the element that actually plays are the ones that rewind.
+    observeVideo((video, bindSignal) => {
       let activeAbort: AbortController | null = null;
       const cancelPending = (): void => {
         activeAbort?.abort();
         activeAbort = null;
       };
-      onAbort(signal, cancelPending);
+      onAbort(bindSignal, cancelPending);
 
       video.addEventListener(
         'pause',
@@ -115,7 +117,7 @@ export function installRewindOnPause(): () => void {
             { once: true, signal: pauseAbort.signal }
           );
         },
-        { signal }
+        { signal: bindSignal }
       );
     }, signal);
   });

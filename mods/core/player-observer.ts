@@ -154,6 +154,54 @@ export function onVideo(callback: VideoWaiter, signal?: AbortSignal): void {
   enqueueWaiter(videoWaiters, callback, signal);
 }
 
+/** A bind of {@link observeVideo}: the current `<video>` plus its lifetime signal. */
+export type VideoBindCallback = (video: HTMLVideoElement, signal: AbortSignal) => void;
+
+/**
+ * Calls `callback` with the current `<video>` element, and again whenever
+ * YouTube replaces it. Source changes (startup teaser, ad, then content)
+ * swap in a fresh element rather than reusing the old one, so binding once
+ * via {@link onVideo} leaves listeners stranded on a detached element that
+ * never fires again. The bind signal aborts when the element is replaced or
+ * the outer `signal` aborts, so listeners registered with it detach
+ * automatically. Observation stops entirely on `signal` abort.
+ */
+export function observeVideo(callback: VideoBindCallback, signal?: AbortSignal): void {
+  if (signal?.aborted || typeof document === 'undefined') return;
+
+  let boundVideo: HTMLVideoElement | null = null;
+  let boundAbort: AbortController | null = null;
+
+  const unbind = (): void => {
+    boundAbort?.abort();
+    boundAbort = null;
+    boundVideo = null;
+  };
+
+  const bind = (video: HTMLVideoElement): void => {
+    if (video === boundVideo) return;
+    unbind();
+    boundVideo = video;
+    boundAbort = new AbortController();
+    try {
+      callback(video, boundAbort.signal);
+    } catch (error) {
+      console.error('[PlayerObserver] Video bind failed:', error);
+    }
+  };
+
+  const sync = (): void => {
+    const current = document.querySelector<HTMLVideoElement>('video');
+    if (current) bind(current);
+    else if (boundVideo && !boundVideo.isConnected) unbind();
+  };
+
+  onAbort(signal, unbind);
+  sync();
+  if (!boundVideo) onVideo(sync, signal);
+  observeDom(document.body ?? document.documentElement, sync, { childList: true, subtree: true }, signal);
+}
+
 /** Selector for the Watch player progress bar element. */
 export const PLAYER_BAR_SELECTOR = 'ytlr-progress-bar';
 
