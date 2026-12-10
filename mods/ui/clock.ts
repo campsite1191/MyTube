@@ -5,7 +5,7 @@
  * so it costs nothing when YouTube isn't visible.
  */
 import { NOOP, onAbort, onWatchSession, scheduleAbortableTimeout } from '../core/lifecycle.ts';
-import { onVideo, PLAYER_SELECTOR } from '../core/player-observer.ts';
+import { PLAYER_SELECTOR } from '../core/player-observer.ts';
 import { injectCss } from '../core/styles.ts';
 import type { YtPlayerElement } from '../types/yttv.ts';
 
@@ -18,6 +18,10 @@ const MAX_VOD_DURATION_SEC = 86400 * 7;
 // has no glyph in Roboto: the TV falls back to another font for it, which
 // left one thin, foreign mark in front of the time.
 const END_TIME_ICON = '\u2192';
+// While the end line is still coming — the player buffering, the metadata
+// loading, the content not yet swapped in for the teaser — the clock reads
+// again this often instead of waiting for the next minute boundary.
+const END_TIME_RETRY_MS = 1000;
 
 let tickAbort: AbortController | null = null;
 let stylesInstalled = false;
@@ -102,7 +106,9 @@ function installClockStyles(): void {
 
 // Video events that can change the projected end time: play/pause/seek/rate
 // shifts, plus metadata/duration changes when the video (or its stream) swaps.
-const VIDEO_SYNC_EVENTS = [
+// They do not bubble, so they are captured on the document — which is what
+// lets a replacement <video> re-render the clock without being subscribed.
+const DOCUMENT_VIDEO_EVENTS = [
   'loadedmetadata',
   'play',
   'playing',
@@ -146,8 +152,15 @@ export function initClock(): () => void {
   clock.appendChild(inner);
   host.appendChild(clock);
 
-  let activeVideo: HTMLVideoElement | null = null;
   let inWatchSession = false;
+
+  /**
+   * The `<video>` YouTube is playing right now. The element is replaced on
+   * every source change (the startup teaser, an ad, then the content), so the
+   * clock reads it fresh instead of holding the first one it saw — a stale
+   * reference leaves the end line hidden or frozen on the previous duration.
+   */
+  const currentVideo = (): HTMLVideoElement | null => targetDoc.querySelector?.<HTMLVideoElement>('video') ?? null;
 
   const isLiveStreamActive = (): boolean => {
     const player = targetDoc.querySelector?.<YtPlayerElement>(PLAYER_SELECTOR);
@@ -164,26 +177,31 @@ export function initClock(): () => void {
 
     // End-time line only while a watch session is active and the video hasn't
     // ended; live streams are excluded inside computeEndTimeLabel.
+    const video = currentVideo();
+    const isLive = isLiveStreamActive();
     const nextEnd =
-      inWatchSession && activeVideo && !activeVideo.ended
-        ? computeEndTimeLabel(
-            now,
-            activeVideo.duration,
-            activeVideo.currentTime,
-            activeVideo.playbackRate,
-            isLiveStreamActive()
-          )
+      inWatchSession && video && !video.ended
+        ? computeEndTimeLabel(now, video.duration, video.currentTime, video.playbackRate, isLive)
         : '';
 
     const nextEndDisplay = nextEnd ? 'block' : 'none';
     if (endTimeEl.style.display !== nextEndDisplay) endTimeEl.style.display = nextEndDisplay;
     if (endTimeEl.textContent !== nextEnd) endTimeEl.textContent = nextEnd;
 
+    // An empty end line with a session still open means the player has not
+    // published a duration yet: keep reading it in a second, so the line
+    // appears as soon as playback starts instead of up to a minute later.
+    const waitingForEndTime = inWatchSession && !isLive && !video?.ended && nextEnd === '';
+
     // No timer while hidden: the visibilitychange listener re-renders (and
     // re-arms the timer) when the tab comes back, so nothing drifts.
     if (!targetDoc.hidden) {
       tickAbort = new AbortController();
-      scheduleAbortableTimeout(renderAndSchedule, getNextClockDelayMs(now), tickAbort.signal);
+      scheduleAbortableTimeout(
+        renderAndSchedule,
+        waitingForEndTime ? END_TIME_RETRY_MS : getNextClockDelayMs(now),
+        tickAbort.signal
+      );
     }
   };
 
@@ -191,19 +209,16 @@ export function initClock(): () => void {
   targetDoc.addEventListener('visibilitychange', renderAndSchedule, { signal: installAbort.signal });
   const unsub = onWatchSession((_videoId, signal) => {
     inWatchSession = true;
-    onVideo((video) => {
-      activeVideo = video;
-      for (const evt of VIDEO_SYNC_EVENTS) {
-        video.addEventListener(evt, renderAndSchedule, { signal });
-      }
-      renderAndSchedule();
-    }, signal);
     onAbort(signal, () => {
       inWatchSession = false;
-      activeVideo = null;
       renderAndSchedule();
     });
+    renderAndSchedule();
   });
+
+  for (const evt of DOCUMENT_VIDEO_EVENTS) {
+    targetDoc.addEventListener?.(evt, renderAndSchedule, { capture: true, signal: installAbort.signal });
+  }
 
   renderAndSchedule();
 

@@ -512,4 +512,87 @@ describe('clock helpers', () => {
     assert.equal(winListeners.get('hashchange')?.size, 0);
     assert.equal(winListeners.get('popstate')?.size, 0);
   });
+  test('initClock retries a missing duration every second, then projects the end once the video publishes it', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    const scheduled: Array<{ delay: number; cb: () => void }> = [];
+    let stopClock = () => {};
+    preserveGlobals(t, ['window', 'document', 'location', 'CSSStyleSheet', 'setTimeout', 'clearTimeout'], () => {
+      stopClock();
+    });
+
+    globals['CSSStyleSheet'] = class {
+      replaceSync(): void {}
+    };
+    globals['setTimeout'] = ((cb: () => void, delay: number) => {
+      scheduled.push({ delay, cb });
+      return scheduled.length;
+    }) as unknown as typeof setTimeout;
+    globals['clearTimeout'] = () => {};
+
+    const makeEl = () => ({
+      id: '',
+      className: '',
+      textContent: '',
+      isConnected: true,
+      style: { display: '' },
+      children: [] as unknown[],
+      appendChild(child: unknown) {
+        this.children.push(child);
+        return child;
+      },
+      remove() {
+        this.isConnected = false;
+      },
+    });
+    const created: Array<ReturnType<typeof makeEl>> = [];
+    const fakeBody = makeEl();
+    let video: { duration: number; currentTime: number; playbackRate: number; ended: boolean } | null = null;
+    const location = { hash: '#/', search: '' };
+    const windowListeners = new Map<string, Set<() => void>>();
+    globals['location'] = location;
+    globals['window'] = {
+      location,
+      addEventListener: (type: string, cb: () => void) => {
+        const set = windowListeners.get(type) ?? new Set();
+        set.add(cb);
+        windowListeners.set(type, set);
+      },
+      removeEventListener: (type: string, cb: () => void) => {
+        windowListeners.get(type)?.delete(cb);
+      },
+    };
+    globals['document'] = {
+      body: fakeBody,
+      documentElement: fakeBody,
+      hidden: false,
+      adoptedStyleSheets: [],
+      getElementById: () => null,
+      createElement: () => {
+        const el = makeEl();
+        created.push(el);
+        return el;
+      },
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      querySelector: (selector: string) => (selector === 'video' ? video : null),
+    };
+
+    stopClock = initClock();
+    const endEl = created[0]?.children[0] as ReturnType<typeof makeEl> | undefined;
+    const endLine = (endEl?.children as ReturnType<typeof makeEl>[] | undefined)?.[1];
+
+    // A Watch session opens while the player is still buffering: no <video> yet,
+    // so the end line is hidden and the next read is a one-second retry, not the
+    // minute boundary that would leave it blank for up to a minute.
+    location.hash = '#/watch?v=buffering';
+    for (const cb of windowListeners.get('hashchange') ?? []) cb();
+    assert.equal(endLine?.textContent, '');
+    assert.equal(scheduled.at(-1)?.delay, 1000);
+
+    // The duration arrives: the next read projects the end and stops retrying.
+    video = { duration: 600, currentTime: 0, playbackRate: 1, ended: false };
+    scheduled.at(-1)?.cb();
+    assert.ok(endLine?.textContent.startsWith('\u2192 '), `Expected → HH:MM, got ${endLine?.textContent}`);
+    stopClock();
+  });
 });
