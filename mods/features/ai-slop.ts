@@ -23,10 +23,13 @@ import type { FeedItem } from '../types/innertube.ts';
 import { isDirectMediaCard, unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
+// Fetched via the jsDelivr GitHub mirror rather than raw.githubusercontent.com:
+// identical content, but jsDelivr chains to the long-standing USERTrust root
+// while GitHub's chain goes through ISRG Root YR, which older Android cert
+// stores may not carry (observed as -202 handshake failures on the TV).
 export const AI_SLOP_BLOCKLIST_URL =
-  'https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_blocklist.txt';
-export const AI_SLOP_WARNLIST_URL =
-  'https://raw.githubusercontent.com/Override92/AiSList/main/AiSList/aislist_warnlist.txt';
+  'https://cdn.jsdelivr.net/gh/Override92/AiSList@main/AiSList/aislist_blocklist.txt';
+export const AI_SLOP_WARNLIST_URL = 'https://cdn.jsdelivr.net/gh/Override92/AiSList@main/AiSList/aislist_warnlist.txt';
 export type AiSlopSeverity = 'block' | 'warn';
 
 const BADGE_LABELS: Record<AiSlopSeverity, string> = { block: 'AI', warn: 'AI?' };

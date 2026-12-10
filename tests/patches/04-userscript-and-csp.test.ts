@@ -32,9 +32,9 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(cspCc, 'CSPDirectiveName::ConnectSrc'), true);
     assert.equal(hasAddedLineContaining(cspCc, 'host == "sponsor.ajay.app"'), true);
     assert.equal(hasAddedLineContaining(cspCc, 'host == "returnyoutubedislikeapi.com"'), true);
-    // AiSList lists are fetched from raw.githubusercontent.com; without it the
-    // fetch is CSP-blocked and the AI badges never populate.
-    assert.equal(hasAddedLineContaining(cspCc, 'host == "raw.githubusercontent.com"'), true);
+    // AiSList lists are fetched from the jsDelivr GitHub mirror; without it
+    // the fetch is CSP-blocked and the AI badges never populate.
+    assert.equal(hasAddedLineContaining(cspCc, 'host == "cdn.jsdelivr.net"'), true);
     assert.equal(hasAddedLineContaining(cspCc, 'CSPDirectiveName::ImgSrc'), true);
     assert.equal(hasAddedLineContaining(cspCc, 'host == "dearrow-thumb.ajay.app"'), true);
   });

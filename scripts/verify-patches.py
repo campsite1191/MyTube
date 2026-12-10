@@ -240,9 +240,9 @@ def verify_patches(cobalt_ref: str) -> None:
         require('host == "sponsor.ajay.app"' in csp_src, 'expected: \'host == "sponsor.ajay.app"\' in csp_src')
         require('host == "returnyoutubedislikeapi.com"' in csp_src, 'expected: \'host == "returnyoutubedislikeapi.com"\' in csp_src')
         # The userscript's AiSList refresh fetches its block/warn lists from
-        # raw.githubusercontent.com, so that origin must be allowed as well or
-        # the AI badges never populate.
-        require('host == "raw.githubusercontent.com"' in csp_src, 'expected: \'host == "raw.githubusercontent.com"\' in csp_src')
+        # the jsDelivr GitHub mirror, so that origin must be allowed as well
+        # or the AI badges never populate.
+        require('host == "cdn.jsdelivr.net"' in csp_src, 'expected: \'host == "cdn.jsdelivr.net"\' in csp_src')
         require('host == "dearrow-thumb.ajay.app"' in csp_src, 'expected: \'host == "dearrow-thumb.ajay.app"\' in csp_src')
 
         # Domain 05: Manifest & colors
