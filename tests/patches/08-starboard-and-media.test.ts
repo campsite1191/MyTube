@@ -5,13 +5,12 @@ import { getFileDiff, hasAddedLineContaining, hasRemovedLineContaining, loadPatc
 const PATCH_NAME = '08-starboard-and-media.patch';
 
 describe(PATCH_NAME, () => {
-  test('owns solely the 7 HDR/DV, buffer-budget, audio-experiment, capabilities-cache, and AAudio pull-sink files', () => {
+  test('owns solely the 6 HDR/DV, buffer-budget, audio-experiment, capabilities-cache, and AAudio pull-sink files', () => {
     const patch = loadPatch(PATCH_NAME);
     assert.deepEqual([...patch.files.keys()].sort(), [
       'cobalt/android/apk/app/src/main/java/dev/cobalt/media/MediaCodecUtil.java',
       'media/base/starboard/experimental_features.h',
       'starboard/android/shared/media_capabilities_cache.cc',
-      'starboard/android/shared/media_capabilities_cache.h',
       'starboard/android/shared/player_components_factory.cc',
       'starboard/extension/feature_config.h',
       'starboard/shared/starboard/experimental_features.h',
@@ -178,29 +177,20 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(factory, '.value_or(static_cast<int>(NdkAudioMode::kPullSink)));'), true);
   });
 
-  test('[CP-08-10] gates software decoders on advertised ranges without the JNI size query', () => {
-    // Bare codec-support probes (e.g. AV1) must not JNI-query a software
-    // decoder's VideoCapabilities: on MediaTek that call stalls for seconds
-    // and blocks every AV1 startup, even though playback itself would use
-    // the hardware decoder via SbPlayer. The advertised ranges the cache
-    // already holds answer the 1080p software gate without it.
+  test('[CP-08-10] keeps the upstream software-decoder gate (no range-only AV1 workaround)', () => {
+    // The range-only AV1 stall workaround (cb20c61/211569e) was reverted:
+    // it did not remove the ~5s first-AV1-probe stall on the TV, and with
+    // libgav1 disabled AV1 never reached SbPlayerCreate at all. Patch 01 now
+    // keeps the upstream enable_av1_decoder = true, so capabilities come
+    // from the upstream software path and this file must not touch the
+    // media_capabilities_cache software gate.
     const patch = loadPatch(PATCH_NAME);
     const capsCache = getFileDiff(patch, 'starboard/android/shared/media_capabilities_cache.cc');
-    const capsHeader = getFileDiff(patch, 'starboard/android/shared/media_capabilities_cache.h');
-    assert.equal(
-      hasAddedLineContaining(capsCache, 'bool VideoCodecCapability::IsResolutionInAdvertisedRanges(Size size) const {'),
-      true
-    );
-    assert.equal(hasAddedLineContaining(capsCache, 'video_capability->IsResolutionInAdvertisedRanges('), true);
+    assert.equal(hasAddedLineContaining(capsCache, 'IsResolutionInAdvertisedRanges'), false);
+    assert.equal(hasAddedLineContaining(capsCache, 'if (is_software_decoder_) {'), false);
     assert.equal(
       hasRemovedLineContaining(capsCache, 'video_capability->AreResolutionAndRateSupported(Resolution::k1080p,'),
-      true
+      false
     );
-    // Explicit-size queries also skip the JNI double-check for software
-    // entries: that query is the one observed stalling ~5s on MediaTek AV1.
-    assert.equal(hasAddedLineContaining(capsCache, 'if (is_software_decoder_) {'), true);
-    assert.equal(hasAddedLineContaining(capsHeader, 'bool IsResolutionInAdvertisedRanges(Size size) const;'), true);
-    // The JNI-backed check itself stays for hardware entries' explicit-size queries.
-    assert.equal(hasRemovedLineContaining(capsCache, 'Java_MediaCodecUtil_areSizeAndRateSupported'), false);
   });
 });

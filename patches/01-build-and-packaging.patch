@@ -104,16 +104,13 @@ diff --git a/cobalt/build/configs/common.gn b/cobalt/build/configs/common.gn
 index 6fcf0ca..ac43b29 100644
 --- a/cobalt/build/configs/common.gn
 +++ b/cobalt/build/configs/common.gn
-@@ -54,11 +54,14 @@ v8_use_external_startup_data = false
+@@ -54,11 +54,12 @@ v8_use_external_startup_data = false
  enable_hls_demuxer = false
  
  # Many of these come from media_options.gni.
 -enable_hevc_parser_and_hw_decoder = false
 +enable_hevc_parser_and_hw_decoder = true
--enable_av1_decoder = true
-+# The TV decodes AV1 on its hardware decoder, so the software
-+# decoder (libgav1) is not built at all.
-+enable_av1_decoder = false
+ enable_av1_decoder = true
  enable_dav1d_decoder = false
  enable_libaom = false
 -enable_platform_dolby_vision = false
@@ -122,7 +119,7 @@ index 6fcf0ca..ac43b29 100644
  enable_platform_mpeg_h_audio = false
  media_use_libvpx = false
  media_use_openh264 = false
-@@ -78,10 +81,10 @@ build_with_tflite_lib = false
+@@ -78,10 +79,10 @@ build_with_tflite_lib = false
  # Disable dav1d in webrtc to reduce binary size (~533KB)
  rtc_include_dav1d_in_internal_decoder_factory = false
  
@@ -137,7 +134,7 @@ index 6fcf0ca..ac43b29 100644
  
  # Disable Vulkan on Cobalt, this reduces binary size by ~1.2 MB.
  angle_enable_vulkan = false
-@@ -90,15 +93,20 @@ angle_enable_vulkan = false
+@@ -90,15 +91,20 @@ angle_enable_vulkan = false
  # reduces binary size by ~0.1 MB.
  enable_rust_png = false
  
