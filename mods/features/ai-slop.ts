@@ -17,6 +17,7 @@
  * home tiles carry only the id while the watch page's related shelf carries
  * both: the pair is learned there and the home feed matches through it.
  */
+import { onNavigation } from '../core/lifecycle.ts';
 import { LIST_REQUEST_TIMEOUT_MS, withRequestTimeout } from '../core/request-timeout.ts';
 import type { FeedItem } from '../types/innertube.ts';
 import { isDirectMediaCard, unwrapFeedItem } from '../utils/feed-helpers.ts';
@@ -192,36 +193,66 @@ async function fetchAiSlopList(url: string): Promise<string | null> {
   return response.text();
 }
 
+let refreshInFlight = false;
+let listRetryUnsub: (() => void) | null = null;
+
 /**
  * Downloads both lists and swaps them in atomically. A list that fails keeps
  * whatever is already in memory, so a bad network never empties a working
  * list. Called once at startup, from the document-start phase; the feed path
- * never awaits it.
+ * never awaits it. While nothing has ever loaded (offline or certificate
+ * failure at launch), each navigation retries the download until a list
+ * lands, instead of leaving badges silently absent for the whole session.
+ * Concurrent calls share the one in-flight download.
  */
 export async function refreshAiSlopList(): Promise<void> {
-  if (typeof fetch !== 'function') return;
+  if (typeof fetch !== 'function' || refreshInFlight) return;
+  refreshInFlight = true;
+  try {
+    const [block, warn] = await Promise.allSettled([
+      fetchAiSlopList(AI_SLOP_BLOCKLIST_URL),
+      fetchAiSlopList(AI_SLOP_WARNLIST_URL),
+    ]);
 
-  const [block, warn] = await Promise.allSettled([
-    fetchAiSlopList(AI_SLOP_BLOCKLIST_URL),
-    fetchAiSlopList(AI_SLOP_WARNLIST_URL),
-  ]);
-
-  const blockText = block.status === 'fulfilled' ? block.value : null;
-  const warnText = warn.status === 'fulfilled' ? warn.value : null;
-  if (blockText !== null) {
-    const parsed = parseAiSlopList(blockText);
-    // A 200 body that parses to nothing (an error page) is not a list: keep
-    // the one already in memory instead of replacing it with nothing.
-    if (parsed.size > 0) blocklist = parsed;
+    const blockText = block.status === 'fulfilled' ? block.value : null;
+    const warnText = warn.status === 'fulfilled' ? warn.value : null;
+    if (blockText !== null) {
+      const parsed = parseAiSlopList(blockText);
+      // A 200 body that parses to nothing (an error page) is not a list: keep
+      // the one already in memory instead of replacing it with nothing.
+      if (parsed.size > 0) blocklist = parsed;
+    }
+    if (warnText !== null) {
+      const parsed = parseAiSlopList(warnText);
+      if (parsed.size > 0) warnlist = parsed;
+    }
+  } finally {
+    refreshInFlight = false;
   }
-  if (warnText !== null) {
-    const parsed = parseAiSlopList(warnText);
-    if (parsed.size > 0) warnlist = parsed;
+
+  if (isAnyAiSlopListLoaded()) {
+    listRetryUnsub?.();
+    listRetryUnsub = null;
+  } else if (!listRetryUnsub && typeof window !== 'undefined') {
+    listRetryUnsub = onNavigation(() => {
+      void refreshAiSlopList();
+    });
   }
 }
 
+/** Drops the loaded lists, learned handles, and any armed retry (tests; the app never needs to forget the lists mid-session). */
+export function resetAiSlopListsForTests(): void {
+  blocklist = new Set();
+  warnlist = new Set();
+  channelHandleById.clear();
+  markedItems = new WeakMap();
+  refreshInFlight = false;
+  listRetryUnsub?.();
+  listRetryUnsub = null;
+}
+
 /** Items already badged, so a re-processed object never gets duplicate badges. */
-const markedItems = new WeakMap<object, AiSlopSeverity>();
+let markedItems = new WeakMap<object, AiSlopSeverity>();
 
 function appendTileOverlayBadge(tile: Record<string, unknown>, label: string): boolean {
   const header = readRecordPath(tile, 'header', 'tileHeaderRenderer');

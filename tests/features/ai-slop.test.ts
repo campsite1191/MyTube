@@ -12,8 +12,10 @@ import {
   normalizeChannelId,
   parseAiSlopList,
   refreshAiSlopList,
+  resetAiSlopListsForTests,
 } from '../../mods/features/ai-slop.ts';
 import type { FeedItem } from '../../mods/types/innertube.ts';
+import { preserveGlobals } from '../helpers/sandbox.ts';
 
 const CHANNEL_ID = 'UCabcdefghijklmnopqrstuv';
 const EMPTY_IDENTITY = { handles: [], channelIds: [] };
@@ -295,6 +297,85 @@ describe('refresh', () => {
 
     assert.equal(getAiSlopSeverity({ handles: ['old'], channelIds: [] }), 'block');
     assert.equal(getAiSlopSeverity({ handles: ['oldwarn'], channelIds: [] }), 'warn');
+  });
+
+  test('retries on navigation while no list has ever loaded, then disarms', { timeout: 10_000 }, async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'location']);
+    // Pristine lists: earlier tests seeded the shared module, and the retry
+    // only arms while both lists are empty.
+    resetAiSlopListsForTests();
+
+    const location = { hash: '#/', search: '' };
+    const windowListeners = new Map<string, Set<() => void>>();
+    globals['location'] = location;
+    globals['window'] = {
+      location,
+      history: {},
+      addEventListener: (type: string, cb: () => void) => {
+        const set = windowListeners.get(type) ?? new Set();
+        set.add(cb);
+        windowListeners.set(type, set);
+      },
+      removeEventListener: (type: string, cb: () => void) => {
+        windowListeners.get(type)?.delete(cb);
+      },
+    };
+    const fireNavigation = (): void => {
+      for (const cb of windowListeners.get('hashchange') ?? []) cb();
+    };
+
+    const rejectDownloads: Array<(error: Error) => void> = [];
+    const hanging = installMockFetch(
+      () =>
+        new Promise<Response>((_resolve, reject) => {
+          rejectDownloads.push(reject);
+        })
+    );
+    t.after(hanging.restore);
+
+    // A second concurrent refresh shares the one in-flight download pair.
+    const first = refreshAiSlopList();
+    await refreshAiSlopList();
+    assert.equal(hanging.urls.length, 2);
+    for (const reject of rejectDownloads) reject(new Error('offline'));
+    await first;
+
+    assert.equal(getAiSlopSeverity({ handles: ['retryblock'], channelIds: [] }), null);
+    assert.ok((windowListeners.get('hashchange')?.size ?? 0) >= 1);
+
+    // Navigations that still fail keep the single retry armed.
+    hanging.restore();
+    const failing = installMockFetch(() => {
+      throw new Error('offline');
+    });
+    t.after(failing.restore);
+    fireNavigation();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(failing.urls.length, 2);
+    assert.equal(getAiSlopSeverity({ handles: ['retryblock'], channelIds: [] }), null);
+
+    // Resetting disarms the armed retry; a fresh failed refresh re-arms it.
+    resetAiSlopListsForTests();
+    await refreshAiSlopList();
+    assert.equal(failing.urls.length, 4);
+
+    // The next navigation retries; downloads now succeed and lists land.
+    failing.restore();
+    const succeeding = installMockFetch((url) =>
+      makeResponse({ body: url === AI_SLOP_BLOCKLIST_URL ? '@retryblock\n' : '@retrywarn\n' })
+    );
+    t.after(succeeding.restore);
+    fireNavigation();
+    await new Promise((r) => setTimeout(r, 10));
+
+    assert.equal(succeeding.urls.length, 2);
+    assert.equal(getAiSlopSeverity({ handles: ['retryblock'], channelIds: [] }), 'block');
+
+    // Loaded lists disarm the retry: further navigations fetch nothing.
+    fireNavigation();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.equal(succeeding.urls.length, 2);
   });
 
   test('does nothing without fetch', async (t) => {
