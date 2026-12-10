@@ -428,7 +428,7 @@ const ACTION_HANDLERS: Record<CustomActionName, ActionHandler> = {
         .then(() => {
           showToast('Feedback', t('toasts.feedbackSent'));
         })
-        .catch((err) => console.error('Failed to send feedback:', err));
+        .catch((err) => console.error('[ResolveCommand] Failed to send feedback:', err));
     }
   },
 };
@@ -487,6 +487,6 @@ async function markFeedback(
       'tt-feedback-reasons'
     );
   } catch (err) {
-    console.error('Failed to mark feedback:', err);
+    console.error('[ResolveCommand] Failed to mark feedback:', err);
   }
 }

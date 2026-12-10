@@ -382,8 +382,10 @@ function stripPlayerNoise(target: Record<string, unknown>): void {
   }
 }
 
-/** Stages slower than one frame (16ms) are worth a look: the warning names
- * the stage so a slow transform can be found in production logs. */
+/** Stages slower than one frame (16ms) are worth a look in DevTools: the
+ * info log names the stage so a slow transform can be found while profiling.
+ * Info level (not warn) keeps it off the TV logcat, where gold builds only
+ * surface warn/error and a slow-but-successful stage is not a failure. */
 const SLOW_STAGE_MS = 16;
 
 /** Runs one transform stage, logging (with the stage name) and continuing on
@@ -399,7 +401,7 @@ function runStage(name: string, fn: () => void): void {
   } finally {
     if (canTime) {
       const elapsed = performance.now() - start;
-      if (elapsed >= SLOW_STAGE_MS) console.warn(`[InnertubeInterceptor] Stage ${name} took ${elapsed.toFixed(1)}ms`);
+      if (elapsed >= SLOW_STAGE_MS) console.info(`[InnertubeInterceptor] Stage ${name} took ${elapsed.toFixed(1)}ms`);
     }
   }
 }
