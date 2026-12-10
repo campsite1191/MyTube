@@ -5,7 +5,7 @@
       "ignoreDependencies": ["@biomejs/biome", "fast-check"]
     },
     ".": {
-      "entry": ["tests/**/*.test.ts"],
+      "entry": ["tests/**/*.test.ts", "scripts/browser-smoke.mjs"],
       "project": ["tests/**/*.ts"],
       "ignoreDependencies": ["fast-check"]
     }
