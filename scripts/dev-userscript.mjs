@@ -43,4 +43,4 @@ createServer(async (req, res) => {
     return res.end(await readFile(OUT));
   }
   res.writeHead(404, headers).end();
-}).listen(PORT, () => console.log(`Install: http://localhost:${PORT}/loader.user.js`));
+}).listen(PORT, '127.0.0.1', () => console.log(`Install: http://localhost:${PORT}/loader.user.js`));
