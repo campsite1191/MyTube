@@ -107,7 +107,11 @@ export function readActiveQualityLabel(
 }
 
 const VIDEO_CODEC_PREFIXES = [
+  ['dvh1', 'DV'],
+  ['dvhe', 'DV'],
   ['av01', 'AV1'],
+  ['hev1', 'HEVC'],
+  ['hvc1', 'HEVC'],
   ['vp9', 'VP9'],
   ['vp09', 'VP9'],
   ['avc1', 'H.264'],

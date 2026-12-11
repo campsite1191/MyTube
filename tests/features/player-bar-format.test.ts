@@ -92,6 +92,22 @@ describe('player-bar-format helpers', () => {
       video: 'H.264',
       audio: 'E-AC-3',
     });
+    assert.deepEqual(parseVideoStatsCodecs({ codecs: 'dvh1.05.1 (846) / ec-3 (251)' }), {
+      video: 'DV',
+      audio: 'E-AC-3',
+    });
+    assert.deepEqual(parseVideoStatsCodecs({ codecs: 'dvhe.05.1 (847) / ac-3 (140)' }), {
+      video: 'DV',
+      audio: 'AC-3',
+    });
+    assert.deepEqual(parseVideoStatsCodecs({ codecs: 'hev1.1.6.L150.B0 (371) / mp4a.40.2 (140)' }), {
+      video: 'HEVC',
+      audio: 'AAC',
+    });
+    assert.deepEqual(parseVideoStatsCodecs({ codecs: 'hvc1.1.6.L150.B0 (372) / mp4a.40.2 (140)' }), {
+      video: 'HEVC',
+      audio: 'AAC',
+    });
     assert.deepEqual(parseVideoStatsCodecs({ codecs: 'avc1.640033 (137) / ac-3 (140)' }), {
       video: 'H.264',
       audio: 'AC-3',
