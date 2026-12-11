@@ -32,6 +32,51 @@ describe('diagReport', () => {
       throw new Error('no fetch');
     };
     assert.doesNotThrow(() => diagReport('kind3', null));
+
+    // Undefined data stringifies to the literal fallback label.
+    globals['fetch'] = async () => new Response('ok');
+    diagReport('undef', undefined);
+  });
+
+  test('renders reports into a capped on-screen overlay and survives circular data', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['fetch', 'document']);
+    globals['fetch'] = async () => new Response('ok');
+
+    const el = { id: '', style: { cssText: '' }, textContent: '' };
+    globals['document'] = {
+      getElementById: (id: string) => (el.id === id ? el : null),
+      createElement: () => el,
+      documentElement: {
+        appendChild: (child: { id: string }) => {
+          el.id = child.id;
+        },
+      },
+    };
+
+    diagReport('first', { a: 1 });
+    assert.equal(el.id, 'tt-diag');
+    assert.match(el.textContent, /first: \{"a":1\}/);
+
+    for (let i = 0; i < 7; i++) diagReport(`k${i}`, i);
+    const lines = el.textContent.split('\n');
+    assert.equal(lines.length, 6);
+    assert.match(lines[5] ?? '', /k6: 6/);
+
+    const circular: Record<string, unknown> = {};
+    circular['self'] = circular;
+    assert.doesNotThrow(() => diagReport('circ', circular));
+    assert.match(el.textContent, /circ: \(unserializable\)/);
+
+    // A document whose accessors throw must not propagate into callers.
+    globals['document'] = {
+      getElementById: () => {
+        throw new Error('nope');
+      },
+      createElement: () => el,
+      documentElement: { appendChild: () => {} },
+    };
+    assert.doesNotThrow(() => diagReport('boom', { x: 1 }));
   });
 });
 

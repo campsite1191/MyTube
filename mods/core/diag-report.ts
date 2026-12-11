@@ -1,14 +1,45 @@
 /**
- * TEMPORARY diagnostic reporter: POSTs JSON to a laptop-side listener so
- * TV-side state (payload shapes, identity extraction, prompt delivery) is
- * visible during development — gold logcat does not surface page console
- * output. Remove this module and its call sites once the diagnostics they
- * feed are resolved.
+ * TEMPORARY diagnostic reporter: surfaces JSON state inside the page itself
+ * (a small overlay readable from TV screenshots) and also POSTs it to a
+ * laptop-side listener when the network allows. Gold logcat does not
+ * surface page console output, and HTTPS pages cannot fetch plain-HTTP
+ * endpoints (mixed content), so the overlay is the reliable channel.
+ * Remove this module and its call sites once the diagnostics they feed are
+ * resolved.
  */
 const DIAG_URL = 'http://192.168.1.132:8797/diag';
+const DIAG_EL_ID = 'tt-diag';
+const MAX_DIAG_LINES = 6;
+const diagLines: string[] = [];
+
+function renderDiagOverlay(line: string): void {
+  try {
+    if (typeof document === 'undefined') return;
+    diagLines.push(line);
+    if (diagLines.length > MAX_DIAG_LINES) diagLines.shift();
+    let el = document.getElementById(DIAG_EL_ID);
+    if (!el) {
+      el = document.createElement('div');
+      el.id = DIAG_EL_ID;
+      el.style.cssText =
+        'position:fixed;left:8px;bottom:8px;z-index:2147483647;pointer-events:none;max-width:1200px;' +
+        'background:rgba(0,0,0,0.75);color:#ff0;font:12px monospace;white-space:pre-wrap;padding:4px 8px;';
+      document.documentElement.appendChild(el);
+    }
+    el.textContent = diagLines.join('\n');
+  } catch {
+    // Diagnostics must never break the transport they observe (partial
+    // document implementations may lack getElementById/appendChild).
+  }
+}
 
 /** Fire-and-forget diagnostic report; failures are silent by design. */
 export function diagReport(kind: string, data: unknown): void {
+  try {
+    renderDiagOverlay(`${kind}: ${JSON.stringify(data)?.slice(0, 1200) ?? 'undefined'}`);
+  } catch {
+    renderDiagOverlay(`${kind}: (unserializable)`);
+  }
   try {
     void fetch(DIAG_URL, {
       method: 'POST',
