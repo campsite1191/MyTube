@@ -105,6 +105,10 @@ describe(PATCH_NAME, () => {
       true
     );
     assert.equal(hasRemovedLineContaining(buildGn, '"//components/crash/android:java"'), true);
+    assert.equal(
+      hasRemovedLineContaining(buildGn, '"//third_party/android_deps:google_play_services_ads_identifier_java"'),
+      true
+    );
     assert.equal(hasAddedLineContaining(buildGn, 'loadable_modules'), false);
   });
 

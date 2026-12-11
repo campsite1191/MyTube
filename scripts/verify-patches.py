@@ -137,6 +137,10 @@ def verify_patches(cobalt_ref: str) -> None:
             "chrome_crashpad_handler_named_as_so" not in build_gn,
             'expected: "chrome_crashpad_handler_named_as_so" not in build_gn',
         )
+        require(
+            "google_play_services_ads_identifier_java" not in build_gn,
+            'expected: "google_play_services_ads_identifier_java" not in build_gn',
+        )
         require("if (android_ndk_api_level >= 26) {" in build_gn, 'expected: "if (android_ndk_api_level >= 26) {" in build_gn')
         require('libs = [ "aaudio" ]' in build_gn, 'expected: \'libs = [ "aaudio" ]\' in build_gn')
 
@@ -286,7 +290,7 @@ def verify_patches(cobalt_ref: str) -> None:
             .lstrip()
         )
         root = ET.fromstring(rendered)
-        ns = {"android": "http://schemas.android.com/apk/res/android"}
+        ns = {"android": "http://schemas.android.com/apk/res/android", "tools": "http://schemas.android.com/tools"}
         app = root.find("application")
         if app is None:
             # An explicit branch rather than require(): it narrows the type for
@@ -297,10 +301,20 @@ def verify_patches(cobalt_ref: str) -> None:
         require(app.attrib.get(f"{{{ns['android']}}}extractNativeLibs") == "false", 'expected: app.attrib.get(f"{{{ns[\'android\']}}}extractNativeLibs") == "false"')
         require(app.attrib.get(f"{{{ns['android']}}}usesCleartextTraffic") == "false", 'expected: app.attrib.get(f"{{{ns[\'android\']}}}usesCleartextTraffic") == "false"')
 
+        # tools:node="remove" entries are merger instructions, not requests.
         perms = {
             el.attrib.get(f"{{{ns['android']}}}name")
             for el in root.findall("uses-permission")
+            if el.attrib.get(f"{{{ns['tools']}}}node") != "remove"
         }
+        require(
+            any(
+                el.attrib.get(f"{{{ns['android']}}}name") == "com.google.android.gms.permission.AD_ID"
+                and el.attrib.get(f"{{{ns['tools']}}}node") == "remove"
+                for el in root.findall("uses-permission")
+            ),
+            'expected: AD_ID uses-permission carries tools:node="remove"',
+        )
         banned_perms = {
             "android.permission.CAMERA",
             "android.permission.ACCESS_COARSE_LOCATION",

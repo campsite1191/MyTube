@@ -19,7 +19,14 @@ index c0ea98a..a92835d 100644
      variables += [ "debuggable=false" ]
    } else {
      variables += [ "debuggable=true" ]
-@@ -358,8 +358,14 @@ android_library("cobalt_apk_java") {
+@@ -176,6 +176,5 @@ android_library("cobalt_main_java") {
+     "//cobalt/shell/android:cobalt_shell_java_resources",
+     "//third_party/android_deps:com_google_code_findbugs_jsr305_java",
+-    "//third_party/android_deps:google_play_services_ads_identifier_java",
+     "//third_party/android_deps:google_play_services_basement_java",
+     "//third_party/androidx:androidx_annotation_annotation_java",
+     "//third_party/androidx:androidx_core_core_java",
+@@ -358,8 +357,14 @@ android_library("cobalt_apk_java") {
  
  android_assets("coat_assets") {
    sources = [ "apk/app/src/app/assets/web/cobalt_logo_1024.png" ]
@@ -36,7 +43,7 @@ index c0ea98a..a92835d 100644
    disable_compression = true
    deps = [
      "//starboard/content/fonts:copy_font_data",
-@@ -415,6 +421,14 @@ shared_library_with_jni("libchrobalt") {
+@@ -415,6 +420,14 @@ shared_library_with_jni("libchrobalt") {
      ]
    }
    sources = [ "cobalt_library_loader.cc" ]
@@ -51,7 +58,7 @@ index c0ea98a..a92835d 100644
    configs -= [ "//build/config/android:hide_all_but_jni_onload" ]
    configs += [ "//build/config/android:hide_all_but_jni" ]
    if (is_official_build) {
-@@ -431,18 +445,19 @@ android_apk("cobalt_apk") {
+@@ -431,18 +444,19 @@ android_apk("cobalt_apk") {
      ":coat_assets",
      ":cobalt_apk_java",
 -    "//components/crash/android:java",

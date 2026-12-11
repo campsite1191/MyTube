@@ -29,6 +29,14 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(manifest, 'android:allowBackup="false"'), true);
     assert.equal(hasAddedLineContaining(manifest, 'android:extractNativeLibs="false"'), true);
     assert.equal(hasAddedLineContaining(manifest, 'android:usesCleartextTraffic="false"'), true);
+    // The GMS ads library re-adds AD_ID at merge time; remove it explicitly.
+    assert.equal(
+      hasAddedLineContaining(
+        manifest,
+        '<uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />'
+      ),
+      true
+    );
     assert.equal(
       hasAddedLineContaining(manifest, 'android:label="{% block application_label %}MyTube{% endblock %}">'),
       true
