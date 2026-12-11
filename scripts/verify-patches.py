@@ -484,9 +484,10 @@ def verify_patches(cobalt_ref: str) -> None:
             in switch_defaults_src, 'expected: "media::kAllowClearDolbyVisionInMseWhenPlatformEncryptedDvEnabled.name"\n            in switch_defaults_src')
 
         # Domain 08: Starboard & media (+ exclusions)
-        # TEMPORARY diagnostic (remove once the -202 host is identified):
-        # name the failing host in the TLS handshake error log, since the
-        # shell BrowserMainParts never starts a NetLog from the switches.
+        # Permanent diagnostic: name the failing host in the TLS handshake
+        # error log (error-path only, zero cost when handshakes succeed), so
+        # cert-verification failures are identifiable from logcat alone —
+        # the shell BrowserMainParts never starts a NetLog from switches.
         ssl_src = read_text(tmpdir, "net/socket/ssl_client_socket_impl.cc")
         require('", host " << host_and_port_.ToString()' in ssl_src, 'expected: \'", host " << host_and_port_.ToString()\' in ssl_src')
         # AAudio pull sink is the default NDK audio mode (MySpecs D1, decided Dec 3, 2026).

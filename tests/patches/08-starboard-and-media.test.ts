@@ -179,11 +179,12 @@ describe(PATCH_NAME, () => {
     );
   });
 
-  test('[CP-08-11] names the failing host in the TLS handshake error log (temporary -202 diagnostic)', () => {
+  test('[CP-08-11] names the failing host in the TLS handshake error log', () => {
     // The shell BrowserMainParts never starts a NetLog from the
-    // --net-log-capture switches, so patch the one log line that already
-    // fires on every -202 to include the host. Remove with the
-    // ssl_client_socket_impl.cc hunk once the failing host is identified.
+    // --net-log-capture switches, so the one log line that already fires on
+    // every -202 also names the host. Kept permanently (user call): it only
+    // runs on the handshake-error path and makes cert failures diagnosable
+    // from logcat alone.
     const patch = loadPatch(PATCH_NAME);
     const ssl = getFileDiff(patch, 'net/socket/ssl_client_socket_impl.cc');
     assert.equal(hasAddedLineContaining(ssl, '", host " << host_and_port_.ToString();'), true);
