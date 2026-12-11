@@ -94,7 +94,8 @@ describe(PATCH_NAME, () => {
   test('[CP-01-11] drops the Crashpad handler .so and its packaging entry from the APK', () => {
     const buildGn = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/android/BUILD.gn');
     // Crashpad is never initialized (patch 02), so the handler was a packaged
-    // executable nothing launches.
+    // executable nothing launches, and the unreferenced crash Java classes
+    // stay unpackaged too.
     assert.equal(
       hasRemovedLineContaining(buildGn, 'loadable_modules = [ "$root_out_dir/libchrome_crashpad_handler.so" ]'),
       true
@@ -103,6 +104,7 @@ describe(PATCH_NAME, () => {
       hasRemovedLineContaining(buildGn, '"//components/crash/core/app:chrome_crashpad_handler_named_as_so"'),
       true
     );
+    assert.equal(hasRemovedLineContaining(buildGn, '"//components/crash/android:java"'), true);
     assert.equal(hasAddedLineContaining(buildGn, 'loadable_modules'), false);
   });
 

@@ -54,7 +54,7 @@ index c0ea98a..a92835d 100644
 @@ -431,18 +445,19 @@ android_apk("cobalt_apk") {
      ":coat_assets",
      ":cobalt_apk_java",
-     "//components/crash/android:java",
+-    "//components/crash/android:java",
 -    "//components/crash/core/app:chrome_crashpad_handler_named_as_so",
      "//components/metrics:metrics_java",
    ]
@@ -65,7 +65,8 @@ index c0ea98a..a92835d 100644
 -  loadable_modules = [ "$root_out_dir/libchrome_crashpad_handler.so" ]
 +  # MyTube: no libchrome_crashpad_handler.so. Crashpad is never initialized
 +  # (see cobalt/app/cobalt_main_delegate.cc), so the handler was a packaged
-+  # executable nothing launches.
++  # executable nothing launches. The crash Java classes are likewise
++  # unreferenced by Cobalt's Java sources, so they stay unpackaged too.
  
    shared_libraries = [ ":libchrobalt" ]
    srcjar_deps = [ ":libchrobalt__jni_registration" ]
