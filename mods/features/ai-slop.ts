@@ -100,13 +100,21 @@ const EMPTY_IDENTITY: ChannelIdentity = { handles: [], channelIds: [] };
  * Channel id (`UC...`) to handle, learned from payloads carrying both. The
  * lists are handle-only and a home tile has no handle anywhere, so this map
  * is what lets a home tile match at all. It grows with the channels the page
- * has already shown — a session's feeds, not time — at ~70 bytes a pair.
+ * has already shown — a session's feeds, not time — at ~70 bytes a pair, and
+ * is cleared wholesale once it reaches the cap below so a long-lived TV
+ * session cannot grow it without bound.
  */
 const channelHandleById = new Map<string, string>();
 
+const MAX_LEARNED_CHANNEL_HANDLES = 1024;
+
 /** Records one id/handle pair, skipping a rewrite of the pair already known. */
 function rememberChannelHandle(channelId: string, handle: string): void {
-  if (channelHandleById.get(channelId) !== handle) channelHandleById.set(channelId, handle);
+  if (channelHandleById.get(channelId) === handle) return;
+  // Dropping the whole cache on overflow only loses learned matches until
+  // related shelves re-teach them.
+  if (channelHandleById.size >= MAX_LEARNED_CHANNEL_HANDLES) channelHandleById.clear();
+  channelHandleById.set(channelId, handle);
 }
 
 /**

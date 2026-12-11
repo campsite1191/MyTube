@@ -230,6 +230,26 @@ describe('severity matching', () => {
     extractChannelIdentity(makeTile({ browseEndpoint: { browseId: channelId('idonlychannel') } }));
     assert.equal(getAiSlopSeverity({ handles: [], channelIds: [channelId('idonlychannel')] }), null);
   });
+
+  test('bounds the learned channel-handle map by clearing it at the cap', async () => {
+    await seedLists('@Cap0000\n', '');
+    // Fixed-width indexes: zero-padding variable-length names would collide
+    // (cap1/cap10/cap100 pad to the same channel id).
+    const channelId = (index: number): string => `UC${`cap${String(index).padStart(4, '0')}`.padEnd(22, '0')}`;
+    const learn = (index: number): void => {
+      extractChannelIdentity(
+        makeTile({
+          browseEndpoint: { browseId: channelId(index), canonicalBaseUrl: `/@Cap${String(index).padStart(4, '0')}` },
+        })
+      );
+    };
+    learn(0);
+    assert.equal(getAiSlopSeverity({ handles: [], channelIds: [channelId(0)] }), 'block');
+    // The 1025th distinct pair crosses the 1024 cap and clears the cache, so
+    // the first learned pair no longer resolves.
+    for (let index = 1; index <= 1024; index++) learn(index);
+    assert.equal(getAiSlopSeverity({ handles: [], channelIds: [channelId(0)] }), null);
+  });
 });
 
 describe('refresh', () => {
