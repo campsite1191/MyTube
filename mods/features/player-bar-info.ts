@@ -126,12 +126,14 @@ function resolveRemainingAttrTarget(elapsedEl: HTMLElement): {
 export const installPlayerBarInfo = createInstaller(
   () => {
     injectCss(`
-      /* Appended remaining/duration text inherits the host label's own tone
-       * (YouTube's 70% white left, #aaa right): the bottom bar sits on
-       * Kabuki's chrome gradient, so native tones stay readable there.
-       * Unlike the floating always-on clock (ui/clock.ts), which sits over
-       * arbitrary bright frames with no scrim and stays 100% white, the bar
-       * needs no luminance lift of its own. */
+      /* Player-bar time at 90% white: YouTube's native 70% white (left) /
+       * #aaa (right) is too dim over bright frames, while 100% white glares
+       * in a dark room. Appended remaining/duration text inherits the host
+       * label's tone. (The floating always-on clock in ui/clock.ts stays
+       * 100% white: it has no chrome scrim behind it.) */
+      ytlr-progress-bar :is([idomkey="elapsedTime"], [idomkey="duration"]) {
+        color: rgba(255, 255, 255, 0.9) !important;
+      }
       ytlr-progress-bar
         :is(
           [idomkey="elapsedTime"],
@@ -141,9 +143,11 @@ export const installPlayerBarInfo = createInstaller(
           [idomkey="elapsed"]
         )[data-tt-remaining]::after {
         content: ' • ' attr(data-tt-remaining);
+        color: inherit;
       }
       ytlr-progress-bar [idomkey="marker-title"][data-tt-remaining]::before {
         content: attr(data-tt-remaining) ' • ';
+        color: inherit;
       }
     `);
 
