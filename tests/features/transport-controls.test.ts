@@ -344,6 +344,20 @@ describe('transport-controls', () => {
     };
     globals['document'] = {
       querySelectorAll: (sel: string) => (sel.includes('aria-label') ? [skipEl, nextEl] : [skipEl, otherEl, nullKeyEl]),
+      querySelector: () => ({
+        children: [
+          {
+            tagName: 'BUTTON',
+            getAttribute: (k: string) => (k === 'class' ? 'kidcls' : null),
+            innerHTML: '<svg>SKIP_NEXT icon</svg>',
+          },
+          {
+            tagName: 'DIV',
+            getAttribute: () => null,
+            innerHTML: undefined,
+          },
+        ],
+      }),
     };
 
     transformTransportControls({
@@ -370,5 +384,19 @@ describe('transport-controls', () => {
     assert.match(queueBody, /PL123/);
     const domBody = bodies.find((b) => b.includes('"transport-dom"')) ?? '';
     assert.match(domBody, /skipNext/);
+    assert.match(domBody, /SKIP_NEXT icon/);
+
+    // Without a transport container in the DOM, the report carries null.
+    const before = bodies.length;
+    (globals['document'] as { querySelector: () => null }).querySelector = () => null;
+    transformTransportControls({
+      transportControls: { transportControlsRenderer: { promotedActions: [] } },
+    });
+    const deadline2 = Date.now() + 3000;
+    while (!bodies.slice(before).some((b) => b.includes('"transport-dom"')) && Date.now() < deadline2) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    const laterDom = bodies.slice(before).find((b) => b.includes('"transport-dom"')) ?? '';
+    assert.match(laterDom, /"containerKids":null/);
   });
 });

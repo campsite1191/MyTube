@@ -307,6 +307,28 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
     });
   }
 
+  // Ad pixels load via <img src> (new Image().src = beacon), bypassing
+  // fetch/XHR entirely: swallow ad-beacon assignments at the IDL setter so
+  // the pixel never loads. setAttribute('src') bypasses the setter and is
+  // out of scope (the GPT pixel path uses the property).
+  if (typeof HTMLImageElement !== 'undefined') {
+    const imgProto = HTMLImageElement.prototype;
+    const srcDesc = Object.getOwnPropertyDescriptor(imgProto, 'src');
+    if (srcDesc?.set) {
+      const origSrcSet = srcDesc.set;
+      const patchedSrcSet = function (this: HTMLImageElement, value: string): void {
+        if (isAdBeaconUrl(value)) return;
+        origSrcSet.call(this, value);
+      };
+      Object.defineProperty(imgProto, 'src', { ...srcDesc, configurable: true, set: patchedSrcSet });
+      stack.defer(() => {
+        if (Object.getOwnPropertyDescriptor(imgProto, 'src')?.set === patchedSrcSet) {
+          Object.defineProperty(imgProto, 'src', srcDesc);
+        }
+      });
+    }
+  }
+
   // 4. Sync feature flags & _yttv-scoped JSON.parse once YouTube TV runtime initializes.
   stack.defer(restoreYttvJsonParsers);
   // Deferred last so dispose (LIFO) unsubscribes first: once uninstalled,

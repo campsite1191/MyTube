@@ -370,17 +370,19 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
   }
 
   // TEMPORARY diagnostic (remove once badge delivery is confirmed on TV):
-  // lockup form + extracted identity + severity/jection is otherwise
-  // invisible — Shorts-form lockups cannot badge by design, and UC-only
-  // lockups depend on the learned handle map above.
+  // channel lockups (pair learning) and any matched tile — SHORT flood
+  // muted so the interesting lines survive the overlay cap.
   if ('lockupViewModel' in target || 'shortsLockupViewModel' in target) {
-    diagReport('aislop', {
-      keys: Object.keys(target),
-      contentType: (target['lockupViewModel'] as Record<string, unknown> | undefined)?.['contentType'],
-      identity,
-      severity,
-      injected,
-    });
+    const lockupType = (target['lockupViewModel'] as Record<string, unknown> | undefined)?.['contentType'];
+    if (severity || (typeof lockupType === 'string' && lockupType.includes('CHANNEL'))) {
+      diagReport('aislop', {
+        keys: Object.keys(target),
+        contentType: lockupType,
+        identity,
+        severity,
+        injected,
+      });
+    }
   }
 
   if (!severity || !injected) return null;
@@ -391,6 +393,16 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
 /** Badges every listed item in a feed batch (called from the response transform). */
 export function applyAiSlopBadgesToItems(items: FeedItem[]): void {
   if (!Array.isArray(items)) return;
+  // First pass: channel lockups teach id↔handle pairs, so UC-only video
+  // tiles later in the same batch can match regardless of payload order.
+  for (const item of items) {
+    const target = unwrapFeedItem(item);
+    const lockup = isRecord(target?.['lockupViewModel']) ? target['lockupViewModel'] : null;
+    const contentType = lockup?.['contentType'];
+    if (typeof contentType === 'string' && contentType.includes('CHANNEL')) {
+      extractChannelIdentity(item);
+    }
+  }
   for (const item of items) {
     applyAiSlopBadge(item);
   }

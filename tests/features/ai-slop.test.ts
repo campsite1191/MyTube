@@ -319,6 +319,47 @@ describe('severity matching', () => {
     assert.equal(getAiSlopSeverity({ handles: [], channelIds: [shortId] }), null);
   });
 
+  test('batch learning badges UC-only tiles that precede their channel lockup', async () => {
+    await seedLists('@Blocked');
+    const pairId = `UC${'reversepairchan'.padEnd(22, '0')}`;
+    const overlays: Array<Record<string, unknown>> = [];
+    const videoTile: FeedItem = {
+      lockupViewModel: {
+        contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+        contentId: 'vid000000008',
+        contentImage: { thumbnailViewModel: { overlays } },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: pairId } } } },
+        },
+      },
+    };
+    const channelLockup = {
+      lockupViewModel: {
+        contentType: 'LOCKUP_CONTENT_TYPE_CHANNEL',
+        contentId: pairId,
+        metadata: {
+          lockupMetadataViewModel: {
+            metadata: {
+              contentMetadataViewModel: {
+                metadataRows: [{ metadataParts: [{ text: { content: '@Blocked' } }] }],
+              },
+            },
+          },
+        },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: pairId } } } },
+        },
+      },
+    } as unknown as FeedItem;
+
+    // Video tile first: the two-pass batch learner must still badge it.
+    applyAiSlopBadgesToItems([videoTile, channelLockup]);
+    assert.equal(overlays.length, 1);
+    assert.deepEqual(overlays[0], {
+      thumbnailOverlayBadgeView: { thumbnailBadges: [{ text: 'AI', badgeStyle: 'BADGE_STYLE_TYPE_SIMPLE' }] },
+    });
+  });
+
   test('bounds the learned channel-handle map by clearing it at the cap', async () => {
     await seedLists('@Cap0000\n', '');
     // Fixed-width indexes: zero-padding variable-length names would collide
@@ -680,6 +721,31 @@ describe('badge injection', () => {
           onTap: { innertubeCommand: { browseEndpoint: { canonicalBaseUrl: '/@Blocked' } } },
         },
       }),
+      null
+    );
+    // Unlisted shorts lockup: no lockupViewModel type and no severity.
+    assert.equal(
+      applyAiSlopBadge({
+        shortsLockupViewModel: {
+          overlayMetadata: {},
+          onTap: { innertubeCommand: { browseEndpoint: { canonicalBaseUrl: '/@Someone' } } },
+        },
+      }),
+      null
+    );
+    // Unlisted SHORT lockupViewModel tile: string type without CHANNEL.
+    assert.equal(
+      applyAiSlopBadge({
+        lockupViewModel: {
+          contentType: 'LOCKUP_CONTENT_TYPE_SHORT',
+          contentId: 'vid000000009',
+          rendererContext: {
+            commandContext: {
+              onTap: { innertubeCommand: { browseEndpoint: { canonicalBaseUrl: '/@Someone' } } },
+            },
+          },
+        },
+      } as unknown as FeedItem),
       null
     );
   });

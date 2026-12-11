@@ -598,4 +598,46 @@ describe('innertube-interceptor ad-beacon blocking', () => {
     assert.equal(beaconCalls[beaconCalls.length - 1], 'https://www.youtube.com/after-restore');
     assert.equal(MockXhr.prototype.open.length >= 0, true);
   });
+
+  test('swallows ad-beacon img src assignments and restores the setter', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'XMLHttpRequest', 'HTMLImageElement']);
+
+    class FakeImg {
+      #src = '';
+      get src(): string {
+        return this.#src;
+      }
+      set src(value: string) {
+        this.#src = value;
+      }
+    }
+    const origFetchFn = async () => new Response('ok', { status: 200 });
+    globals['window'] = { fetch: origFetchFn, addEventListener: () => {}, removeEventListener: () => {} };
+    globals['XMLHttpRequest'] = class {
+      open(): void {}
+      send(): void {}
+    };
+    globals['HTMLImageElement'] = FakeImg;
+
+    const restore = installInnertubeInterceptor((payload) => payload);
+    const img = new FakeImg();
+    img.src = 'https://static.doubleclick.net/pixel.gif';
+    assert.equal(img.src, '', 'ad pixel assignment is swallowed');
+    img.src = 'https://i.ytimg.com/vi/x/hqdefault.jpg';
+    assert.equal(img.src, 'https://i.ytimg.com/vi/x/hqdefault.jpg');
+    restore();
+
+    // Setter restored: ad assignments go through again after uninstall.
+    const descAfter = Object.getOwnPropertyDescriptor(FakeImg.prototype, 'src');
+    assert.equal(typeof descAfter?.set, 'function');
+    img.src = 'https://static.doubleclick.net/after.gif';
+    assert.equal(img.src, 'https://static.doubleclick.net/after.gif');
+
+    // An HTMLImageElement without a src descriptor is skipped cleanly.
+    class BareImg {}
+    globals['HTMLImageElement'] = BareImg;
+    const restoreBare = installInnertubeInterceptor((payload) => payload);
+    restoreBare();
+  });
 });

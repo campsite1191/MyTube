@@ -186,7 +186,18 @@ export function transformTransportControls(r: Record<string, unknown>): void {
         cls: el.getAttribute('class'),
         parentKey: el.parentElement?.getAttribute('idomkey') ?? null,
       }));
-      diagReport('transport-dom', { skipIdomkeys: skipEls, nextLabelled: nextEls });
+      const container = document.querySelector('[idomkey="transport-controls"]');
+      const containerKids = container
+        ? Array.from(container.children).map((el) => ({
+            tag: el.tagName,
+            key: el.getAttribute('idomkey'),
+            aria: el.getAttribute('aria-label'),
+            title: el.getAttribute('title'),
+            cls: (el.getAttribute('class') ?? '').slice(0, 40),
+            html: (el.innerHTML ?? '').slice(0, 120),
+          }))
+        : null;
+      diagReport('transport-dom', { skipIdomkeys: skipEls, nextLabelled: nextEls, containerKids });
     }, 600);
   }
 
