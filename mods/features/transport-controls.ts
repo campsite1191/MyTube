@@ -169,6 +169,26 @@ export function transformTransportControls(r: Record<string, unknown>): void {
     skipPaths: findKeyPaths(r, /skipnext|skip_next|PLAYER_PLAY_NEXT|PLAYER_PLAY_PREVIOUS/i),
   });
   for (const tcRenderer of renderers) diagReport('transport-renderer', tcRenderer);
+  diagReport('transport-queue', r['queueContextParams'] ?? null);
+  if (typeof document !== 'undefined') {
+    setTimeout(() => {
+      if (typeof document === 'undefined') return;
+      const skipEls = Array.from(document.querySelectorAll('[idomkey]'))
+        .filter((el) => /skip/i.test(el.getAttribute('idomkey') ?? ''))
+        .map((el) => ({
+          tag: el.tagName,
+          key: el.getAttribute('idomkey'),
+          display: getComputedStyle(el).display,
+          text: (el.textContent ?? '').trim().slice(0, 30),
+        }));
+      const nextEls = Array.from(document.querySelectorAll('[aria-label="Next"]')).map((el) => ({
+        tag: el.tagName,
+        cls: el.getAttribute('class'),
+        parentKey: el.parentElement?.getAttribute('idomkey') ?? null,
+      }));
+      diagReport('transport-dom', { skipIdomkeys: skipEls, nextLabelled: nextEls });
+    }, 600);
+  }
 
   if (renderers.length === 0) return;
 

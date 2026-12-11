@@ -37,6 +37,7 @@ const BADGE_LABELS: Record<AiSlopSeverity, string> = { block: 'AI', warn: 'AI?' 
 const BADGE_STYLE = 'BADGE_STYLE_TYPE_SIMPLE';
 const CHANNEL_ID_RE = /^UC[A-Za-z0-9_-]{22}$/;
 const HANDLE_PATH_RE = /\/@([^/?#]+)/;
+const HANDLE_TEXT_RE = /^@([A-Za-z0-9_.-]+)$/;
 const CHANNEL_PATH_RE = /\/channel\/(UC[A-Za-z0-9_-]{22})(?:[/?#]|$)/;
 // 14, not 10: a TV lockup's channel endpoint sits ~11 levels deep
 // (metadata → lockupMetadataViewModel → metadata → contentMetadataViewModel
@@ -124,12 +125,14 @@ function rememberChannelHandle(channelId: string, handle: string): void {
 
 /**
  * Collects the channel handles and ids a feed item references (channel links,
- * menu commands, browse endpoints), walking at most 10 levels deep. Non-media
- * entries (shelves, headers) return an empty identity: their children are
- * processed individually and a shelf aggregates many channels.
+ * menu commands, browse endpoints), walking at most MAX_IDENTITY_DEPTH levels
+ * deep. Non-media entries (shelves, headers) collect no identity: their
+ * children are processed individually and a shelf aggregates many channels.
  *
  * Also records each id seen next to its own handle (`channelHandleById`), so a
  * later item carrying only the id — what the home feed sends — can match.
+ * Channel lockups additionally pair their browse id with the "@handle" text
+ * run (TV payloads keep those in separate nodes).
  */
 export function extractChannelIdentity(item: FeedItem | null | undefined): ChannelIdentity {
   const target = unwrapFeedItem(item);
@@ -140,6 +143,14 @@ export function extractChannelIdentity(item: FeedItem | null | undefined): Chann
   // both, and its video tiles (same response, processed after it) may carry
   // only the channel id.
   const isMediaCard = isDirectMediaCard(target);
+  // Channel lockups teach the id↔handle pair even when the two never share a
+  // node: TV payloads put the browse id in the tap endpoint and the
+  // "@handle" as a plain metadata text run elsewhere in the lockup.
+  const lockupRecord = isRecord(target['lockupViewModel']) ? target['lockupViewModel'] : null;
+  const isChannelLockup =
+    typeof lockupRecord?.['contentType'] === 'string' && lockupRecord['contentType'].includes('CHANNEL');
+  let pairChannelId: string | null = null;
+  let pairHandle: string | null = null;
 
   const handles = new Set<string>();
   const channelIds = new Set<string>();
@@ -153,6 +164,7 @@ export function extractChannelIdentity(item: FeedItem | null | undefined): Chann
     const record = node as Record<string, unknown>;
     const ownChannelId = normalizeChannelId(record['browseId']);
     if (ownChannelId) {
+      if (isChannelLockup && !pairChannelId) pairChannelId = ownChannelId;
       const ownHandle = normalizeChannelHandle(HANDLE_PATH_RE.exec(String(record['canonicalBaseUrl'] ?? ''))?.[1]);
       if (ownHandle) rememberChannelHandle(ownChannelId, ownHandle);
     }
@@ -160,6 +172,10 @@ export function extractChannelIdentity(item: FeedItem | null | undefined): Chann
       if (IDENTITY_SKIP_KEYS.has(key)) continue;
       const value: unknown = (node as Record<string, unknown>)[key];
       if (typeof value === 'string') {
+        if (isChannelLockup && !pairHandle && (key === 'simpleText' || key === 'content' || key === 'text')) {
+          const textHandle = normalizeChannelHandle(HANDLE_TEXT_RE.exec(value)?.[1]);
+          if (textHandle) pairHandle = textHandle;
+        }
         if (!isMediaCard || !IDENTITY_STRING_KEYS.has(key)) continue;
         const handle = normalizeChannelHandle(HANDLE_PATH_RE.exec(value)?.[1]);
         if (handle) handles.add(handle);
@@ -176,6 +192,7 @@ export function extractChannelIdentity(item: FeedItem | null | undefined): Chann
   };
 
   visit(target, 0);
+  if (pairChannelId && pairHandle) rememberChannelHandle(pairChannelId, pairHandle);
   return { handles: [...handles], channelIds: [...channelIds] };
 }
 

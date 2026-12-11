@@ -268,6 +268,57 @@ describe('severity matching', () => {
     assert.equal(overlays.length, 1);
   });
 
+  test('pairs channel lockup browse id with its @handle text run for later UC-only tiles', async () => {
+    await seedLists('@Blocked');
+    const pairId = `UC${'textpairchannel'.padEnd(22, '0')}`;
+
+    // TV channel lockups put the browse id in the tap endpoint and the
+    // "@handle" in a separate metadata text run — no shared node.
+    const channelLockup = {
+      lockupViewModel: {
+        contentType: 'LOCKUP_CONTENT_TYPE_CHANNEL',
+        contentId: pairId,
+        metadata: {
+          lockupMetadataViewModel: {
+            metadata: {
+              contentMetadataViewModel: {
+                metadataRows: [{ metadataParts: [{ text: { content: '@Blocked' } }] }],
+              },
+            },
+          },
+        },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: pairId } } } },
+        },
+      },
+    } as unknown as FeedItem;
+    extractChannelIdentity(channelLockup);
+    assert.equal(getAiSlopSeverity({ handles: [], channelIds: [pairId] }), 'block');
+
+    // A SHORT lockup with the same shapes must NOT teach the pair (gate).
+    const shortId = `UC${'shortpairchannel'.padEnd(22, '0')}`;
+    const shortLockup = {
+      lockupViewModel: {
+        contentType: 'LOCKUP_CONTENT_TYPE_SHORT',
+        contentId: 'vid000000007',
+        metadata: {
+          lockupMetadataViewModel: {
+            metadata: {
+              contentMetadataViewModel: {
+                metadataRows: [{ metadataParts: [{ text: { content: '@Blocked' } }] }],
+              },
+            },
+          },
+        },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: shortId } } } },
+        },
+      },
+    } as unknown as FeedItem;
+    extractChannelIdentity(shortLockup);
+    assert.equal(getAiSlopSeverity({ handles: [], channelIds: [shortId] }), null);
+  });
+
   test('bounds the learned channel-handle map by clearing it at the cap', async () => {
     await seedLists('@Cap0000\n', '');
     // Fixed-width indexes: zero-padding variable-length names would collide

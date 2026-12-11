@@ -307,4 +307,68 @@ describe('transport-controls', () => {
     };
     assert.doesNotThrow(() => transformTransportControls(noActions));
   });
+
+  test('reports queue context and rendered skip elements as temporary diagnostics', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['document', 'fetch', 'getComputedStyle']);
+
+    const bodies: string[] = [];
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
+      bodies.push(init?.body ?? '');
+      return new Response('ok');
+    };
+    globals['getComputedStyle'] = () => ({ display: 'block' });
+    const skipEl = {
+      tagName: 'DIV',
+      getAttribute: (k: string) => (k === 'idomkey' ? 'skipNext' : null),
+      textContent: ' Next ',
+      parentElement: null,
+    };
+    const otherEl = {
+      tagName: 'SPAN',
+      getAttribute: (k: string) => (k === 'idomkey' ? 'skipPrevious' : null),
+      textContent: null,
+      parentElement: { getAttribute: () => 'transport-controls' },
+    };
+    const nextEl = {
+      tagName: 'BUTTON',
+      getAttribute: (k: string) => (k === 'class' ? 'btn' : null),
+      textContent: 'Next',
+      parentElement: { getAttribute: () => 'transport-controls' },
+    };
+    const nullKeyEl = {
+      tagName: 'DIV',
+      getAttribute: () => null,
+      textContent: '',
+      parentElement: null,
+    };
+    globals['document'] = {
+      querySelectorAll: (sel: string) => (sel.includes('aria-label') ? [skipEl, nextEl] : [skipEl, otherEl, nullKeyEl]),
+    };
+
+    transformTransportControls({
+      queueContextParams: { playlistId: 'PL123' },
+      transportControls: {
+        transportControlsRenderer: {
+          skipNextButton: { buttonRenderer: {} },
+          promotedActions: [],
+        },
+      },
+    });
+
+    // The DOM scan is deferred 600ms; give it time to fire.
+    const deadline = Date.now() + 3000;
+    while (!bodies.some((b) => b.includes('"transport-dom"')) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    const kinds = bodies.map((b) => (JSON.parse(b) as { kind: string }).kind);
+    assert.ok(kinds.includes('transport'));
+    assert.ok(kinds.includes('transport-renderer'));
+    assert.ok(kinds.includes('transport-queue'));
+    assert.ok(kinds.includes('transport-dom'));
+    const queueBody = bodies.find((b) => b.includes('"transport-queue"')) ?? '';
+    assert.match(queueBody, /PL123/);
+    const domBody = bodies.find((b) => b.includes('"transport-dom"')) ?? '';
+    assert.match(domBody, /skipNext/);
+  });
 });
