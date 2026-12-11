@@ -380,7 +380,23 @@ diff --git a/cobalt/browser/metrics/cobalt_metrics_service_client.cc b/cobalt/br
 index ee2eb45..68e625a 100644
 --- a/cobalt/browser/metrics/cobalt_metrics_service_client.cc
 +++ b/cobalt/browser/metrics/cobalt_metrics_service_client.cc
-@@ -209,50 +209,20 @@ void CobaltMetricsServiceClient::Initialize() {
+@@ -161,12 +161,13 @@ void CobaltMetricsServiceClient::Initialize() {
+   // When kCobaltStabilityMetricsDeduplication is enabled, prior-session
+   // BrowserStabilityMetrics .pma files are merged into StatisticsRecorder and
+   // deleted at startup by ClearOtherStabilityMetricsPmaFiles() in
+   // CobaltBrowserMainParts, so FileMetricsProvider is skipped to avoid
+   // duplicate reads. Only register FileMetricsProvider when the feature is
+   // disabled (default / A/B control).
+-  if (!base::FeatureList::IsEnabled(
+-          features::kCobaltStabilityMetricsDeduplication)) {
++  // MyTube: stability metrics files are never read back (uploads are off),
++  // so the FileMetricsProvider periodic reader is never registered.
++  if (false) {
+     base::FilePath base_dir;
+     bool path_ok = false;
+ #if BUILDFLAG(IS_ANDROID)
+     path_ok = base::PathService::Get(base::DIR_ANDROID_APP_DATA, &base_dir);
+@@ -209,50 +210,20 @@ void CobaltMetricsServiceClient::Initialize() {
  
    log_uploader_ = CreateLogUploaderInternal();
    log_uploader_weak_ptr_ = log_uploader_->GetWeakPtr();
@@ -434,7 +450,7 @@ index ee2eb45..68e625a 100644
  }
  
  std::unique_ptr<metrics::MetricsService>
-@@ -383,14 +353,14 @@ GURL CobaltMetricsServiceClient::GetMetricsServerUrl() {
+@@ -383,14 +354,14 @@ GURL CobaltMetricsServiceClient::GetMetricsServerUrl() {
    // This below is made up, and in any case likely not to be used (it ends up in
    // CreateUploader()'s `server_url`. Return empty and use instead logic in
    // CobaltMetricsLogUploader.

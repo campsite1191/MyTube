@@ -209,6 +209,8 @@ def verify_patches(cobalt_ref: str) -> None:
             tmpdir, "cobalt/browser/metrics/cobalt_metrics_service_client.cc"
         )
         require("https://youtube.com/tv/uma" not in metrics_client_src, 'expected: "https://youtube.com/tv/uma" not in metrics_client_src')
+        require("FileMetricsProvider periodic reader is never registered" in metrics_client_src, 'expected: "FileMetricsProvider periodic reader is never registered" in metrics_client_src')
+        require("features::kCobaltStabilityMetricsDeduplication)) {" not in metrics_client_src, 'expected: "features::kCobaltStabilityMetricsDeduplication)) {" not in metrics_client_src')
 
         # Domain 03: Browser features
         features_src = read_text(tmpdir, "cobalt/browser/features.cc")

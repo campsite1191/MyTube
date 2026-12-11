@@ -77,5 +77,10 @@ describe(PATCH_NAME, () => {
     assert.equal(hasRemovedLineContaining(client, 'StartCpuMetricsLogger();'), true);
     assert.equal(hasRemovedLineContaining(client, 'return GURL("https://youtube.com/tv/uma");'), true);
     assert.equal(hasAddedLineContaining(client, 'return GURL();'), true);
+    // The FileMetricsProvider periodic reader is never registered: stability
+    // metrics files are never read back once uploads are off.
+    assert.equal(hasRemovedLineContaining(client, 'features::kCobaltStabilityMetricsDeduplication)) {'), true);
+    assert.equal(hasAddedLineContaining(client, 'FileMetricsProvider periodic reader is never registered'), true);
+    assert.equal(hasAddedLineContaining(client, 'if (false) {'), true);
   });
 });
