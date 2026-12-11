@@ -13,6 +13,7 @@ import { getActiveWatchVideoId } from '../core/lifecycle.ts';
 import { injectCss } from '../core/styles.ts';
 import { dispatchYttvCommand } from '../core/yttv-bridge.ts';
 import {
+  extractCustomAction,
   hasReportOrFeedbackEndpointNode,
   isReportOrFeedbackIcon,
   isReportOrFeedbackText,
@@ -34,7 +35,9 @@ const DIRECT_PREV_NEXT_KEYS = ['skipPreviousButton', 'skipNextButton'] as const;
 export const installTransportControlsStyles = createInstaller(
   () => {
     injectCss(`
-      ytlr-watch-default [idomkey="transport-controls"] :is([idomkey="skipPrevious"], [idomkey="skipNext"]) {
+      /* Unscoped: these idomkeys are only ever the native prev/next transport
+         buttons, and Kabuki's nesting around them varies by surface. */
+      [idomkey="skipPrevious"], [idomkey="skipNext"] {
         display: none !important;
       }
       ytlr-reel-player-header-renderer [idomkey="MV7Ztb"] yt-formatted-string {
@@ -83,10 +86,10 @@ function isUnwantedTransportButton(btn: unknown): boolean {
   if (signal === 'PLAYER_PLAY_PREVIOUS' || signal === 'PLAYER_PLAY_NEXT') {
     return true;
   }
-  // A SKIP_NEXT icon *with* a customAction is our own SponsorBlock highlight button, not
-  // YouTube's native Next — the `!nav?.customAction` guard keeps it. (Plain SKIP_NEXT with
-  // no custom action is native and is stripped.)
-  if (iconType === 'SKIP_PREVIOUS' || (iconType === 'SKIP_NEXT' && !nav?.['customAction'])) {
+  // A SKIP_NEXT icon is native YouTube Next unless its custom action is our
+  // SponsorBlock highlight jump ('SKIP'); native Next buttons now ship with
+  // their own customAction, so mere presence of one no longer proves ours.
+  if (iconType === 'SKIP_PREVIOUS' || (iconType === 'SKIP_NEXT' && extractCustomAction(nav)?.action !== 'SKIP')) {
     return true;
   }
   // Monetization buttons (Thanks heart-dollar, Shop bag): matched by type, icon, or label.
@@ -113,6 +116,7 @@ function isUnwantedTransportButton(btn: unknown): boolean {
 export function getTransportControlsRenderer(r: Record<string, unknown>): Record<string, unknown> | undefined {
   return (
     readRecordPath(r, 'transportControls', 'transportControlsRenderer') ??
+    readRecordPath(r, 'transportControlsRenderer') ??
     readRecordPath(r, 'playerOverlays', 'playerOverlayRenderer', 'transportControls', 'transportControlsRenderer') ??
     undefined
   );
@@ -148,7 +152,10 @@ export function transformTransportControls(r: Record<string, unknown>): void {
     }
   }
 
-  for (const key of TRANSPORT_BUTTON_LIST_KEYS) {
+  // Filter every array-valued key, not just the known button lists: YouTube
+  // keeps moving buttons between lists, and non-button entries never match
+  // isUnwantedTransportButton, so a wider sweep is safe.
+  for (const key of Object.keys(tcRenderer)) {
     const list = tcRenderer[key];
     if (Array.isArray(list)) {
       tcRenderer[key] = list.filter((b) => !isUnwantedTransportButton(b));

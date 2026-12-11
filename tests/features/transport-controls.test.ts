@@ -163,7 +163,26 @@ describe('transport-controls', () => {
 
   test('transformTransportControls strips prev/next types, play-next signals, and skip icons', () => {
     const keptHighlight = { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT' };
+    // Ours: SKIP_NEXT icon whose custom action is the SponsorBlock 'SKIP'.
     const keptSkipNextCustom = {
+      button: {
+        buttonRenderer: {
+          icon: { iconType: 'SKIP_NEXT' },
+          navigationEndpoint: { customAction: { action: 'SKIP' } },
+        },
+      },
+    };
+    // Native Next now ships with its own customAction (or an empty one); both
+    // must be stripped despite carrying a customAction field.
+    const nativeNextCustomAction = {
+      button: {
+        buttonRenderer: {
+          icon: { iconType: 'SKIP_NEXT' },
+          navigationEndpoint: { customAction: { action: 'PLAYER_PLAY_NEXT' } },
+        },
+      },
+    };
+    const nativeNextEmptyCustom = {
       button: {
         buttonRenderer: { icon: { iconType: 'SKIP_NEXT' }, navigationEndpoint: { customAction: {} } },
       },
@@ -183,6 +202,8 @@ describe('transport-controls', () => {
               },
             },
             { button: { buttonRenderer: { icon: { iconType: 'SKIP_PREVIOUS' } } } },
+            nativeNextCustomAction,
+            nativeNextEmptyCustom,
             keptSkipNextCustom,
             keptHighlight,
             keptCaptions,
@@ -199,5 +220,31 @@ describe('transport-controls', () => {
       ).transportControlsRenderer.promotedActions,
       [keptSkipNextCustom, keptHighlight, keptCaptions]
     );
+  });
+
+  test('transformTransportControls filters buttons in non-standard lists and direct renderer locations', () => {
+    const kept = { button: { buttonRenderer: { icon: { iconType: 'CAPTIONS' } } } };
+    const payload: Record<string, unknown> = {
+      transportControlsRenderer: {
+        headerActions: [
+          { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_NEXT' },
+          {
+            button: {
+              buttonRenderer: {
+                icon: { iconType: 'SKIP_NEXT' },
+                navigationEndpoint: { customAction: { action: 'PLAYER_PLAY_NEXT' } },
+              },
+            },
+          },
+          kept,
+        ],
+        trackingParams: [{ note: 'not a button' }],
+      },
+    };
+    transformTransportControls(payload);
+    assert.deepEqual(payload['transportControlsRenderer'], {
+      headerActions: [kept],
+      trackingParams: [{ note: 'not a button' }],
+    });
   });
 });
