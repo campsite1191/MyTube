@@ -151,3 +151,19 @@ index 4af464f..152205a 100644
  
  inline constexpr ExperimentalFeatureKey<bool> kMediaSkipVideoFramesOver60Fps(
      "Media.SkipVideoFramesOver60Fps");
+diff --git a/net/socket/ssl_client_socket_impl.cc b/net/socket/ssl_client_socket_impl.cc
+--- a/net/socket/ssl_client_socket_impl.cc
++++ b/net/socket/ssl_client_socket_impl.cc
+@@ -893,10 +893,11 @@
+       return ERR_IO_PENDING;
+     }
+ 
+     LOG(ERROR) << "handshake failed; returned " << rv << ", SSL error code "
+-               << ssl_error << ", net_error " << net_error;
++               << ssl_error << ", net_error " << net_error
++               << ", host " << host_and_port_.ToString();
+     NetLogOpenSSLError(net_log_, NetLogEventType::SSL_HANDSHAKE_ERROR,
+                        net_error, ssl_error, error_info);
+   }
+ 
+   next_handshake_state_ = STATE_HANDSHAKE_COMPLETE;

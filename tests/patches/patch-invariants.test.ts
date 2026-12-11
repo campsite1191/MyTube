@@ -95,7 +95,7 @@ describe('Cobalt patch overlay global invariants (CP-INV-01..09 & exclusions; ra
     }
 
     assert.deepEqual(collisions, [], `Cross-patch file ownership violation(s): ${collisions.join('; ')}`);
-    assert.equal(ownerByTarget.size, 32, 'Expected exactly 32 disjoint upstream files across 01–08');
+    assert.equal(ownerByTarget.size, 33, 'Expected exactly 33 disjoint upstream files across 01–08');
   });
 
   test('[CP-INV-03] enforces contiguous 01–08 patch numbering and bidirectional 1:1 test mirror in tests/patches/', () => {

@@ -92,14 +92,16 @@ describe(PATCH_NAME, () => {
     const defaults = getFileDiff(patch, 'cobalt/app/cobalt_switch_defaults_android.cc');
     assert.equal(hasRemovedLineContaining(defaults, '{switches::kMaxHttpCacheSize, "26214400"},'), true);
     assert.equal(hasAddedLineContaining(defaults, '{switches::kMaxHttpCacheSize, "67108864"},'), true);
-    // TEMPORARY diagnostic switches (remove once the -202 host is identified).
-    assert.equal(hasAddedLineContaining(defaults, '{"net-log-capture-mode", "Everything"},'), true);
+    // The temporary NetLog switches were removed: the shell BrowserMainParts
+    // never starts a NetLog from them (the -202 host diagnostic lives in
+    // patch 08's ssl_client_socket_impl.cc log line instead).
+    assert.equal(hasAddedLineContaining(defaults, '{"net-log-capture-mode", "Everything"},'), false);
     assert.equal(
       hasAddedLineContaining(
         defaults,
         '{"net-log-capture-file", "/sdcard/Android/data/com.cobalt.mytube/files/netlog.json"},'
       ),
-      true
+      false
     );
   });
 

@@ -79,7 +79,7 @@ def verify_patches(cobalt_ref: str) -> None:
                     )
                     owner_by_target[rel] = pname
 
-    require(len(owner_by_target) == 32, f"Expected 32 disjoint target files, found {len(owner_by_target)}")
+    require(len(owner_by_target) == 33, f"Expected 33 disjoint target files, found {len(owner_by_target)}")
     require("starboard/shared/starboard/player/decoded_audio_internal.cc"
         not in owner_by_target, "SIMD must stay behind the experiment key; do not patch the compile-time default")
 
@@ -476,10 +476,6 @@ def verify_patches(cobalt_ref: str) -> None:
         require("--no-concurrent-marking" not in switch_defaults_src, 'expected: "--no-concurrent-marking" not in switch_defaults_src')
         require("PreciseMemoryInfo" not in switch_defaults_src, 'expected: "PreciseMemoryInfo" not in switch_defaults_src')
         require('{switches::kMaxHttpCacheSize, "67108864"}' in switch_defaults_src, 'expected: \'{switches::kMaxHttpCacheSize, "67108864"}\' in switch_defaults_src')
-        # TEMPORARY diagnostic switches (remove with the patch 07 hunk once
-        # the QUIC handshake failures are identified).
-        require('{"net-log-capture-mode", "Everything"}' in switch_defaults_src, 'expected: \'{"net-log-capture-mode", "Everything"}\' in switch_defaults_src')
-        require('{"net-log-capture-file", "/sdcard/Android/data/com.cobalt.mytube/files/netlog.json"}' in switch_defaults_src, 'expected: net-log-capture-file switch in switch_defaults_src')
         require("features::kSmallerInterestArea.name" in switch_defaults_src, 'expected: "features::kSmallerInterestArea.name" in switch_defaults_src')
         # Encrypted DV is on at build time, so keep both runtime gates on:
         # encrypted DV is allowed, and clear DV remains playable in MSE.
@@ -488,6 +484,11 @@ def verify_patches(cobalt_ref: str) -> None:
             in switch_defaults_src, 'expected: "media::kAllowClearDolbyVisionInMseWhenPlatformEncryptedDvEnabled.name"\n            in switch_defaults_src')
 
         # Domain 08: Starboard & media (+ exclusions)
+        # TEMPORARY diagnostic (remove once the -202 host is identified):
+        # name the failing host in the TLS handshake error log, since the
+        # shell BrowserMainParts never starts a NetLog from the switches.
+        ssl_src = read_text(tmpdir, "net/socket/ssl_client_socket_impl.cc")
+        require('", host " << host_and_port_.ToString()' in ssl_src, 'expected: \'", host " << host_and_port_.ToString()\' in ssl_src')
         # AAudio pull sink is the default NDK audio mode (MySpecs D1, decided Dec 3, 2026).
         factory_src = read_text(tmpdir, "starboard/android/shared/player_components_factory.cc")
         require(".value_or(static_cast<int>(NdkAudioMode::kPullSink)));" in factory_src, 'expected: ".value_or(static_cast<int>(NdkAudioMode::kPullSink)));" in factory_src')
@@ -559,7 +560,7 @@ def verify_patches(cobalt_ref: str) -> None:
         require('"Media.SkipFlushOnDecoderTeardown", true);' in exp_features_src, 'expected: \'"Media.SkipFlushOnDecoderTeardown", true);\' in exp_features_src')
         require('kMediaEnableFlushDuringSeek(\n    "Media.EnableFlushDuringSeek");' in exp_features_src, 'expected: \'kMediaEnableFlushDuringSeek(\\n    "Media.EnableFlushDuringSeek");\' in exp_features_src')
 
-        print(f"All 8 patches (32 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
+        print(f"All 8 patches (33 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
 
 
 def resolve_upstream_ref() -> str:

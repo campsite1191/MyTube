@@ -5,11 +5,12 @@ import { getFileDiff, hasAddedLineContaining, hasRemovedLineContaining, loadPatc
 const PATCH_NAME = '08-starboard-and-media.patch';
 
 describe(PATCH_NAME, () => {
-  test('owns solely the 6 HDR/DV, buffer-budget, audio-experiment, capabilities-cache, and AAudio pull-sink files', () => {
+  test('owns solely the 7 HDR/DV, buffer-budget, audio-experiment, capabilities-cache, AAudio pull-sink, and TLS-diagnostic files', () => {
     const patch = loadPatch(PATCH_NAME);
     assert.deepEqual([...patch.files.keys()].sort(), [
       'cobalt/android/apk/app/src/main/java/dev/cobalt/media/MediaCodecUtil.java',
       'media/base/starboard/experimental_features.h',
+      'net/socket/ssl_client_socket_impl.cc',
       'starboard/android/shared/media_capabilities_cache.cc',
       'starboard/android/shared/player_components_factory.cc',
       'starboard/extension/feature_config.h',
@@ -176,5 +177,15 @@ describe(PATCH_NAME, () => {
       hasRemovedLineContaining(capsCache, 'video_capability->AreResolutionAndRateSupported(Resolution::k1080p,'),
       false
     );
+  });
+
+  test('[CP-08-11] names the failing host in the TLS handshake error log (temporary -202 diagnostic)', () => {
+    // The shell BrowserMainParts never starts a NetLog from the
+    // --net-log-capture switches, so patch the one log line that already
+    // fires on every -202 to include the host. Remove with the
+    // ssl_client_socket_impl.cc hunk once the failing host is identified.
+    const patch = loadPatch(PATCH_NAME);
+    const ssl = getFileDiff(patch, 'net/socket/ssl_client_socket_impl.cc');
+    assert.equal(hasAddedLineContaining(ssl, '", host " << host_and_port_.ToString();'), true);
   });
 });
