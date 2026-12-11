@@ -362,6 +362,7 @@ const RELEVANT_INNERTUBE_KEYS = [
   'playerOverlays',
   'overlay',
   'transportControls',
+  'transportControlsRenderer',
   'videoDetails',
   'playerResponse',
 ] as const;
@@ -544,7 +545,7 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
       runStage('chapters', () => injectChapters(r));
     }
 
-    if (r['playerOverlays'] || r['transportControls']) {
+    if (r['playerOverlays'] || r['transportControls'] || r['transportControlsRenderer']) {
       runStage('playerOverlays', () => transformPlayerOverlays(r));
       runStage('transportLikeCount', () => recordTransportLikeCount(r));
       runStage('transportControls', () => transformTransportControls(r));

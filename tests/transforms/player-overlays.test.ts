@@ -298,6 +298,69 @@ describe('player-overlays transforms', () => {
     );
   });
 
+  test('transformPlayerOverlays appends the intro prompt synchronously when segments are already cached', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'document', 'fetch', 'MutationObserver', 'CSSStyleSheet'], () => {
+      uninstall();
+    });
+
+    const winListeners = new Map<string, Set<() => void>>();
+    globals['CSSStyleSheet'] = class {
+      replaceSync(): void {}
+    };
+    globals['MutationObserver'] = class {
+      observe(): void {}
+      disconnect(): void {}
+    };
+    globals['window'] = {
+      location: { hash: '#/watch?v=introVid1', search: '' },
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+      removeEventListener: (type: string, fn: () => void) => {
+        winListeners.get(type)?.delete(fn);
+      },
+    };
+    globals['document'] = {
+      body: {},
+      documentElement: {},
+      adoptedStyleSheets: [],
+      querySelector: () => null,
+    };
+    globals['fetch'] = (async () =>
+      new Response(
+        JSON.stringify([
+          {
+            videoID: 'introVid1',
+            segments: [{ UUID: 'intro1', category: 'intro', actionType: 'skip', segment: [0, 3] }],
+          },
+        ]),
+        { status: 200 }
+      )) as typeof fetch;
+
+    const uninstall = installSponsorBlock();
+    const deadline = Date.now() + 2000;
+    while (getActiveSponsorBlockSegments('introVid1').length === 0 && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 5));
+    }
+    assert.equal(getActiveSponsorBlockSegments('introVid1').length, 1);
+
+    // Segments are cached before this payload arrives, so the ready callback
+    // fires synchronously (no late update dispatch) and the prompt lands in
+    // the payload pre-render.
+    const payload: Record<string, unknown> = {
+      currentVideoEndpoint: { watchEndpoint: { videoId: 'introVid1' } },
+      playerOverlays: { playerOverlayRenderer: { timelyActionRenderers: [] } },
+    };
+    transformPlayerOverlays(payload);
+    const timely = (payload['playerOverlays'] as { playerOverlayRenderer: { timelyActionRenderers: unknown[] } })
+      .playerOverlayRenderer.timelyActionRenderers;
+    assert.equal(timely.length, 1);
+    assert.match(JSON.stringify(timely[0]), /Skip intro/);
+  });
+
   test('installTransportControlsStyles injects static display:none CSS once and no-ops without document', (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['document', 'CSSStyleSheet']);

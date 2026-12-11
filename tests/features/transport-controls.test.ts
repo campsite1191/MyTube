@@ -188,6 +188,17 @@ describe('transport-controls', () => {
       },
     };
     const keptCaptions = { button: { buttonRenderer: { icon: { iconType: 'CAPTIONS' } } } };
+    // Ours with BOTH keys present (empty navigationEndpoint, SKIP in command):
+    // the guard must consult command too, not stop at navigationEndpoint.
+    const keptSkipNextBothKeys = {
+      button: {
+        buttonRenderer: {
+          icon: { iconType: 'SKIP_NEXT' },
+          navigationEndpoint: {},
+          command: { customAction: { action: 'SKIP' } },
+        },
+      },
+    };
     const payload: Record<string, unknown> = {
       transportControls: {
         transportControlsRenderer: {
@@ -205,6 +216,7 @@ describe('transport-controls', () => {
             nativeNextCustomAction,
             nativeNextEmptyCustom,
             keptSkipNextCustom,
+            keptSkipNextBothKeys,
             keptHighlight,
             keptCaptions,
           ],
@@ -218,7 +230,7 @@ describe('transport-controls', () => {
           transportControlsRenderer: { promotedActions: unknown[] };
         }
       ).transportControlsRenderer.promotedActions,
-      [keptSkipNextCustom, keptHighlight, keptCaptions]
+      [keptSkipNextCustom, keptSkipNextBothKeys, keptHighlight, keptCaptions]
     );
   });
 

@@ -89,7 +89,10 @@ function isUnwantedTransportButton(btn: unknown): boolean {
   // A SKIP_NEXT icon is native YouTube Next unless its custom action is our
   // SponsorBlock highlight jump ('SKIP'); native Next buttons now ship with
   // their own customAction, so mere presence of one no longer proves ours.
-  if (iconType === 'SKIP_PREVIOUS' || (iconType === 'SKIP_NEXT' && extractCustomAction(nav)?.action !== 'SKIP')) {
+  // Consult both navigationEndpoint and command: a button carrying both keys
+  // must not hide our action behind an empty navigationEndpoint.
+  const customAction = extractCustomAction(nav) ?? extractCustomAction(readRecordPath(br, 'command'));
+  if (iconType === 'SKIP_PREVIOUS' || (iconType === 'SKIP_NEXT' && customAction?.action !== 'SKIP')) {
     return true;
   }
   // Monetization buttons (Thanks heart-dollar, Shop bag): matched by type, icon, or label.
@@ -110,8 +113,9 @@ function isUnwantedTransportButton(btn: unknown): boolean {
 }
 
 /**
- * Finds the transport-controls renderer in a payload, trying the top-level location first
- * and the player-overlays nesting second — YouTube ships both shapes across responses.
+ * Finds the transport-controls renderer in a payload, trying the nested
+ * top-level location first, then a direct renderer, then the player-overlays
+ * nesting — YouTube ships all three shapes across responses.
  */
 export function getTransportControlsRenderer(r: Record<string, unknown>): Record<string, unknown> | undefined {
   return (
@@ -153,8 +157,8 @@ export function transformTransportControls(r: Record<string, unknown>): void {
   }
 
   // Filter every array-valued key, not just the known button lists: YouTube
-  // keeps moving buttons between lists, and non-button entries never match
-  // isUnwantedTransportButton, so a wider sweep is safe.
+  // keeps moving buttons between lists. Entries are dropped only when they
+  // match an unwanted-button shape; other records pass through untouched.
   for (const key of Object.keys(tcRenderer)) {
     const list = tcRenderer[key];
     if (Array.isArray(list)) {

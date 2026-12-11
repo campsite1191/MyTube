@@ -290,6 +290,23 @@ describe('innertube-response synchronous transforms', () => {
         'TRANSPORT_CONTROLS_BUTTON_TYPE_COMMENTS',
       ]
     );
+
+    // A direct transportControlsRenderer (no transportControls wrapper) must
+    // reach the transport stage through the pipeline gates, not just the
+    // standalone transform.
+    const directPayload = {
+      transportControlsRenderer: {
+        promotedActions: [
+          { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_NEXT' },
+          { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_LIKE_BUTTON', button: { likeButtonRenderer: {} } },
+        ],
+      },
+    };
+    transformInnertubeResponseSync(directPayload);
+    assert.deepEqual(
+      directPayload.transportControlsRenderer.promotedActions.map((entry) => entry.type),
+      ['TRANSPORT_CONTROLS_BUTTON_TYPE_LIKE_BUTTON']
+    );
   });
 
   test('filters Channels you watch and Explore more topics across listMutationCommand and standalone headers', () => {

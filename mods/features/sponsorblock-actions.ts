@@ -35,10 +35,10 @@ export function appendSponsorBlockTimelyActions(target: unknown[], segments: rea
         'SKIP_NEXT',
         {
           clickTrackingParams: null,
-          showEngagementPanelEndpoint: customActionCommand('SKIP', { time: end }),
+          ...customActionCommand('SKIP', { time: end }),
         },
-        start * 1000,
-        end * 1000 - start * 1000
+        Math.round(start * 1000),
+        Math.round((end - start) * 1000)
       )
     );
   }

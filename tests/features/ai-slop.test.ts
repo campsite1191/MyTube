@@ -480,7 +480,7 @@ describe('badge injection', () => {
     assert.equal(applyAiSlopBadge(makeTile({ browseEndpoint: { canonicalBaseUrl: '/@Blocked' } })), null);
   });
 
-  test('badges a listed lockup overlay and skips lockups without overlays', async () => {
+  test('badges a listed lockup overlay and skips lockups without a thumbnail', async () => {
     await seedLists(CHANNEL_ID);
     const overlays: Array<Record<string, unknown>> = [];
     const lockup: FeedItem = {
@@ -547,6 +547,36 @@ describe('badge injection', () => {
     assert.deepEqual(thumbnailViewModel['overlays'], [
       { thumbnailOverlayBadgeView: { thumbnailBadges: [{ text: 'AI', badgeStyle: 'BADGE_STYLE_TYPE_SIMPLE' }] } },
     ]);
+  });
+
+  test('leaves present-but-non-array overlay slots untouched', async () => {
+    await seedLists('@Blocked');
+    const lineItems: Array<Record<string, unknown>> = [];
+    const tile = makeTile({
+      header: { tileHeaderRenderer: { thumbnailOverlays: { unexpected: 'shape' } } },
+      metadata: { tileMetadataRenderer: { lines: [{ lineRenderer: { items: lineItems } }] } },
+      browseEndpoint: { canonicalBaseUrl: '/@Blocked' },
+    });
+    // The overlay slot is not ours to overwrite, so the tile falls back to
+    // the metadata-line badge and the foreign value survives intact.
+    assert.equal(applyAiSlopBadge(tile), 'block');
+    assert.deepEqual(lineItems[0], {
+      badgeRenderer: { badgeStyle: 'BADGE_STYLE_TYPE_SIMPLE', label: 'AI' },
+    });
+    const tileHeader = (tile.tileRenderer as Record<string, unknown>)['header'] as Record<string, unknown>;
+    assert.deepEqual(tileHeader['tileHeaderRenderer'], { thumbnailOverlays: { unexpected: 'shape' } });
+
+    await seedLists(CHANNEL_ID);
+    const lockup: FeedItem = {
+      lockupViewModel: {
+        contentId: 'vid000000005',
+        contentImage: { thumbnailViewModel: { overlays: 'not-an-array' } },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: CHANNEL_ID } } } },
+        },
+      },
+    } as unknown as FeedItem;
+    assert.equal(applyAiSlopBadge(lockup), null);
   });
 
   test('ignores unlisted channels, unbadgeable shorts lockups, and non-items', async () => {

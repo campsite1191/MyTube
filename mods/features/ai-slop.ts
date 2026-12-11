@@ -269,8 +269,12 @@ function appendTileOverlayBadge(tile: Record<string, unknown>, label: string): b
   const header = readRecordPath(tile, 'header', 'tileHeaderRenderer');
   if (!isRecord(header)) return false;
   // Tiles without a duration overlay carry no overlays array at all; create
-  // it so the badge slot exists instead of silently skipping the badge.
-  const overlays = Array.isArray(header['thumbnailOverlays']) ? header['thumbnailOverlays'] : [];
+  // it so the badge slot exists instead of silently skipping the badge. A
+  // present-but-non-array value is not ours to overwrite: fall through to
+  // the metadata badge instead.
+  const existingOverlays = header['thumbnailOverlays'];
+  if (existingOverlays !== undefined && !Array.isArray(existingOverlays)) return false;
+  const overlays = Array.isArray(existingOverlays) ? existingOverlays : [];
   header['thumbnailOverlays'] = overlays;
   overlays.push({
     thumbnailOverlayBadgeRenderer: { badge: { metadataBadgeRenderer: { style: BADGE_STYLE, label } } },
@@ -295,9 +299,12 @@ function appendLockupOverlayBadge(lockup: Record<string, unknown>, label: string
   const thumbnail = readRecordPath(lockup, 'contentImage', 'thumbnailViewModel');
   if (!isRecord(thumbnail)) return false;
   // Lockups without a duration overlay carry no overlays array at all (TV
-  // Shorts lockups never do); create it so the badge slot exists instead of
-  // silently skipping the badge.
-  const overlays = Array.isArray(thumbnail['overlays']) ? thumbnail['overlays'] : [];
+  // Shorts lockups in lockupViewModel form never do); create it so the badge
+  // slot exists instead of silently skipping the badge. A
+  // present-but-non-array value is not ours to overwrite.
+  const existingOverlays = thumbnail['overlays'];
+  if (existingOverlays !== undefined && !Array.isArray(existingOverlays)) return false;
+  const overlays = Array.isArray(existingOverlays) ? existingOverlays : [];
   thumbnail['overlays'] = overlays;
   overlays.push({
     thumbnailOverlayBadgeView: { thumbnailBadges: [{ text: label, badgeStyle: BADGE_STYLE }] },

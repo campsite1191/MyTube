@@ -41,10 +41,24 @@ export function transformPlayerOverlays(r: Record<string, unknown>): void {
   onSponsorBlockSegmentsReady(extractPayloadVideoId(r), (segments, isLateAsync) => {
     const beforeCount = target.length;
     appendSponsorBlockTimelyActions(target, segments);
-    // Segments that arrive after the overlay rendered need an explicit
-    // update command, or the skip buttons never appear.
-    if (isLateAsync && target.length > beforeCount) {
-      dispatchYttvCommand({ updatePlayerOverlayCommand: { timelyActionRenderers: target } });
+    const appended = target.length - beforeCount;
+    if (appended > 0) {
+      // Segments usually arrive after this transform already ran; when they do, push the
+      // updated actions to the app so the prompt appears without a re-render.
+      const dispatched = isLateAsync
+        ? dispatchYttvCommand({ updatePlayerOverlayCommand: { timelyActionRenderers: target } })
+        : null;
+      // TEMPORARY diagnostic (remove once prompt delivery is confirmed on TV):
+      // whether Kabuki renders timely prompts is otherwise invisible —
+      // auto-skip works through a separate DOM path.
+      console.warn(
+        '[SponsorBlock] timely skip prompt appended:',
+        appended,
+        'late:',
+        isLateAsync,
+        'dispatched:',
+        dispatched
+      );
     }
   });
 }
