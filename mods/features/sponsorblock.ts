@@ -171,6 +171,8 @@ class SponsorBlockHandler {
   private overlayAbort: AbortController | null = null;
   private overlayDuration = 0;
   private segments: SponsorBlockSegment[] = [];
+  /** Skip-action segments in auto-skip categories, prefiltered at load so the per-tick check never re-derives action/category. */
+  private autoSkipSegments: SponsorBlockSegment[] = [];
 
   private lastLayoutKey = '';
 
@@ -186,9 +188,7 @@ class SponsorBlockHandler {
   private checkAutoSkip(video: HTMLVideoElement): void {
     const now = video.currentTime;
     if (!Number.isFinite(now)) return;
-    for (const segment of this.segments) {
-      if (resolveSegmentActionType(segment) !== 'skip') continue;
-      if (!AUTO_SKIP_CATEGORIES.includes(segment.category as SponsorBlockCategory)) continue;
+    for (const segment of this.autoSkipSegments) {
       if (this.autoSkipped.has(segment.UUID)) continue;
       const [start, end] = segment.segment;
       if (now >= start && now < end) {
@@ -235,6 +235,11 @@ class SponsorBlockHandler {
       if (this.signal.aborted || segments.length === 0) return [];
 
       this.segments = segments;
+      this.autoSkipSegments = segments.filter(
+        (segment) =>
+          resolveSegmentActionType(segment) === 'skip' &&
+          AUTO_SKIP_CATEGORIES.includes(segment.category as SponsorBlockCategory)
+      );
 
       // Rebinds when the <video> element is replaced (teaser -> content), so
       // auto-skip and the overlay read the element that is actually playing

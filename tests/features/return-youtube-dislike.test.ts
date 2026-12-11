@@ -775,7 +775,8 @@ describe('return-youtube-dislike', () => {
     const ancestorNoContains = { nodeName: 'ANC', parentElement: null as unknown, isConnected: true };
     const watchHost = { nodeName: 'YTLR-WATCH-DEFAULT', isConnected: true };
     outerLike.parentElement = ancestorNoContains;
-    innerLike.parentElement = ancestorNoContains;
+    // DOM-consistent tree: a contained node’s parent chain passes through its container.
+    innerLike.parentElement = outerLike;
     dislikeEl.parentElement = ancestorNoContains;
 
     let useQueryAll = true;

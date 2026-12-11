@@ -214,6 +214,18 @@ function disableFocus(node: HTMLElement): void {
 
 function applyButtonLabels(selector: string, count: string | null, lockFocus = true): HTMLElement[] {
   const matches = queryElements(selector);
+  // A match that contains another match must not carry the count (the leaf
+  // does). Compute that containing set in O(matches × depth) by walking each
+  // match's ancestors once, instead of an O(matches²) contains() scan.
+  const matchSet: ReadonlySet<Element> = new Set(matches);
+  const containing = new Set<Element>();
+  for (const el of matches) {
+    let ancestor = el.parentElement;
+    while (ancestor) {
+      if (matchSet.has(ancestor)) containing.add(ancestor);
+      ancestor = ancestor.parentElement;
+    }
+  }
   for (const el of matches) {
     if (lockFocus) {
       disableFocus(el);
@@ -222,8 +234,7 @@ function applyButtonLabels(selector: string, count: string | null, lockFocus = t
       if (!el.inert) el.inert = true;
     }
 
-    const hasInnerMatch = matches.some((other) => other !== el && el.contains?.(other));
-    if (!hasInnerMatch && count) {
+    if (!containing.has(el) && count) {
       if (el.dataset['ttCount'] !== count) el.dataset['ttCount'] = count;
     } else if ('ttCount' in el.dataset) {
       delete el.dataset['ttCount'];
