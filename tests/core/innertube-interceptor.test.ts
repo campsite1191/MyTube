@@ -378,7 +378,7 @@ describe('innertube-interceptor hooks', () => {
 });
 
 describe('innertube-interceptor Request bodies', () => {
-  test('patches a body carried by a Request, both as init.body and as the resource', async (t) => {
+  test('patches a body carried by a Request resource and passes other Request shapes through', async (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['window', 'Request', 'XMLHttpRequest']);
 
@@ -440,11 +440,10 @@ describe('innertube-interceptor Request bodies', () => {
     const patchedFetch = (globals['window'] as { fetch: (resource: unknown, init?: unknown) => Promise<unknown> })
       .fetch;
 
-    // A Request as init.body: the rebuilt Request carries the patched text.
-    await patchedFetch('https://x', { body: new MockRequest('') });
-    const rebuilt = bodies[0] as MockRequest;
-    assert.ok(rebuilt instanceof MockRequest);
-    assert.match(String(rebuilt.init?.body), /isInlinePlaybackNoAd":true/);
+    // A Request as init.body is not a shape fetch makes: it passes through untouched.
+    const bodyRequest = new MockRequest('');
+    await patchedFetch('https://x', { body: bodyRequest });
+    assert.equal(bodies[0], bodyRequest);
 
     // A Request as the resource: the rebuilt Request is the call.
     await patchedFetch(new MockRequest('https://y'));

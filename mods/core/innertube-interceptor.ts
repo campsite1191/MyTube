@@ -195,12 +195,10 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
         return origFetch.call(targetWindow, resource, init);
       }
       // A Request carries its own body, which the string check above never
-      // sees: an InnerTube POST as init.body, or one passed as the URL with
-      // no body of its own. The text is read from a clone, so the original
-      // stays usable, and any read or clone failure passes the call through.
-      const requestAsBody = isPatchableRequest(init?.body) ? init.body : null;
-      const requestAsResource = init?.body === undefined && isPatchableRequest(resource) ? resource : null;
-      const request = requestAsBody ?? requestAsResource;
+      // sees: one passed as the URL with no init.body of its own. The text is
+      // read from a clone, so the original stays usable, and any read or
+      // clone failure passes the call through.
+      const request = init?.body === undefined && isPatchableRequest(resource) ? resource : null;
       if (!request) return origFetch.call(targetWindow, resource, init);
       let clone: Request;
       try {
@@ -218,9 +216,7 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
           const patchedBody = patchPlaybackContextBody(text);
           if (patchedBody === null) return origFetch.call(targetWindow, resource, init);
           const rebuilt = new Request(request, { body: patchedBody });
-          return requestAsBody
-            ? origFetch.call(targetWindow, resource, { ...init, body: rebuilt as unknown as BodyInit })
-            : origFetch.call(targetWindow, new Request(rebuilt, init));
+          return origFetch.call(targetWindow, new Request(rebuilt, init));
         });
     };
     targetWindow.fetch = patchedFetch;
