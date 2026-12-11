@@ -50,8 +50,9 @@ export function transformPlayerOverlays(r: Record<string, unknown>): void {
         : null;
       // TEMPORARY diagnostic (remove once prompt delivery is confirmed on TV):
       // whether Kabuki renders timely prompts is otherwise invisible —
-      // auto-skip works through a separate DOM path.
-      console.warn(
+      // auto-skip works through a separate DOM path. console.error because
+      // gold logcat does not surface console.warn from the page.
+      console.error(
         '[SponsorBlock] timely skip prompt appended:',
         appended,
         'late:',

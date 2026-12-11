@@ -231,6 +231,43 @@ describe('severity matching', () => {
     assert.equal(getAiSlopSeverity({ handles: [], channelIds: [channelId('idonlychannel')] }), null);
   });
 
+  test('learns channel id/handle pairs from channel lockups for later UC-only video tiles', async () => {
+    await seedLists('@Blocked');
+    const learnId = `UC${'channelpartner'.padEnd(22, '0')}`;
+
+    // A channel lockup is a direct media card, so its identity is collected
+    // (and the pair is learned for later UC-only tiles); it is never itself
+    // badged here because it carries no thumbnail slot.
+    const channelLockup = {
+      lockupViewModel: {
+        contentType: 'LOCKUP_CONTENT_TYPE_CHANNEL',
+        contentId: learnId,
+        rendererContext: {
+          commandContext: {
+            onTap: { innertubeCommand: { browseEndpoint: { browseId: learnId, canonicalBaseUrl: '/@Blocked' } } },
+          },
+        },
+      },
+    } as unknown as FeedItem;
+    assert.deepEqual(extractChannelIdentity(channelLockup), { handles: ['blocked'], channelIds: [learnId] });
+    assert.equal(applyAiSlopBadge(channelLockup), null);
+
+    // A later video lockup carrying only the channel id now matches.
+    const overlays: Array<Record<string, unknown>> = [];
+    const videoLockup: FeedItem = {
+      lockupViewModel: {
+        contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+        contentId: 'vid000000006',
+        contentImage: { thumbnailViewModel: { overlays } },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: learnId } } } },
+        },
+      },
+    };
+    assert.equal(applyAiSlopBadge(videoLockup), 'block');
+    assert.equal(overlays.length, 1);
+  });
+
   test('bounds the learned channel-handle map by clearing it at the cap', async () => {
     await seedLists('@Cap0000\n', '');
     // Fixed-width indexes: zero-padding variable-length names would collide

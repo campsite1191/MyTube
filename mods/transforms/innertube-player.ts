@@ -489,4 +489,8 @@ export function stripAdsFromPayload(payload: Record<string, unknown>): void {
       return !readRecordPath(entry, 'command', 'reelWatchEndpoint', 'adClientParams')?.['isAd'];
     });
   }
+  // Paid-promotion overlay ("includes paid promotion" chip on the player).
+  if (payload['paidContentOverlay']) {
+    payload['paidContentOverlay'] = null;
+  }
 }

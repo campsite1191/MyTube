@@ -128,7 +128,13 @@ function rememberChannelHandle(channelId: string, handle: string): void {
  */
 export function extractChannelIdentity(item: FeedItem | null | undefined): ChannelIdentity {
   const target = unwrapFeedItem(item);
-  if (!target || !isDirectMediaCard(target)) return EMPTY_IDENTITY;
+  if (!target) return EMPTY_IDENTITY;
+  // Non-media items (channel lockups, shelves) collect no identity for
+  // matching — a shelf aggregates many channels — but they still TEACH the
+  // id↔handle map below: a channel lockup is often the only payload carrying
+  // both, and its video tiles (same response, processed after it) may carry
+  // only the channel id.
+  const isMediaCard = isDirectMediaCard(target);
 
   const handles = new Set<string>();
   const channelIds = new Set<string>();
@@ -149,7 +155,7 @@ export function extractChannelIdentity(item: FeedItem | null | undefined): Chann
       if (IDENTITY_SKIP_KEYS.has(key)) continue;
       const value: unknown = (node as Record<string, unknown>)[key];
       if (typeof value === 'string') {
-        if (!IDENTITY_STRING_KEYS.has(key)) continue;
+        if (!isMediaCard || !IDENTITY_STRING_KEYS.has(key)) continue;
         const handle = normalizeChannelHandle(HANDLE_PATH_RE.exec(value)?.[1]);
         if (handle) handles.add(handle);
         const pathChannelId = normalizeChannelId(CHANNEL_PATH_RE.exec(value)?.[1]);
@@ -326,20 +332,30 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
   // downloads failed) no identity can match, so skip the walk entirely.
   if (!isAnyAiSlopListLoaded()) return null;
 
-  const severity = getAiSlopSeverity(extractChannelIdentity(target));
-  if (!severity) return null;
+  const identity = extractChannelIdentity(target);
+  const severity = getAiSlopSeverity(identity);
 
-  const label = BADGE_LABELS[severity];
   const tile = isRecord(target['tileRenderer']) ? target['tileRenderer'] : null;
   const lockup = isRecord(target['lockupViewModel']) ? target['lockupViewModel'] : null;
   let injected = false;
-  if (tile) {
-    injected = appendTileOverlayBadge(tile, label) || appendTileMetadataBadge(tile, label);
-  } else if (lockup) {
-    injected = appendLockupOverlayBadge(lockup, label);
+  if (severity) {
+    const label = BADGE_LABELS[severity];
+    if (tile) {
+      injected = appendTileOverlayBadge(tile, label) || appendTileMetadataBadge(tile, label);
+    } else if (lockup) {
+      injected = appendLockupOverlayBadge(lockup, label);
+    }
   }
 
-  if (!injected) return null;
+  // TEMPORARY diagnostic (remove once badge delivery is confirmed on TV):
+  // gold logcat surfaces console.error, and lockup form/identity/severity is
+  // otherwise invisible — Shorts-form lockups cannot badge by design, and
+  // UC-only lockups depend on the learned handle map above.
+  if ('lockupViewModel' in target || 'shortsLockupViewModel' in target) {
+    console.error('[AiSlopDiag]', Object.keys(target).join(','), JSON.stringify(identity), severity, injected);
+  }
+
+  if (!severity || !injected) return null;
   markedItems.set(target, severity);
   return severity;
 }

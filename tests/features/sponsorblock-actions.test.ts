@@ -33,9 +33,10 @@ describe('appendSponsorBlockTimelyActions', () => {
     assert.equal(nonAuto.length, 1);
     assert.match(JSON.stringify(nonAuto[0]), /Skip recap or preview/);
 
-    // The prompt button carries our SKIP custom action directly on the
-    // button command (the shape Kabuki renders for transport buttons), and
-    // trigger/timeout are whole milliseconds even for fractional segments.
+    // The prompt button carries our SKIP custom action under
+    // showEngagementPanelEndpoint (the shape Kabuki renders for timely
+    // actions, as in TizenTube), and trigger/timeout are whole milliseconds
+    // even for fractional segments.
     const fractional: unknown[] = [];
     appendSponsorBlockTimelyActions(fractional, [
       { UUID: 'c1', category: 'intro', actionType: 'skip', segment: [0.4, 4.234312] },
@@ -45,17 +46,20 @@ describe('appendSponsorBlockTimelyActions', () => {
         triggerTimeMs: number;
         timeoutMs: number;
         actionButtons: Array<{
-          buttonRenderer: { command: { customAction: { action: string; parameters: { time: number } } } };
+          buttonRenderer: {
+            command: {
+              showEngagementPanelEndpoint: { customAction: { action: string; parameters: { time: number } } };
+            };
+          };
         }>;
       };
     };
     assert.equal(prompt.timelyActionRenderer.triggerTimeMs, 400);
     assert.equal(prompt.timelyActionRenderer.timeoutMs, 3834);
-    assert.equal(prompt.timelyActionRenderer.actionButtons[0]?.buttonRenderer.command.customAction.action, 'SKIP');
-    assert.equal(
-      prompt.timelyActionRenderer.actionButtons[0]?.buttonRenderer.command.customAction.parameters.time,
-      4.234312
-    );
+    const promptCommand =
+      prompt.timelyActionRenderer.actionButtons[0]?.buttonRenderer.command.showEngagementPanelEndpoint;
+    assert.equal(promptCommand?.customAction.action, 'SKIP');
+    assert.equal(promptCommand?.customAction.parameters.time, 4.234312);
   });
 });
 

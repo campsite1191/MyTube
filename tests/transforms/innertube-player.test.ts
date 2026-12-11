@@ -736,6 +736,7 @@ describe('stripAdsFromPayload', () => {
       adPlacements: [{ adPlacementRenderer: {} }],
       playerAds: [{ playerLegacyDesktopWatchAdsRenderer: {} }],
       adSlots: [{ adSlotRenderer: {} }],
+      paidContentOverlay: { paidContentOverlayRenderer: {} },
       entries: [
         null,
         { command: { reelWatchEndpoint: { videoId: 'v1' } } },
@@ -749,6 +750,7 @@ describe('stripAdsFromPayload', () => {
     assert.deepEqual(payload['adPlacements'], []);
     assert.equal(payload['playerAds'], false);
     assert.deepEqual(payload['adSlots'], []);
+    assert.equal(payload['paidContentOverlay'], null);
     assert.equal((payload['entries'] as unknown[]).length, 3);
   });
 });

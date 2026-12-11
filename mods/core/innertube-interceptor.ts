@@ -16,6 +16,35 @@ import { whenYttvReady } from './yttv-bridge.ts';
 // InnerTube responses, so transforming them would corrupt addon data.
 const EXTERNAL_JSON_HOSTS = ['sponsor.ajay.app', 'returnyoutubedislikeapi.com'] as const;
 
+// Ad-beacon hosts (DoubleClick / AdSense / AdServices). Kabuki fires these
+// beacons even though payload ads are stripped; on networks whose DNS
+// sinkholes them (e.g. NextDNS blockpage IPs) every beacon becomes a
+// CERT_AUTHORITY_INVALID (-202) TLS failure in logcat. Blocking them at the
+// fetch/XHR/beacon layer avoids the doomed handshakes entirely and behaves
+// identically on every network. Exact-host and dot-suffix matching only, so
+// lookalikes (`evil-doubleclick.net`, `doubleclick.net.evil.com`) pass.
+const AD_BEACON_HOSTS = new Set(['doubleclick.net', 'googlesyndication.com', 'googleadservices.com']);
+const AD_BEACON_HOST_SUFFIXES = ['.doubleclick.net', '.googlesyndication.com', '.googleadservices.com'] as const;
+
+/** Whether a URL targets an ad-beacon host (see AD_BEACON_HOSTS). */
+export function isAdBeaconUrl(url: string): boolean {
+  if (!url) return false;
+  try {
+    const hostname = new URL(url).hostname;
+    return AD_BEACON_HOSTS.has(hostname) || AD_BEACON_HOST_SUFFIXES.some((suffix) => hostname.endsWith(suffix));
+  } catch {
+    return false;
+  }
+}
+
+/** The URL string of a fetch/sendBeacon resource, or '' when it has none. */
+function resourceUrlOf(resource: unknown): string {
+  if (typeof resource === 'string') return resource;
+  if (typeof URL !== 'undefined' && resource instanceof URL) return resource.href;
+  if (typeof Request !== 'undefined' && resource instanceof Request) return resource.url;
+  return '';
+}
+
 // Tracks parsers this module wrapped, mapping each wrapper back to the
 // parser it replaced. A double install (or a re-wrapped `_yttv` parser) then
 // unwraps first so transforms never stack, uninstall can restore only the
@@ -187,6 +216,9 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
       candidate.method === 'POST' &&
       candidate.url.includes('/youtubei/v1/');
     const patchedFetch: typeof targetWindow.fetch = (resource, init) => {
+      if (isAdBeaconUrl(resourceUrlOf(resource))) {
+        return Promise.reject(new TypeError('Failed to fetch'));
+      }
       if (init && typeof init.body === 'string') {
         const patchedBody = patchPlaybackContextBody(init.body);
         if (patchedBody !== null) {
@@ -223,12 +255,43 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
     stack.defer(() => {
       if (targetWindow.fetch === patchedFetch) targetWindow.fetch = origFetch;
     });
+
+    // sendBeacon(adBeacon) reports failure (false) without sending: beacons
+    // are fire-and-forget, so callers already tolerate a false return.
+    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+      const origSendBeacon = navigator.sendBeacon.bind(navigator);
+      const patchedSendBeacon: typeof navigator.sendBeacon = (url, data) =>
+        isAdBeaconUrl(resourceUrlOf(url)) ? false : origSendBeacon(url, data);
+      navigator.sendBeacon = patchedSendBeacon;
+      stack.defer(() => {
+        if (navigator.sendBeacon === patchedSendBeacon) navigator.sendBeacon = origSendBeacon;
+      });
+    }
   }
 
   if (typeof XMLHttpRequest !== 'undefined' && typeof XMLHttpRequest.prototype?.send === 'function') {
     const xhrProto = XMLHttpRequest.prototype;
     const origXhrSend = xhrProto.send;
+    const origXhrOpen = xhrProto.open;
+    // send() alone cannot see the URL, so open() records it per instance.
+    const xhrUrls = new WeakMap<XMLHttpRequest, string>();
+    const patchedXhrOpen = function (this: XMLHttpRequest, ...args: [string, string | URL, ...unknown[]]): void {
+      xhrUrls.set(this, resourceUrlOf(args[1]));
+      origXhrOpen.apply(this, args as Parameters<typeof origXhrOpen>);
+    } as typeof origXhrOpen;
+    xhrProto.open = patchedXhrOpen;
+    stack.defer(() => {
+      if (xhrProto.open === patchedXhrOpen) xhrProto.open = origXhrOpen;
+    });
     const patchedXhrSend = function (this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null): void {
+      if (isAdBeaconUrl(xhrUrls.get(this) ?? '')) {
+        // Network-complete failure without touching the wire: readyState
+        // DONE plus an async error event, like a failed connection.
+        queueMicrotask(() => {
+          this.dispatchEvent(new ProgressEvent('error'));
+        });
+        return;
+      }
       if (typeof body === 'string') {
         const patchedBody = patchPlaybackContextBody(body);
         if (patchedBody !== null) {

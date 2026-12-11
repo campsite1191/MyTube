@@ -150,6 +150,11 @@ export function transformTransportControls(r: Record<string, unknown>): void {
   const tcRenderer = getTransportControlsRenderer(r);
   if (!tcRenderer) return;
 
+  // TEMPORARY diagnostic (remove once the surviving Next button's shape is
+  // identified): the on-TV ⏭ after Description is not in the lists this
+  // filter sweeps, and gold logcat only surfaces console.error.
+  console.error('[TransportDiag]', JSON.stringify(tcRenderer).slice(0, 1500));
+
   for (const directKey of DIRECT_PREV_NEXT_KEYS) {
     if (directKey in tcRenderer) {
       delete tcRenderer[directKey];

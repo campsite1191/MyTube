@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 
 import {
   installInnertubeInterceptor,
+  isAdBeaconUrl,
   patchPlaybackContextBody,
   syncYttvPreviewAndJson,
 } from '../../mods/core/innertube-interceptor.ts';
@@ -486,5 +487,115 @@ describe('innertube-interceptor Request bodies', () => {
     // fallback: the catch only covers the body read.
     await assert.rejects(() => patchedFetch('https://reclaim', { body: new MockRequest('https://r') }));
     assert.equal(sentToReclaim, 1);
+  });
+});
+
+describe('innertube-interceptor ad-beacon blocking', () => {
+  test('isAdBeaconUrl matches ad hosts and rejects lookalikes', () => {
+    assert.equal(isAdBeaconUrl('https://googleads.g.doubleclick.net/pagead'), true);
+    assert.equal(isAdBeaconUrl('https://doubleclick.net/'), true);
+    assert.equal(isAdBeaconUrl('https://tpc.googlesyndication.com/'), true);
+    assert.equal(isAdBeaconUrl('https://www.googleadservices.com/'), true);
+    assert.equal(isAdBeaconUrl('https://evil-doubleclick.net/'), false);
+    assert.equal(isAdBeaconUrl('https://doubleclick.net.evil.com/'), false);
+    assert.equal(isAdBeaconUrl('https://www.youtube.com/'), false);
+    assert.equal(isAdBeaconUrl(''), false);
+    assert.equal(isAdBeaconUrl('not a url'), false);
+  });
+
+  test('blocks ad-beacon fetch, sendBeacon, and XHR without touching the network', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'XMLHttpRequest', 'ProgressEvent'], () => {
+      restore();
+      delete (globalThis.navigator as unknown as Record<string, unknown>)['sendBeacon'];
+    });
+
+    const sentFetches: unknown[] = [];
+    const origFetchFn = async (resource: unknown) => {
+      sentFetches.push(resource);
+      return new Response('{}', { status: 200 });
+    };
+    const beaconCalls: string[] = [];
+    const origBeacon = (url: string | URL): boolean => {
+      beaconCalls.push(String(url));
+      return true;
+    };
+    const xhrSent: Array<{ url: string; body: unknown }> = [];
+    const xhrErrors: string[] = [];
+    class MockXhr {
+      url = '';
+      open(_method: string, url: string | URL): void {
+        this.url = String(url);
+      }
+      send(body?: unknown): void {
+        xhrSent.push({ url: this.url, body });
+      }
+      dispatchEvent(event: Event): boolean {
+        xhrErrors.push(event.type);
+        return true;
+      }
+    }
+
+    const fakeWindow: Record<string, unknown> = {
+      fetch: origFetchFn,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    globals['window'] = fakeWindow;
+    globals['XMLHttpRequest'] = MockXhr;
+    globals['ProgressEvent'] = class extends Event {};
+    // Node's navigator global is getter-only; stub the method on the instance.
+    Object.defineProperty(globalThis.navigator, 'sendBeacon', {
+      value: origBeacon,
+      writable: true,
+      configurable: true,
+    });
+
+    const restore = installInnertubeInterceptor((payload) => payload);
+    const patchedFetch = fakeWindow['fetch'] as typeof fetch;
+
+    // fetch blocked for string, URL, and Request resources alike.
+    await assert.rejects(() => patchedFetch('https://googleads.g.doubleclick.net/beacon'));
+    await assert.rejects(() => patchedFetch(new URL('https://tpc.googlesyndication.com/x')));
+    await assert.rejects(() => patchedFetch(new Request('https://www.googleadservices.com/ping')));
+    assert.equal(sentFetches.length, 0);
+
+    // Non-ad fetch passes through (including a resource with no URL string).
+    await patchedFetch('https://www.youtube.com/youtubei/v1/browse');
+    await patchedFetch({} as Request);
+    assert.equal(sentFetches.length, 2);
+
+    // sendBeacon: ad URLs report failure unsent; others go through.
+    const sendBeacon = (globals['navigator'] as { sendBeacon: typeof navigator.sendBeacon }).sendBeacon;
+    assert.equal(sendBeacon('https://googleads.g.doubleclick.net/beacon', 'x'), false);
+    assert.equal(sendBeacon(new URL('https://doubleclick.net/b'), 'x'), false);
+    assert.equal(sendBeacon('https://www.youtube.com/api/beacon', 'x'), true);
+    assert.deepEqual(beaconCalls, ['https://www.youtube.com/api/beacon']);
+
+    // XHR: ad URL opened then sent never reaches the transport and errors.
+    const adXhr = new MockXhr();
+    adXhr.open('POST', 'https://googleads.g.doubleclick.net/xhr');
+    adXhr.send('payload');
+    await Promise.resolve();
+    assert.equal(xhrSent.length, 0);
+    assert.deepEqual(xhrErrors, ['error']);
+
+    const okXhr = new MockXhr();
+    okXhr.open('POST', 'https://www.youtube.com/youtubei/v1/player');
+    okXhr.send('body');
+    assert.deepEqual(xhrSent, [{ url: 'https://www.youtube.com/youtubei/v1/player', body: 'body' }]);
+
+    // XHR sent without open (no recorded URL) passes through untouched.
+    const bareXhr = new MockXhr();
+    bareXhr.send('bare');
+    assert.equal(xhrSent.length, 2);
+
+    restore();
+    assert.equal(fakeWindow['fetch'], origFetchFn);
+    // sendBeacon is restored to a bound wrapper around the original stub.
+    const restoredBeacon = (globalThis.navigator as { sendBeacon: typeof navigator.sendBeacon }).sendBeacon;
+    assert.equal(restoredBeacon('https://www.youtube.com/after-restore', 'x'), true);
+    assert.equal(beaconCalls[beaconCalls.length - 1], 'https://www.youtube.com/after-restore');
+    assert.equal(MockXhr.prototype.open.length >= 0, true);
   });
 });

@@ -372,7 +372,13 @@ function hasRelevantInnertubeKey(r: Record<string, unknown>): boolean {
 }
 
 function stripPlayerNoise(target: Record<string, unknown>): void {
-  if (target['adPlacements'] || target['playerAds'] || target['adSlots'] || target['entries']) {
+  if (
+    target['adPlacements'] ||
+    target['playerAds'] ||
+    target['adSlots'] ||
+    target['entries'] ||
+    target['paidContentOverlay']
+  ) {
     stripAdsFromPayload(target);
   }
   if (target['endscreen']) {
@@ -423,7 +429,15 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
       });
     }
 
-    const adKeys = ['adPlacements', 'playerAds', 'adSlots', 'entries', 'endscreen', 'messages'] as const;
+    const adKeys = [
+      'adPlacements',
+      'playerAds',
+      'adSlots',
+      'entries',
+      'paidContentOverlay',
+      'endscreen',
+      'messages',
+    ] as const;
     if (adKeys.some((key) => r[key]) || playerResponse) {
       runStage('stripPlayerNoise', () => {
         stripPlayerNoise(r);
