@@ -315,7 +315,7 @@ diff --git a/cobalt/browser/metrics/cobalt_metrics_log_uploader.cc b/cobalt/brow
 index f4427e8..12357ad 100644
 --- a/cobalt/browser/metrics/cobalt_metrics_log_uploader.cc
 +++ b/cobalt/browser/metrics/cobalt_metrics_log_uploader.cc
-@@ -27,58 +27,16 @@
+@@ -27,57 +27,15 @@
  
  namespace cobalt {
  
@@ -375,7 +375,18 @@ index f4427e8..12357ad 100644
 +  (void)service_type_;
  }
  
- void CobaltMetricsLogUploader::SetMetricsListener(
+@@ -84,11 +42,1 @@
+-void CobaltMetricsLogUploader::SetMetricsListener(
+-    ::mojo::PendingRemote<::h5vcc_metrics::mojom::MetricsListener> listener) {
+-  metrics_listener_.Bind(std::move(listener));
+-  metrics_listener_.set_disconnect_handler(base::BindOnce(
+-      &CobaltMetricsLogUploader::OnCloseConnection, GetWeakPtr()));
+-}
+-
+-void CobaltMetricsLogUploader::OnCloseConnection() {
+-  metrics_listener_.reset();
+-}
+ }  // namespace cobalt
 diff --git a/cobalt/browser/metrics/cobalt_metrics_service_client.cc b/cobalt/browser/metrics/cobalt_metrics_service_client.cc
 index ee2eb45..68e625a 100644
 --- a/cobalt/browser/metrics/cobalt_metrics_service_client.cc
@@ -434,27 +445,27 @@ index ee2eb45..68e625a 100644
  
    log_uploader_ = CreateLogUploaderInternal();
    log_uploader_weak_ptr_ = log_uploader_->GetWeakPtr();
-@@ -212,47 +172,17 @@ void CobaltMetricsServiceClient::Initialize() {
+@@ -212,47 +172,3 @@ void CobaltMetricsServiceClient::Initialize() {
 -  StartIdleRefreshTimer();
 -  StartMemoryMetricsLogger();
 -  StartCpuMetricsLogger();
  }
  
- void CobaltMetricsServiceClient::StartMemoryMetricsLogger() {
-   CHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+-void CobaltMetricsServiceClient::StartMemoryMetricsLogger() {
+-  CHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 -  memory_state_.emplace(base::ThreadPool::CreateSequencedTaskRunner({}),
 -                        CreateMemoryMetricsEmitter());
 -  memory_state_.AsyncCall(&MemoryPollingState::RecordMetricsAfterDelay);
- }
- 
- void CobaltMetricsServiceClient::StartCpuMetricsLogger() {
-   CHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+-}
+-
+-void CobaltMetricsServiceClient::StartCpuMetricsLogger() {
+-  CHECK_CALLED_ON_VALID_THREAD(thread_checker_);
 -  cpu_state_.emplace(base::ThreadPool::CreateSequencedTaskRunner({}),
 -                     CreateCpuMetricsEmitter());
 -  cpu_state_.AsyncCall(&CpuPollingState::RecordMetricsAfterDelay);
- }
- 
- void CobaltMetricsServiceClient::StartIdleRefreshTimer() {
+-}
+-
+-void CobaltMetricsServiceClient::StartIdleRefreshTimer() {
 -  if (idle_refresh_timer_.IsRunning()) {
 -    idle_refresh_timer_.Stop();
 -  }
@@ -479,13 +490,10 @@ index ee2eb45..68e625a 100644
 -      &CobaltMetricsServiceClient::OnApplicationNotIdleInternal);
 -  DLOG(INFO) << "Starting refresh timer for: "
 -             << idle_refresh_timer_.GetCurrentDelay().InSeconds() << " seconds";
-+  CHECK_CALLED_ON_VALID_THREAD(thread_checker_);
-+  (void)min_idle_refresh_interval_;
-+  idle_refresh_timer_.Stop();
- }
- 
+-}
+-
  std::unique_ptr<metrics::MetricsService>
-@@ -383,14 +313,14 @@ GURL CobaltMetricsServiceClient::GetMetricsServerUrl() {
+@@ -383,14 +299,14 @@ GURL CobaltMetricsServiceClient::GetMetricsServerUrl() {
    // This below is made up, and in any case likely not to be used (it ends up in
    // CreateUploader()'s `server_url`. Return empty and use instead logic in
    // CobaltMetricsLogUploader.
@@ -502,3 +510,82 @@ index ee2eb45..68e625a 100644
  }
  
  std::unique_ptr<metrics::MetricsLogUploader>
+@@ -421,6 +337,4 @@ void CobaltMetricsServiceClient::GetStandardUploadInterval() {
+ 
+ void CobaltMetricsServiceClient::SetUploadInterval(base::TimeDelta interval) {
+   upload_interval_ = interval;
+-  // If upload interval changes, update idle refresh timer accordingly.
+-  StartIdleRefreshTimer();
+ }
+@@ -430,6 +344,6 @@ void CobaltMetricsServiceClient::SetMetricsListener(
+ void CobaltMetricsServiceClient::SetMetricsListener(
+     ::mojo::PendingRemote<::h5vcc_metrics::mojom::MetricsListener> listener) {
+   CHECK_CALLED_ON_VALID_THREAD(thread_checker_);
+-  log_uploader_weak_ptr_->SetMetricsListener(std::move(listener));
++  (void)listener;
+ }
+ 
+diff --git a/cobalt/browser/metrics/cobalt_metrics_service_client.h b/cobalt/browser/metrics/cobalt_metrics_service_client.h
+--- a/cobalt/browser/metrics/cobalt_metrics_service_client.h
++++ b/cobalt/browser/metrics/cobalt_metrics_service_client.h
+@@ -104,6 +104,3 @@
+   void SetUploadInterval(base::TimeDelta interval);
+-  void SetMinIdleRefreshIntervalForTesting(base::TimeDelta interval) {
+-    min_idle_refresh_interval_ = interval;
+-  }
+   void SetMetricsListener(
+       ::mojo::PendingRemote<::h5vcc_metrics::mojom::MetricsListener> listener);
+@@ -122,6 +119,5 @@
+   // Completes the two-phase initialization of CobaltMetricsServiceClient.
+   void Initialize();
+ 
+-  base::RepeatingTimer idle_refresh_timer_;
+ 
+  private:
+@@ -130,10 +126,5 @@
+ 
+-  // Starts the periodic memory metrics logger.
+-  void StartMemoryMetricsLogger();
+-
+-  // Starts the periodic CPU metrics logger.
+-  void StartCpuMetricsLogger();
+ 
+   template <typename T>
+   void ScheduleRecordForTestingInternal(base::SequenceBound<T>& state,
+                                         base::OnceClosure done_callback);
+@@ -157,11 +148,6 @@
+   // Virtual to be overridden in tests.
+   virtual void OnApplicationNotIdleInternal();
+ 
+-  // Periodically tells UMA the app is not idle so that metrics payloads
+-  // continue to be uploaded.
+-  // TODO(cobalt, b/417477183): Consider removing this when user actions work in
+-  // Kabuki.
+-  void StartIdleRefreshTimer();
+ 
+   const std::unique_ptr<variations::SyntheticTrialRegistry>
+       synthetic_trial_registry_;
+@@ -175,7 +161,6 @@
+   base::TimeDelta upload_interval_ = kStandardUploadIntervalMinutes;
+ 
+-  base::TimeDelta min_idle_refresh_interval_ = kMinIdleRefreshInterval;
+ 
+   // State objects for background metrics collection.
+   base::SequenceBound<MemoryPollingState> memory_state_;
+   base::SequenceBound<CpuPollingState> cpu_state_;
+diff --git a/cobalt/browser/metrics/cobalt_metrics_log_uploader.h b/cobalt/browser/metrics/cobalt_metrics_log_uploader.h
+--- a/cobalt/browser/metrics/cobalt_metrics_log_uploader.h
++++ b/cobalt/browser/metrics/cobalt_metrics_log_uploader.h
+@@ -56,6 +56,3 @@
+ 
+-  // Virtual for overriding in tests.
+-  virtual void SetMetricsListener(
+-      ::mojo::PendingRemote<::h5vcc_metrics::mojom::MetricsListener> listener);
+ 
+  private:
+@@ -62,5 +59,2 @@
+-  // Cleans up and resets any open listeners.
+-  void OnCloseConnection();
+ 
+-  mojo::Remote<h5vcc_metrics::mojom::MetricsListener> metrics_listener_;
+   const ::metrics::MetricsLogUploader::MetricServiceType service_type_;

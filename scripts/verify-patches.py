@@ -3,7 +3,7 @@
 
 Enforces:
 - CP-INV-01: Clean sequential git apply with strict zero hunk offset (--unidiff-zero)
-- CP-INV-02: Strict single-owner file disjointness across 01–08 (30 unique files)
+- CP-INV-02: Strict single-owner file disjointness across 01–08 (32 unique files)
 - Post-patch semantic invariants across all 8 domains (CP-01..CP-08) and exclusions (rationale in the private MySpecs repo)
 
 Every check raises on failure through `require`, never a bare `assert`: these
@@ -79,7 +79,7 @@ def verify_patches(cobalt_ref: str) -> None:
                     )
                     owner_by_target[rel] = pname
 
-    require(len(owner_by_target) == 30, f"Expected 30 disjoint target files, found {len(owner_by_target)}")
+    require(len(owner_by_target) == 32, f"Expected 32 disjoint target files, found {len(owner_by_target)}")
     require("starboard/shared/starboard/player/decoded_audio_internal.cc"
         not in owner_by_target, "SIMD must stay behind the experiment key; do not patch the compile-time default")
 
@@ -211,6 +211,22 @@ def verify_patches(cobalt_ref: str) -> None:
         require("https://youtube.com/tv/uma" not in metrics_client_src, 'expected: "https://youtube.com/tv/uma" not in metrics_client_src')
         require("FileMetricsProvider periodic reader is never registered" in metrics_client_src, 'expected: "FileMetricsProvider periodic reader is never registered" in metrics_client_src')
         require("features::kCobaltStabilityMetricsDeduplication)) {" not in metrics_client_src, 'expected: "features::kCobaltStabilityMetricsDeduplication)) {" not in metrics_client_src')
+        # The periodic start methods and their declarations are excised, not
+        # just stubbed: nothing may reference the idle-refresh machinery.
+        require("StartIdleRefreshTimer" not in metrics_client_src, 'expected: "StartIdleRefreshTimer" not in metrics_client_src')
+        require("void CobaltMetricsServiceClient::StartMemoryMetricsLogger" not in metrics_client_src, 'expected: "void CobaltMetricsServiceClient::StartMemoryMetricsLogger" not in metrics_client_src')
+        require("void CobaltMetricsServiceClient::StartCpuMetricsLogger" not in metrics_client_src, 'expected: "void CobaltMetricsServiceClient::StartCpuMetricsLogger" not in metrics_client_src')
+        client_header_src = read_text(
+            tmpdir, "cobalt/browser/metrics/cobalt_metrics_service_client.h"
+        )
+        require("StartIdleRefreshTimer" not in client_header_src, 'expected: "StartIdleRefreshTimer" not in client_header_src')
+        require("idle_refresh_timer_" not in client_header_src, 'expected: "idle_refresh_timer_" not in client_header_src')
+        require("min_idle_refresh_interval_" not in client_header_src, 'expected: "min_idle_refresh_interval_" not in client_header_src')
+        uploader_header_src = read_text(
+            tmpdir, "cobalt/browser/metrics/cobalt_metrics_log_uploader.h"
+        )
+        require("metrics_listener_" not in uploader_header_src, 'expected: "metrics_listener_" not in uploader_header_src')
+        require("SetMetricsListener" not in uploader_header_src, 'expected: "SetMetricsListener" not in uploader_header_src')
 
         # Domain 03: Browser features
         features_src = read_text(tmpdir, "cobalt/browser/features.cc")
@@ -473,13 +489,14 @@ def verify_patches(cobalt_ref: str) -> None:
         # AV1 startup is enabled only through Media.EnableAv1StartupOptimization.
         require('STARBOARD_FEATURE(kEnableAv1StartupOptimization,\n                  "EnableAv1StartupOptimization",\n                  false)' in feature_cfg_src, 'expected: \'STARBOARD_FEATURE(kEnableAv1StartupOptimization,\\n                  "EnableAv1StartupOptimization",\\n                  false)\' in feature_cfg_src')
         require('STARBOARD_FEATURE(kEnableExoPlayer, "EnableExoPlayer", true)' in feature_cfg_src, 'expected: \'STARBOARD_FEATURE(kEnableExoPlayer, "EnableExoPlayer", true)\' in feature_cfg_src')
-        # YouTube's H264 tops out at 1080p, so the decoder's maximum supported
-        # size must not be used as KEY_MAX_WIDTH/KEY_MAX_HEIGHT.
+        # No C++ consumer reads kLimitH264MaxVideoSizeTo1080p upstream, and
+        # YouTube's H264 ladder already tops out at 1080p, so the flip was
+        # dead weight: the upstream false default stays.
         require((
             'STARBOARD_FEATURE(kLimitH264MaxVideoSizeTo1080p,\n'
             '                  "LimitH264MaxVideoSizeTo1080p",\n'
-            '                  true)'
-        ) in feature_cfg_src, 'expected: kLimitH264MaxVideoSizeTo1080p to default to true')
+            '                  false)'
+        ) in feature_cfg_src, 'expected: kLimitH264MaxVideoSizeTo1080p to keep its upstream false default')
         require('STARBOARD_FEATURE(kForceFlushDecoderDuringReset,\n                  "ForceFlushDecoderDuringReset",\n                  false)' in feature_cfg_src, 'expected: \'STARBOARD_FEATURE(kForceFlushDecoderDuringReset,\\n                  "ForceFlushDecoderDuringReset",\\n                  false)\' in feature_cfg_src')
         require('STARBOARD_FEATURE(kReleaseVideoFramesAfterAudioStarts,\n                  "ReleaseVideoFramesAfterAudioStarts",\n                  false)' in feature_cfg_src, 'expected: \'STARBOARD_FEATURE(kReleaseVideoFramesAfterAudioStarts,\\n                  "ReleaseVideoFramesAfterAudioStarts",\\n                  false)\' in feature_cfg_src')
 
@@ -498,7 +515,7 @@ def verify_patches(cobalt_ref: str) -> None:
         require('"Media.SkipFlushOnDecoderTeardown", true);' in exp_features_src, 'expected: \'"Media.SkipFlushOnDecoderTeardown", true);\' in exp_features_src')
         require('kMediaEnableFlushDuringSeek(\n    "Media.EnableFlushDuringSeek");' in exp_features_src, 'expected: \'kMediaEnableFlushDuringSeek(\\n    "Media.EnableFlushDuringSeek");\' in exp_features_src')
 
-        print(f"All 8 patches (30 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
+        print(f"All 8 patches (32 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
 
 
 def resolve_upstream_ref() -> str:

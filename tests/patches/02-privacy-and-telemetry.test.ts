@@ -5,7 +5,7 @@ import { getFileDiff, hasAddedLineContaining, hasRemovedLineContaining, loadPatc
 const PATCH_NAME = '02-privacy-and-telemetry.patch';
 
 describe(PATCH_NAME, () => {
-  test('owns exactly the 7 Crashpad, UMA, H5vccMetrics, and AdvertisingId files', () => {
+  test('owns exactly the 9 Crashpad, UMA, H5vccMetrics, and AdvertisingId files', () => {
     const patch = loadPatch(PATCH_NAME);
     assert.deepEqual([...patch.files.keys()].sort(), [
       'cobalt/android/apk/app/src/main/java/dev/cobalt/coat/AdvertisingId.java',
@@ -14,7 +14,9 @@ describe(PATCH_NAME, () => {
       'cobalt/browser/h5vcc_metrics/h5vcc_metrics_impl.cc',
       'cobalt/browser/metrics/cobalt_enabled_state_provider.cc',
       'cobalt/browser/metrics/cobalt_metrics_log_uploader.cc',
+      'cobalt/browser/metrics/cobalt_metrics_log_uploader.h',
       'cobalt/browser/metrics/cobalt_metrics_service_client.cc',
+      'cobalt/browser/metrics/cobalt_metrics_service_client.h',
     ]);
   });
 
@@ -82,5 +84,20 @@ describe(PATCH_NAME, () => {
     assert.equal(hasRemovedLineContaining(client, 'features::kCobaltStabilityMetricsDeduplication)) {'), true);
     assert.equal(hasAddedLineContaining(client, 'FileMetricsProvider periodic reader is never registered'), true);
     assert.equal(hasRemovedLineContaining(client, 'metrics_service_->RegisterMetricsProvider('), true);
+    // The periodic start methods are deleted outright, not stubbed, and the
+    // metrics listener is dropped at the service-client boundary.
+    assert.equal(
+      hasRemovedLineContaining(client, 'void CobaltMetricsServiceClient::StartMemoryMetricsLogger() {'),
+      true
+    );
+    assert.equal(hasRemovedLineContaining(client, 'void CobaltMetricsServiceClient::StartCpuMetricsLogger() {'), true);
+    assert.equal(hasRemovedLineContaining(client, 'void CobaltMetricsServiceClient::StartIdleRefreshTimer() {'), true);
+    assert.equal(hasAddedLineContaining(client, '(void)listener;'), true);
+    assert.equal(hasRemovedLineContaining(uploader, 'void CobaltMetricsLogUploader::SetMetricsListener('), true);
+    const clientHeader = getFileDiff(patch, 'cobalt/browser/metrics/cobalt_metrics_service_client.h');
+    assert.equal(hasRemovedLineContaining(clientHeader, 'void StartIdleRefreshTimer();'), true);
+    assert.equal(hasRemovedLineContaining(clientHeader, 'idle_refresh_timer_'), true);
+    const uploaderHeader = getFileDiff(patch, 'cobalt/browser/metrics/cobalt_metrics_log_uploader.h');
+    assert.equal(hasRemovedLineContaining(uploaderHeader, 'metrics_listener_'), true);
   });
 });
