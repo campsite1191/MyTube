@@ -100,8 +100,10 @@ def verify_patches(cobalt_ref: str) -> None:
 
         for patch_path in patches:
             pname = os.path.basename(patch_path)
+            # Zero-offset check first (non-mutating): offsets/fuzz are
+            # reported on stderr even with --check.
             proc = subprocess.run(
-                ["git", "apply", "--unidiff-zero", "--verbose", patch_path],
+                ["git", "apply", "--check", "--unidiff-zero", "--verbose", patch_path],
                 cwd=tmpdir,
                 capture_output=True,
                 text=True,
@@ -116,6 +118,19 @@ def verify_patches(cobalt_ref: str) -> None:
                         f"FAIL (CP-INV-01 non-zero hunk offset/fuzz): {pname}: {err_line}\n"
                     )
                     raise SystemExit(1)
+            # Plain apply is what the build workflow runs; zero mode alone
+            # accepts hunks (e.g. no trailing context) that plain git apply
+            # rejects. Apply for real so semantic checks see the result.
+            proc = subprocess.run(
+                ["git", "apply", patch_path],
+                cwd=tmpdir,
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            if proc.returncode != 0:
+                sys.stderr.write(f"FAIL (CP-INV-01 plain apply): {pname}\n{proc.stderr}\n")
+                raise SystemExit(1)
             print(f"OK (zero-offset): {pname}")
 
         # Domain 01: Build & packaging
