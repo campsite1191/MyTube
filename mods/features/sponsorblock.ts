@@ -173,6 +173,10 @@ class SponsorBlockHandler {
   private segments: SponsorBlockSegment[] = [];
   /** Skip-action segments in auto-skip categories, prefiltered at load so the per-tick check never re-derives action/category. */
   private autoSkipSegments: SponsorBlockSegment[] = [];
+  /** Skip-action segments outside the auto-skip set (intro etc.): shown as a manual prompt chip instead of seeking. */
+  private manualSegments: SponsorBlockSegment[] = [];
+  private promptChip: HTMLButtonElement | null = null;
+  private promptSegment: SponsorBlockSegment | null = null;
 
   private lastLayoutKey = '';
 
@@ -188,6 +192,7 @@ class SponsorBlockHandler {
   private checkAutoSkip(video: HTMLVideoElement): void {
     const now = video.currentTime;
     if (!Number.isFinite(now)) return;
+    this.syncManualPrompt(now);
     for (const segment of this.autoSkipSegments) {
       if (this.autoSkipped.has(segment.UUID)) continue;
       const [start, end] = segment.segment;
@@ -199,6 +204,49 @@ class SponsorBlockHandler {
         return;
       }
     }
+  }
+
+  /**
+   * Shows/hides the manual-skip chip for the segment under the playhead.
+   * Kabuki's SbPlayer path does not render timelyActionRenderers prompts
+   * (verified on TV: a sync-appended intro prompt never appeared), so the
+   * prompt is a plain DOM button instead — created once per session,
+   * visible only inside its segment, click seeks past it.
+   */
+  private syncManualPrompt(now: number): void {
+    const segment = this.manualSegments.find((s) => now >= s.segment[0] && now < s.segment[1]);
+    if (!segment) {
+      this.hidePrompt();
+      return;
+    }
+    if (this.promptSegment?.UUID === segment.UUID && this.promptChip) return;
+    this.promptSegment = segment;
+    if (!this.promptChip) {
+      const chip = document.createElement('button');
+      chip.type = 'button';
+      chip.style.cssText =
+        'position:fixed;right:4%;bottom:14%;z-index:2147483646;display:none;background:rgba(0,0,0,0.8);' +
+        'color:#fff;border:2px solid rgba(255,255,255,0.85);border-radius:999px;padding:10px 22px;' +
+        'font-size:18px;cursor:pointer;';
+      chip.addEventListener('click', () => {
+        if (this.video && this.promptSegment) {
+          this.video.currentTime = this.promptSegment.segment[1];
+        }
+        this.hidePrompt();
+      });
+      document.body?.appendChild?.(chip);
+      this.promptChip = chip;
+    }
+    this.promptChip.textContent = t('sponsorblock.toasts.skip', {
+      segment: t(`sponsorblock.segments.${segment.category}`),
+    });
+    this.promptChip.style.setProperty('display', 'block', 'important');
+  }
+
+  private hidePrompt(): void {
+    if (!this.promptSegment && !this.promptChip) return;
+    this.promptSegment = null;
+    this.promptChip?.style.setProperty('display', 'none', 'important');
   }
 
   private readonly durationChangeHandler = (): void => {
@@ -224,6 +272,9 @@ class SponsorBlockHandler {
       this.overlayAbort = null;
       this.segmentsOverlay?.remove();
       this.segmentsOverlay = null;
+      this.promptChip?.remove();
+      this.promptChip = null;
+      this.promptSegment = null;
       this.overlayDuration = 0;
       this.video = null;
     });
@@ -239,6 +290,11 @@ class SponsorBlockHandler {
         (segment) =>
           resolveSegmentActionType(segment) === 'skip' &&
           AUTO_SKIP_CATEGORIES.includes(segment.category as SponsorBlockCategory)
+      );
+      this.manualSegments = segments.filter(
+        (segment) =>
+          resolveSegmentActionType(segment) === 'skip' &&
+          !AUTO_SKIP_CATEGORIES.includes(segment.category as SponsorBlockCategory)
       );
 
       // Rebinds when the <video> element is replaced (teaser -> content), so

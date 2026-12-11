@@ -175,7 +175,7 @@ describe('channel identity extraction', () => {
 
   test('stops walking past the depth cap', () => {
     let deep: Record<string, unknown> = { canonicalBaseUrl: '/@deep' };
-    for (let index = 0; index < 12; index++) {
+    for (let index = 0; index < 16; index++) {
       deep = { nested: deep };
     }
     assert.deepEqual(extractChannelIdentity(makeTile({ deep })), EMPTY_IDENTITY);

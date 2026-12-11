@@ -259,4 +259,52 @@ describe('transport-controls', () => {
       trackingParams: [{ note: 'not a button' }],
     });
   });
+
+  test('transformTransportControls cleans every renderer copy in the payload', () => {
+    const makeRenderer = (): Record<string, unknown> => ({
+      skipNextButton: { buttonRenderer: {} },
+      promotedActions: [
+        { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_NEXT' },
+        { type: 'TRANSPORT_CONTROLS_BUTTON_TYPE_LIKE_BUTTON', button: { likeButtonRenderer: {} } },
+      ],
+    });
+    const nested = makeRenderer();
+    const payload: Record<string, unknown> = {
+      transportControls: { transportControlsRenderer: makeRenderer() },
+      playerOverlays: {
+        playerOverlayRenderer: { transportControls: { transportControlsRenderer: nested } },
+      },
+    };
+    transformTransportControls(payload);
+    const top = (payload['transportControls'] as { transportControlsRenderer: Record<string, unknown> })
+      .transportControlsRenderer;
+    assert.equal('skipNextButton' in top, false);
+    assert.deepEqual(
+      (top['promotedActions'] as Array<{ type: string }>).map((b) => b.type),
+      ['TRANSPORT_CONTROLS_BUTTON_TYPE_LIKE_BUTTON']
+    );
+    assert.equal('skipNextButton' in nested, false);
+    assert.deepEqual(
+      (nested['promotedActions'] as Array<{ type: string }>).map((b) => b.type),
+      ['TRANSPORT_CONTROLS_BUTTON_TYPE_LIKE_BUTTON']
+    );
+
+    // The same object reachable via two paths is cleaned once (dedupe).
+    const shared = makeRenderer();
+    const sharedPayload: Record<string, unknown> = {
+      transportControls: { transportControlsRenderer: shared },
+      transportControlsRenderer: shared,
+    };
+    transformTransportControls(sharedPayload);
+    assert.equal('skipNextButton' in shared, false);
+
+    // A renderer without a promotedActions array is skipped for highlight.
+    const noActions: Record<string, unknown> = {
+      transportControls: { transportControlsRenderer: makeRenderer() },
+      playerOverlays: {
+        playerOverlayRenderer: { transportControls: { transportControlsRenderer: { promotedActions: 'nope' } } },
+      },
+    };
+    assert.doesNotThrow(() => transformTransportControls(noActions));
+  });
 });

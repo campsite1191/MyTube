@@ -224,6 +224,7 @@ describe('fetchSponsorBlockSegments', () => {
         return {
           classList: { add: () => {} },
           style: { display: '', setProperty: () => {} },
+          addEventListener: () => {},
           children,
           append: (...els: unknown[]) => children.push(...els),
           replaceChildren: (...els: unknown[]) => {
@@ -368,6 +369,7 @@ describe('fetchSponsorBlockSegments', () => {
         return {
           classList: { add: () => {} },
           style: { display: '', setProperty: () => {} },
+          addEventListener: () => {},
           children,
           append: (...els: unknown[]) => children.push(...els),
           replaceChildren: (...els: unknown[]) => {
@@ -535,6 +537,7 @@ describe('fetchSponsorBlockSegments', () => {
         return {
           classList: { add: () => {} },
           style: { display: '', setProperty: () => {} },
+          addEventListener: () => {},
           children,
           append: (...els: unknown[]) => children.push(...els),
           replaceChildren: (...els: unknown[]) => {
@@ -649,6 +652,178 @@ describe('fetchSponsorBlockSegments', () => {
     currentTime = Number.NaN;
     fireTimeupdate();
     assert.ok(Number.isNaN(currentTime), 'non-finite time never seeks');
+  });
+
+  test('shows the manual-skip chip inside intro segments and seeks on click', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'document', 'fetch', 'CSSStyleSheet', 'MutationObserver']);
+
+    const winListeners = new Map<string, Set<() => void>>();
+    const videoListeners = new Map<string, Set<() => void>>();
+    const fakeLocation = { hash: '#/', search: '' };
+    let currentTime = 0;
+
+    globals['CSSStyleSheet'] = class {
+      cssText = '';
+      replaceSync(text: string): void {
+        this.cssText = text;
+      }
+    };
+    globals['MutationObserver'] = class {
+      observe(): void {}
+      disconnect(): void {}
+    };
+    globals['window'] = {
+      location: fakeLocation,
+      addEventListener: (type: string, fn: () => void) => {
+        const set = winListeners.get(type) ?? new Set();
+        set.add(fn);
+        winListeners.set(type, set);
+      },
+    };
+
+    interface FakeEl {
+      tag: string;
+      style: { cssText: string; display: string; setProperty: (k: string, v: string) => void };
+      textContent: string;
+      type: string;
+      listeners: Record<string, () => void>;
+      addEventListener: (type: string, fn: () => void) => void;
+      classList: { add: () => void; contains: () => boolean; [Symbol.iterator]: () => IterableIterator<string> };
+      children: unknown[];
+      append: (...els: unknown[]) => void;
+      replaceChildren: (...els: unknown[]) => void;
+      remove: () => void;
+      isConnected: boolean;
+      getBoundingClientRect: () => { left: number; top: number; width: number; height: number };
+    }
+    const makeEl = (tag: string): FakeEl => {
+      const el: FakeEl = {
+        tag,
+        style: {
+          cssText: '',
+          display: '',
+          setProperty(k: string, v: string) {
+            (this as unknown as Record<string, string>)[k] = v;
+          },
+        },
+        textContent: '',
+        type: '',
+        listeners: {},
+        addEventListener(type: string, fn: () => void) {
+          el.listeners[type] = fn;
+        },
+        classList: { add: () => {}, contains: () => false, *[Symbol.iterator]() {} },
+        children: [],
+        append: (...els: unknown[]) => el.children.push(...els),
+        replaceChildren: (...els: unknown[]) => {
+          el.children.length = 0;
+          el.children.push(...els);
+        },
+        remove: () => {},
+        isConnected: true,
+        getBoundingClientRect: () => ({ left: 0, top: 0, width: 100, height: 10 }),
+      };
+      return el;
+    };
+    const created: FakeEl[] = [];
+    const mounted: FakeEl[] = [];
+    const appendedOverlays: FakeEl[] = [];
+    const videoEl = {
+      duration: 60,
+      get currentTime() {
+        return currentTime;
+      },
+      set currentTime(v: number) {
+        currentTime = v;
+      },
+      addEventListener: (type: string, fn: () => void, opts?: { signal?: AbortSignal }) => {
+        if (opts?.signal?.aborted) return;
+        const set = videoListeners.get(type) ?? new Set();
+        set.add(fn);
+        videoListeners.set(type, set);
+        opts?.signal?.addEventListener('abort', () => set.delete(fn), { once: true });
+      },
+    };
+    globals['document'] = {
+      body: {
+        appendChild: (el: FakeEl) => mounted.push(el),
+      },
+      documentElement: {},
+      adoptedStyleSheets: [],
+      createElement: (tag: string) => {
+        const el = makeEl(tag);
+        created.push(el);
+        return el;
+      },
+      querySelector: (sel: string) => {
+        if (sel === 'video') return videoEl;
+        if (sel.includes('slider')) return makeEl('div');
+        if (sel === 'ytlr-redux-connect-ytlr-progress-bar') {
+          return {
+            getBoundingClientRect: () => ({ left: 0, top: 0, width: 1000, height: 20 }),
+            appendChild: (el: FakeEl) => appendedOverlays.push(el),
+          };
+        }
+        if (sel === 'ytlr-progress-bar')
+          return { isConnected: true, getAttribute: () => 'true', classList: { contains: () => false } };
+        return null;
+      },
+    };
+    globals['fetch'] = (async () =>
+      new Response(
+        JSON.stringify([
+          {
+            videoID: 'chipVid1',
+            segments: [
+              { UUID: 'intro1', category: 'intro', actionType: 'skip', segment: [0, 3] },
+              { UUID: 'spon1', category: 'sponsor', actionType: 'skip', segment: [10, 12] },
+            ],
+          },
+        ]),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )) as typeof fetch;
+
+    const uninstallSponsorBlock = installSponsorBlock();
+    t.after(uninstallSponsorBlock);
+    fakeLocation.hash = '#/watch?v=chipVid1';
+    for (const fn of winListeners.get('hashchange') ?? []) fn();
+    await waitFor(() => appendedOverlays.length === 1);
+
+    const fireTimeupdate = (): void => {
+      for (const fn of videoListeners.get('timeupdate') ?? []) fn();
+    };
+    const chip = (): FakeEl | undefined => created.find((el) => el.tag === 'button');
+
+    // Outside any manual segment: no chip is created.
+    currentTime = 20;
+    fireTimeupdate();
+    assert.equal(chip(), undefined);
+
+    // Entering the intro segment shows the chip, mounted on body.
+    currentTime = 1;
+    fireTimeupdate();
+    assert.match(chip()?.textContent ?? '', /Skip intro/);
+    assert.equal(chip()?.style.display, 'block');
+    assert.deepEqual(mounted, [chip()]);
+
+    // Staying inside the segment reuses the same chip element.
+    currentTime = 2;
+    fireTimeupdate();
+    assert.equal(created.filter((el) => el.tag === 'button').length, 1);
+
+    // Clicking seeks past the segment and hides the chip.
+    chip()?.listeners['click']?.();
+    assert.equal(currentTime, 3);
+    assert.equal(chip()?.style.display, 'none');
+
+    // Re-entering the segment shows it again; leaving hides it.
+    currentTime = 1;
+    fireTimeupdate();
+    assert.equal(chip()?.style.display, 'block');
+    currentTime = 8;
+    fireTimeupdate();
+    assert.equal(chip()?.style.display, 'none');
   });
 
   test('handles A->B /next-before-hashchange race, durationchange bar rescaling, host re-attach, waitingForTrack, and errors', async (t) => {
@@ -1162,6 +1337,7 @@ describe('fetchSponsorBlockSegments', () => {
         return {
           classList: { add: () => {} },
           style: { display: '', setProperty: () => {} },
+          addEventListener: () => {},
           children,
           append: (...els: unknown[]) => children.push(...els),
           replaceChildren: (...els: unknown[]) => {

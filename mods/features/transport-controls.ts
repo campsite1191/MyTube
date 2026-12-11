@@ -114,17 +114,26 @@ function isUnwantedTransportButton(btn: unknown): boolean {
 }
 
 /**
- * Finds the transport-controls renderer in a payload, trying the nested
- * top-level location first, then a direct renderer, then the player-overlays
- * nesting — YouTube ships all three shapes across responses.
+ * Finds every transport-controls renderer in a payload — nested top-level,
+ * direct, and player-overlays nesting. YouTube ships duplicate copies of
+ * the renderer in one payload (top-level AND nested), and Kabuki may render
+ * from either, so cleaning only the first leaves its buttons alive.
  */
+export function getTransportControlsRenderers(r: Record<string, unknown>): Array<Record<string, unknown>> {
+  const candidates = [
+    readRecordPath(r, 'transportControls', 'transportControlsRenderer'),
+    readRecordPath(r, 'transportControlsRenderer'),
+    readRecordPath(r, 'playerOverlays', 'playerOverlayRenderer', 'transportControls', 'transportControlsRenderer'),
+  ];
+  const found: Array<Record<string, unknown>> = [];
+  for (const candidate of candidates) {
+    if (isRecord(candidate) && !found.includes(candidate)) found.push(candidate);
+  }
+  return found;
+}
+
 export function getTransportControlsRenderer(r: Record<string, unknown>): Record<string, unknown> | undefined {
-  return (
-    readRecordPath(r, 'transportControls', 'transportControlsRenderer') ??
-    readRecordPath(r, 'transportControlsRenderer') ??
-    readRecordPath(r, 'playerOverlays', 'playerOverlayRenderer', 'transportControls', 'transportControlsRenderer') ??
-    undefined
-  );
+  return getTransportControlsRenderers(r)[0];
 }
 
 /**
@@ -148,45 +157,52 @@ export function extractPayloadVideoId(r: Record<string, unknown>): string | null
  * Strips Subscribe/Report/Feedback transport buttons and appends SponsorBlock highlight jump actions.
  */
 export function transformTransportControls(r: Record<string, unknown>): void {
-  const tcRenderer = getTransportControlsRenderer(r);
+  const renderers = getTransportControlsRenderers(r);
 
   // TEMPORARY diagnostic (remove once the surviving Next button's shape is
   // identified): locate every skip-next-shaped field in the raw payload and
   // report whether a transport renderer was found at all.
   diagReport('transport', {
-    tcFound: Boolean(tcRenderer),
+    tcFound: renderers.length > 0,
+    tcCount: renderers.length,
     topKeys: Object.keys(r).slice(0, 20),
     skipPaths: findKeyPaths(r, /skipnext|skip_next|PLAYER_PLAY_NEXT|PLAYER_PLAY_PREVIOUS/i),
   });
-  if (tcRenderer) diagReport('transport-renderer', tcRenderer);
+  for (const tcRenderer of renderers) diagReport('transport-renderer', tcRenderer);
 
-  if (!tcRenderer) return;
+  if (renderers.length === 0) return;
 
-  for (const directKey of DIRECT_PREV_NEXT_KEYS) {
-    if (directKey in tcRenderer) {
-      delete tcRenderer[directKey];
+  // Every copy gets cleaned: Kabuki may render from any of them.
+  for (const tcRenderer of renderers) {
+    for (const directKey of DIRECT_PREV_NEXT_KEYS) {
+      if (directKey in tcRenderer) {
+        delete tcRenderer[directKey];
+      }
+    }
+
+    // Filter every array-valued key, not just the known button lists: YouTube
+    // keeps moving buttons between lists. Entries are dropped only when they
+    // match an unwanted-button shape; other records pass through untouched.
+    for (const key of Object.keys(tcRenderer)) {
+      const list = tcRenderer[key];
+      if (Array.isArray(list)) {
+        tcRenderer[key] = list.filter((b) => !isUnwantedTransportButton(b));
+      }
     }
   }
 
-  // Filter every array-valued key, not just the known button lists: YouTube
-  // keeps moving buttons between lists. Entries are dropped only when they
-  // match an unwanted-button shape; other records pass through untouched.
-  for (const key of Object.keys(tcRenderer)) {
-    const list = tcRenderer[key];
-    if (Array.isArray(list)) {
-      tcRenderer[key] = list.filter((b) => !isUnwantedTransportButton(b));
-    }
+  const videoId = extractPayloadVideoId(r);
+  for (const tcRenderer of renderers) {
+    if (!Array.isArray(tcRenderer['promotedActions'])) continue;
+    const promotedActions = tcRenderer['promotedActions'] as unknown[];
+    onSponsorBlockSegmentsReady(videoId, (segments, isLateAsync) => {
+      const beforeCount = promotedActions.length;
+      appendSponsorBlockHighlightButton(promotedActions, segments);
+      // Segments usually arrive after this transform already ran; when they do, push the
+      // updated actions to the app so the highlight button appears without a re-render.
+      if (isLateAsync && promotedActions.length > beforeCount) {
+        dispatchYttvCommand({ updateTransportControlsCommand: { promotedActions } });
+      }
+    });
   }
-  if (!Array.isArray(tcRenderer['promotedActions'])) return;
-
-  const promotedActions = tcRenderer['promotedActions'] as unknown[];
-  onSponsorBlockSegmentsReady(extractPayloadVideoId(r), (segments, isLateAsync) => {
-    const beforeCount = promotedActions.length;
-    appendSponsorBlockHighlightButton(promotedActions, segments);
-    // Segments usually arrive after this transform already ran; when they do, push the
-    // updated actions to the app so the highlight button appears without a re-render.
-    if (isLateAsync && promotedActions.length > beforeCount) {
-      dispatchYttvCommand({ updateTransportControlsCommand: { promotedActions } });
-    }
-  });
 }

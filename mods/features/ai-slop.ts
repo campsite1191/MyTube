@@ -38,7 +38,11 @@ const BADGE_STYLE = 'BADGE_STYLE_TYPE_SIMPLE';
 const CHANNEL_ID_RE = /^UC[A-Za-z0-9_-]{22}$/;
 const HANDLE_PATH_RE = /\/@([^/?#]+)/;
 const CHANNEL_PATH_RE = /\/channel\/(UC[A-Za-z0-9_-]{22})(?:[/?#]|$)/;
-const MAX_IDENTITY_DEPTH = 10;
+// 14, not 10: a TV lockup's channel endpoint sits ~11 levels deep
+// (metadata → lockupMetadataViewModel → metadata → contentMetadataViewModel
+// → metadataRows → metadataParts → part → navigationEndpoint →
+// browseEndpoint), and identity came back empty at 10 on-device.
+const MAX_IDENTITY_DEPTH = 14;
 // Only these fields carry channel identity; matching every string would
 // false-positive on titles or thumbnail URLs that merely contain "/@".
 const IDENTITY_STRING_KEYS = new Set(['canonicalBaseUrl', 'browseId', 'channelId', 'url']);

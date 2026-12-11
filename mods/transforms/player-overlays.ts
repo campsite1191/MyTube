@@ -10,7 +10,7 @@ import { onSponsorBlockSegmentsReady } from '../features/sponsorblock.ts';
 import { appendSponsorBlockTimelyActions } from '../features/sponsorblock-actions.ts';
 import {
   extractPayloadVideoId,
-  getTransportControlsRenderer,
+  getTransportControlsRenderers,
   TRANSPORT_BUTTON_LIST_KEYS,
 } from '../features/transport-controls.ts';
 import { readFormattedText } from '../utils/innertube-ast.ts';
@@ -62,27 +62,29 @@ export function transformPlayerOverlays(r: Record<string, unknown>): void {
  * Extracts and records the live Watch like count from `/next` transport controls.
  */
 export function recordTransportLikeCount(r: Record<string, unknown>): void {
-  const tc = getTransportControlsRenderer(r);
-  if (!tc) return;
+  const renderers = getTransportControlsRenderers(r);
+  if (renderers.length === 0) return;
 
   const videoId = extractPayloadVideoId(r);
   if (!videoId) return;
 
-  for (const key of TRANSPORT_BUTTON_LIST_KEYS) {
-    const list = tc[key];
-    if (!Array.isArray(list)) continue;
-    for (const item of list) {
-      if (!isRecord(item)) continue;
-      const lr = readRecordPath(item, 'button', 'likeButtonRenderer') ?? readRecordPath(item, 'likeButtonRenderer');
-      if (!lr) continue;
-      // The count field name changes with the like state; try each in turn.
-      const text = readFormattedText(
-        lr['likeCountText'] ?? lr['likeCountWithLikeText'] ?? lr['likeCountWithUnlikeText']
-      );
-      const normalized = normalizeVoteCount(text);
-      if (normalized) {
-        setWatchLikeCount(videoId, normalized);
-        return;
+  for (const tc of renderers) {
+    for (const key of TRANSPORT_BUTTON_LIST_KEYS) {
+      const list = tc[key];
+      if (!Array.isArray(list)) continue;
+      for (const item of list) {
+        if (!isRecord(item)) continue;
+        const lr = readRecordPath(item, 'button', 'likeButtonRenderer') ?? readRecordPath(item, 'likeButtonRenderer');
+        if (!lr) continue;
+        // The count field name changes with the like state; try each in turn.
+        const text = readFormattedText(
+          lr['likeCountText'] ?? lr['likeCountWithLikeText'] ?? lr['likeCountWithUnlikeText']
+        );
+        const normalized = normalizeVoteCount(text);
+        if (normalized) {
+          setWatchLikeCount(videoId, normalized);
+          return;
+        }
       }
     }
   }
