@@ -23,7 +23,7 @@ import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 import { onSponsorBlockSegmentsReady } from './sponsorblock.ts';
 import { appendSponsorBlockHighlightButton } from './sponsorblock-actions.ts';
 
-/** Renderer keys that can hold a list of transport buttons; all are filtered for unwanted buttons. */
+/** Renderer keys that can hold a list of transport buttons (like-count extraction scans these; the filter sweeps every array-valued key). */
 export const TRANSPORT_BUTTON_LIST_KEYS = ['promotedActions', 'actions', 'buttons', 'engagementActions'] as const;
 const DIRECT_PREV_NEXT_KEYS = ['skipPreviousButton', 'skipNextButton'] as const;
 
