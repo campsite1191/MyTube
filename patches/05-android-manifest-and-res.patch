@@ -23,7 +23,7 @@ index 3ecd390..f61a6e5 100644
  <?xml version="1.0" encoding="utf-8"?>
  <!--
    Copyright 2016 The Cobalt Authors. All Rights Reserved.
-@@ -26,17 +26,14 @@
+@@ -26,20 +26,17 @@
      <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
      <uses-feature android:glEsVersion="0x00020000" android:required="true"/>
  
@@ -43,6 +43,9 @@ index 3ecd390..f61a6e5 100644
      <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 +    <!-- The GMS ads library re-adds AD_ID via manifest merge; nothing reads it (patch 02). -->
 +    <uses-permission android:name="com.google.android.gms.permission.AD_ID" tools:node="remove" />
+ 
+     <!-- https://iabtechlab.com/OTT-IFA, AdvertisingIdClient.Info.getId() -->
+     {% if enable_ad_id_permission %}
 @@ -55,9 +52,12 @@
              android:icon="@mipmap/ic_app"
              android:banner="@drawable/app_banner"
