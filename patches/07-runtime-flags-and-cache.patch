@@ -187,7 +187,7 @@ diff --git a/cobalt/app/cobalt_switch_defaults_android.cc b/cobalt/app/cobalt_sw
 index dece364..d5fec02 100644
 --- a/cobalt/app/cobalt_switch_defaults_android.cc
 +++ b/cobalt/app/cobalt_switch_defaults_android.cc
-@@ -72,17 +72,12 @@ CommandLinePreprocessor::GetCobaltParamSwitchDefaults() {
+@@ -72,17 +72,16 @@ CommandLinePreprocessor::GetCobaltParamSwitchDefaults() {
         ::switches::autoplay::kNoUserGestureRequiredPolicy},
        // Set default raster threads to 2 for smoother performance.
        {::switches::kNumRasterThreads, "2"},
@@ -205,10 +205,14 @@ index dece364..d5fec02 100644
 -      // measurements.
 -      {::switches::kEnableBlinkFeatures, "PreciseMemoryInfo"},
 +       "--no-decommit-pooled-pages"},
++      // TEMPORARY diagnostic: capture a NetLog to identify the failing
++      // QUIC handshake host/chain. Remove once diagnosed.
++      {"net-log-capture-mode", "Everything"},
++      {"net-log-capture-file", "/sdcard/Android/data/com.cobalt.mytube/files/netlog.json"},
        {::switches::kEnableFeatures,
         base::JoinString(
             {
-@@ -102,6 +97,10 @@ CommandLinePreprocessor::GetCobaltParamSwitchDefaults() {
+@@ -102,6 +101,10 @@ CommandLinePreprocessor::GetCobaltParamSwitchDefaults() {
                 // task that made them so recent writes survive process
                 // termination.
                 storage::kDomStorageSmartFlushing.name,

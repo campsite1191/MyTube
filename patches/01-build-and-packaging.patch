@@ -2,7 +2,14 @@ diff --git a/cobalt/android/BUILD.gn b/cobalt/android/BUILD.gn
 index c0ea98a..a92835d 100644
 --- a/cobalt/android/BUILD.gn
 +++ b/cobalt/android/BUILD.gn
-@@ -20,14 +20,14 @@ jinja_template("cobalt_manifest") {
+@@ -2,5 +2,6 @@
+ import("//build/config/android/rules.gni")
+ import("//cobalt/android/manifest.gni")
+ import("//cobalt/build/configs/cobalt.gni")
++import("//starboard/content/ssl/certs.gni")
+ import("//third_party/icu/config.gni")
+ import("//third_party/jni_zero/jni_zero.gni")
+@@ -20,14 +21,14 @@ jinja_template("cobalt_manifest") {
    input = "//cobalt/shell/android/shell_apk/AndroidManifest.xml.jinja2"
    output = cobalt_manifest
    variables = [
@@ -19,14 +26,14 @@ index c0ea98a..a92835d 100644
      variables += [ "debuggable=false" ]
    } else {
      variables += [ "debuggable=true" ]
-@@ -176,6 +176,5 @@ android_library("cobalt_main_java") {
+@@ -176,6 +177,5 @@ android_library("cobalt_main_java") {
      "//cobalt/shell/android:cobalt_shell_java_resources",
      "//third_party/android_deps:com_google_code_findbugs_jsr305_java",
 -    "//third_party/android_deps:google_play_services_ads_identifier_java",
      "//third_party/android_deps:google_play_services_basement_java",
      "//third_party/androidx:androidx_annotation_annotation_java",
      "//third_party/androidx:androidx_core_core_java",
-@@ -358,8 +357,14 @@ android_library("cobalt_apk_java") {
+@@ -358,8 +358,20 @@ android_library("cobalt_apk_java") {
  
  android_assets("coat_assets") {
    sources = [ "apk/app/src/app/assets/web/cobalt_logo_1024.png" ]
@@ -40,10 +47,30 @@ index c0ea98a..a92835d 100644
 +    "fonts/fonts.xml",
 +    "userscript.js",
 +  ]
++  foreach(_cert, network_certs) {
++    _cert_file = get_path_info(_cert, "file")
++    renaming_sources += [ "$root_out_dir/ssl/certs/$_cert_file" ]
++    renaming_destinations += [ "ssl/certs/$_cert_file" ]
++  }
    disable_compression = true
    deps = [
++    ":copy_cobalt_ssl_certificates",
      "//starboard/content/fonts:copy_font_data",
-@@ -415,6 +420,14 @@ shared_library_with_jni("libchrobalt") {
+@@ -366,5 +378,13 @@ android_assets("coat_assets") {
+     "//starboard/content/fonts:fonts_xml",
+   ]
+ }
++
++# Stage the bundled roots the Starboard trust store reads from
++# <content>/ssl/certs (the modular template does this; monolithic APKs
++# never staged them, leaving QUIC verification with an empty store).
++copy("copy_cobalt_ssl_certificates") {
++  sources = network_certs
++  outputs = [ "$root_out_dir/ssl/certs/{{source_file_part}}" ]
++}
+ 
+ # TODO(b/450024477): just a shared library once jni migration is complete
+@@ -415,6 +435,14 @@ shared_library_with_jni("libchrobalt") {
      ]
    }
    sources = [ "cobalt_library_loader.cc" ]
@@ -58,7 +85,7 @@ index c0ea98a..a92835d 100644
    configs -= [ "//build/config/android:hide_all_but_jni_onload" ]
    configs += [ "//build/config/android:hide_all_but_jni" ]
    if (is_official_build) {
-@@ -431,18 +444,19 @@ android_apk("cobalt_apk") {
+@@ -431,18 +459,19 @@ android_apk("cobalt_apk") {
      ":coat_assets",
      ":cobalt_apk_java",
 -    "//components/crash/android:java",

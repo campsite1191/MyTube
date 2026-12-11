@@ -109,6 +109,10 @@ describe(PATCH_NAME, () => {
       hasRemovedLineContaining(buildGn, '"//third_party/android_deps:google_play_services_ads_identifier_java"'),
       true
     );
+    // Bundled roots are staged into the APK like the modular template does;
+    // the monolithic target previously shipped none.
+    assert.equal(hasAddedLineContaining(buildGn, 'copy("copy_cobalt_ssl_certificates")'), true);
+    assert.equal(hasAddedLineContaining(buildGn, '"ssl/certs/$_cert_file"'), true);
     assert.equal(hasAddedLineContaining(buildGn, 'loadable_modules'), false);
   });
 

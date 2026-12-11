@@ -92,6 +92,15 @@ describe(PATCH_NAME, () => {
     const defaults = getFileDiff(patch, 'cobalt/app/cobalt_switch_defaults_android.cc');
     assert.equal(hasRemovedLineContaining(defaults, '{switches::kMaxHttpCacheSize, "26214400"},'), true);
     assert.equal(hasAddedLineContaining(defaults, '{switches::kMaxHttpCacheSize, "67108864"},'), true);
+    // TEMPORARY diagnostic switches (remove once the -202 host is identified).
+    assert.equal(hasAddedLineContaining(defaults, '{"net-log-capture-mode", "Everything"},'), true);
+    assert.equal(
+      hasAddedLineContaining(
+        defaults,
+        '{"net-log-capture-file", "/sdcard/Android/data/com.cobalt.mytube/files/netlog.json"},'
+      ),
+      true
+    );
   });
 
   test('[CP-07-07] enables dynamic and content-length-aware Mojo pipe sizing without bypassing Blink ResourceLoadScheduler or HTMLPreloadScanner', () => {

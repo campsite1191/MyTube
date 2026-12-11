@@ -141,6 +141,14 @@ def verify_patches(cobalt_ref: str) -> None:
             "google_play_services_ads_identifier_java" not in build_gn,
             'expected: "google_play_services_ads_identifier_java" not in build_gn',
         )
+        require(
+            '"copy_cobalt_ssl_certificates"' in build_gn or 'copy_cobalt_ssl_certificates' in build_gn,
+            'expected: copy_cobalt_ssl_certificates staging in build_gn',
+        )
+        require(
+            '"ssl/certs/$_cert_file"' in build_gn,
+            'expected: "ssl/certs/$_cert_file" destination in build_gn',
+        )
         require("if (android_ndk_api_level >= 26) {" in build_gn, 'expected: "if (android_ndk_api_level >= 26) {" in build_gn')
         require('libs = [ "aaudio" ]' in build_gn, 'expected: \'libs = [ "aaudio" ]\' in build_gn')
 
@@ -453,6 +461,10 @@ def verify_patches(cobalt_ref: str) -> None:
         require("--no-concurrent-marking" not in switch_defaults_src, 'expected: "--no-concurrent-marking" not in switch_defaults_src')
         require("PreciseMemoryInfo" not in switch_defaults_src, 'expected: "PreciseMemoryInfo" not in switch_defaults_src')
         require('{switches::kMaxHttpCacheSize, "67108864"}' in switch_defaults_src, 'expected: \'{switches::kMaxHttpCacheSize, "67108864"}\' in switch_defaults_src')
+        # TEMPORARY diagnostic switches (remove with the patch 07 hunk once
+        # the QUIC handshake failures are identified).
+        require('{"net-log-capture-mode", "Everything"}' in switch_defaults_src, 'expected: \'{"net-log-capture-mode", "Everything"}\' in switch_defaults_src')
+        require('{"net-log-capture-file", "/sdcard/Android/data/com.cobalt.mytube/files/netlog.json"}' in switch_defaults_src, 'expected: net-log-capture-file switch in switch_defaults_src')
         require("features::kSmallerInterestArea.name" in switch_defaults_src, 'expected: "features::kSmallerInterestArea.name" in switch_defaults_src')
         # Encrypted DV is on at build time, so keep both runtime gates on:
         # encrypted DV is allowed, and clear DV remains playable in MSE.
