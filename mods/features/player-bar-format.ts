@@ -114,12 +114,14 @@ const VIDEO_CODEC_PREFIXES = [
   ['vp8', 'VP8'],
 ] as const;
 
-const AUDIO_CODEC_BY_TOKEN = new Map([
+const AUDIO_CODEC_ENTRIES = [
   ['opus', 'Opus'],
   ['ec-3', 'E-AC-3'],
   ['ac-3', 'AC-3'],
   ['vorbis', 'Vorbis'],
-]);
+] as const satisfies readonly (readonly [string, string])[];
+
+const AUDIO_CODEC_BY_TOKEN: ReadonlyMap<string, string> = new Map(AUDIO_CODEC_ENTRIES);
 
 /** Short display name for a video codec token from the player's stats (`av01…`, `vp09…`, …). */
 function classifyStatsVideoCodec(token: string): string | null {
