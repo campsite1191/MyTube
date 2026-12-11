@@ -509,6 +509,46 @@ describe('badge injection', () => {
     assert.equal(applyAiSlopBadge(bareLockup), null);
   });
 
+  test('creates the overlay array on tiles and lockups that carry none', async () => {
+    await seedLists('@Blocked');
+    const tile = makeTile({
+      header: { tileHeaderRenderer: {} },
+      browseEndpoint: { canonicalBaseUrl: '/@Blocked' },
+    });
+    assert.equal(applyAiSlopBadge(tile), 'block');
+    const tileHeader = (tile.tileRenderer as Record<string, unknown>)['header'] as Record<string, unknown>;
+    const tileHeaderRenderer = tileHeader['tileHeaderRenderer'] as Record<string, unknown>;
+    assert.deepEqual(tileHeaderRenderer['thumbnailOverlays'], [
+      {
+        thumbnailOverlayBadgeRenderer: {
+          badge: { metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_SIMPLE', label: 'AI' } },
+        },
+      },
+    ]);
+
+    await seedLists(CHANNEL_ID);
+    const lockup: FeedItem = {
+      lockupViewModel: {
+        contentId: 'vid000000004',
+        contentImage: {
+          thumbnailViewModel: {
+            image: { sources: [{ url: 'https://i.ytimg.com/vi/x/hq.jpg', width: 480, height: 360 }] },
+          },
+        },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: CHANNEL_ID } } } },
+        },
+      },
+    };
+    assert.equal(applyAiSlopBadge(lockup), 'block');
+    const lockupRecord = lockup['lockupViewModel'] as Record<string, unknown>;
+    const contentImage = lockupRecord['contentImage'] as Record<string, unknown>;
+    const thumbnailViewModel = contentImage['thumbnailViewModel'] as Record<string, unknown>;
+    assert.deepEqual(thumbnailViewModel['overlays'], [
+      { thumbnailOverlayBadgeView: { thumbnailBadges: [{ text: 'AI', badgeStyle: 'BADGE_STYLE_TYPE_SIMPLE' }] } },
+    ]);
+  });
+
   test('ignores unlisted channels, unbadgeable shorts lockups, and non-items', async () => {
     await seedLists('@Blocked');
 

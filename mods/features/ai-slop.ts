@@ -267,8 +267,11 @@ let markedItems = new WeakMap<object, AiSlopSeverity>();
 
 function appendTileOverlayBadge(tile: Record<string, unknown>, label: string): boolean {
   const header = readRecordPath(tile, 'header', 'tileHeaderRenderer');
-  const overlays = isRecord(header) ? header['thumbnailOverlays'] : undefined;
-  if (!Array.isArray(overlays)) return false;
+  if (!isRecord(header)) return false;
+  // Tiles without a duration overlay carry no overlays array at all; create
+  // it so the badge slot exists instead of silently skipping the badge.
+  const overlays = Array.isArray(header['thumbnailOverlays']) ? header['thumbnailOverlays'] : [];
+  header['thumbnailOverlays'] = overlays;
   overlays.push({
     thumbnailOverlayBadgeRenderer: { badge: { metadataBadgeRenderer: { style: BADGE_STYLE, label } } },
   });
@@ -290,8 +293,12 @@ function appendTileMetadataBadge(tile: Record<string, unknown>, label: string): 
 
 function appendLockupOverlayBadge(lockup: Record<string, unknown>, label: string): boolean {
   const thumbnail = readRecordPath(lockup, 'contentImage', 'thumbnailViewModel');
-  const overlays = isRecord(thumbnail) ? thumbnail['overlays'] : undefined;
-  if (!Array.isArray(overlays)) return false;
+  if (!isRecord(thumbnail)) return false;
+  // Lockups without a duration overlay carry no overlays array at all (TV
+  // Shorts lockups never do); create it so the badge slot exists instead of
+  // silently skipping the badge.
+  const overlays = Array.isArray(thumbnail['overlays']) ? thumbnail['overlays'] : [];
+  thumbnail['overlays'] = overlays;
   overlays.push({
     thumbnailOverlayBadgeView: { thumbnailBadges: [{ text: label, badgeStyle: BADGE_STYLE }] },
   });
