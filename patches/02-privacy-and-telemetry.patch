@@ -391,7 +391,27 @@ diff --git a/cobalt/browser/metrics/cobalt_metrics_service_client.cc b/cobalt/br
 index ee2eb45..68e625a 100644
 --- a/cobalt/browser/metrics/cobalt_metrics_service_client.cc
 +++ b/cobalt/browser/metrics/cobalt_metrics_service_client.cc
-@@ -161,51 +161,11 @@ void CobaltMetricsServiceClient::Initialize() {
+@@ -50,19 +50,4 @@
+ namespace cobalt {
+ 
+-namespace {
+-
+-metrics::FileMetricsProvider::FilterAction FilterBrowserMetricsFiles(
+-    const base::FilePath& path) {
+-  base::ProcessId pid;
+-  if (base::GlobalHistogramAllocator::ParseFilePath(path, nullptr, nullptr,
+-                                                    &pid)) {
+-    if (pid == base::GetCurrentProcId()) {
+-      return metrics::FileMetricsProvider::FILTER_ACTIVE_THIS_PID;
+-    }
+-  }
+-  return metrics::FileMetricsProvider::FILTER_PROCESS_FILE;
+-}
+-
+-}  // namespace
+ 
+ // TODO(b/495528560): Unify CPU and memory polling state into one class.
+@@ -161,51 +146,11 @@ void CobaltMetricsServiceClient::Initialize() {
    // When kCobaltStabilityMetricsDeduplication is enabled, prior-session
    // BrowserStabilityMetrics .pma files are merged into StatisticsRecorder and
    // deleted at startup by ClearOtherStabilityMetricsPmaFiles() in
@@ -445,7 +465,7 @@ index ee2eb45..68e625a 100644
  
    log_uploader_ = CreateLogUploaderInternal();
    log_uploader_weak_ptr_ = log_uploader_->GetWeakPtr();
-@@ -212,47 +172,3 @@ void CobaltMetricsServiceClient::Initialize() {
+@@ -212,47 +157,3 @@ void CobaltMetricsServiceClient::Initialize() {
 -  StartIdleRefreshTimer();
 -  StartMemoryMetricsLogger();
 -  StartCpuMetricsLogger();
@@ -493,7 +513,22 @@ index ee2eb45..68e625a 100644
 -}
 -
  std::unique_ptr<metrics::MetricsService>
-@@ -383,14 +299,14 @@ GURL CobaltMetricsServiceClient::GetMetricsServerUrl() {
+@@ -366,14 +267,6 @@ GURL CobaltMetricsServiceClient::GetMetricsServerUrl() {
+   // Reset the idle state but don't call OnApplicationNotIdleInternal to avoid
+   // potential confusion/recursion if it were to ever call this again.
+   GetMetricsService()->OnApplicationNotIdle();
+ }
+-void CobaltMetricsServiceClient::OnApplicationNotIdleInternal() {
+-  // MetricsService will shut itself down if the app doesn't periodically tell
+-  // it it's not idle. In Cobalt's case, we don't want this behavior. Watch
+-  // sessions for LR can happen for extended periods of time with no action by
+-  // the user. So, we always just set the app as "non-idle" immediately after
+-  // each metric log is finalized.
+-  GetMetricsService()->OnApplicationNotIdle();
+-}
+ 
+ GURL CobaltMetricsServiceClient::GetMetricsServerUrl() {
+@@ -383,14 +276,14 @@ GURL CobaltMetricsServiceClient::GetMetricsServerUrl() {
    // This below is made up, and in any case likely not to be used (it ends up in
    // CreateUploader()'s `server_url`. Return empty and use instead logic in
    // CobaltMetricsLogUploader.
@@ -510,14 +545,14 @@ index ee2eb45..68e625a 100644
  }
  
  std::unique_ptr<metrics::MetricsLogUploader>
-@@ -421,6 +337,4 @@ void CobaltMetricsServiceClient::GetStandardUploadInterval() {
+@@ -421,6 +314,4 @@ void CobaltMetricsServiceClient::GetStandardUploadInterval() {
  
  void CobaltMetricsServiceClient::SetUploadInterval(base::TimeDelta interval) {
    upload_interval_ = interval;
 -  // If upload interval changes, update idle refresh timer accordingly.
 -  StartIdleRefreshTimer();
  }
-@@ -430,6 +344,6 @@ void CobaltMetricsServiceClient::SetMetricsListener(
+@@ -430,6 +321,6 @@ void CobaltMetricsServiceClient::SetMetricsListener(
  void CobaltMetricsServiceClient::SetMetricsListener(
      ::mojo::PendingRemote<::h5vcc_metrics::mojom::MetricsListener> listener) {
    CHECK_CALLED_ON_VALID_THREAD(thread_checker_);
@@ -528,21 +563,29 @@ index ee2eb45..68e625a 100644
 diff --git a/cobalt/browser/metrics/cobalt_metrics_service_client.h b/cobalt/browser/metrics/cobalt_metrics_service_client.h
 --- a/cobalt/browser/metrics/cobalt_metrics_service_client.h
 +++ b/cobalt/browser/metrics/cobalt_metrics_service_client.h
-@@ -104,6 +104,3 @@
+@@ -53,7 +53,4 @@
+ constexpr auto kStandardUploadIntervalMinutes = base::Minutes(5);
+ 
+-// The minimum frequency in which we can mark the app as non idle for reporting
+-// reasons.
+-constexpr base::TimeDelta kMinIdleRefreshInterval = base::Seconds(30);
+ 
+ // This class allows for necessary customizations of metrics::MetricsService,
+@@ -104,6 +101,3 @@
    void SetUploadInterval(base::TimeDelta interval);
 -  void SetMinIdleRefreshIntervalForTesting(base::TimeDelta interval) {
 -    min_idle_refresh_interval_ = interval;
 -  }
    void SetMetricsListener(
        ::mojo::PendingRemote<::h5vcc_metrics::mojom::MetricsListener> listener);
-@@ -122,6 +119,5 @@
+@@ -122,6 +116,5 @@
    // Completes the two-phase initialization of CobaltMetricsServiceClient.
    void Initialize();
  
 -  base::RepeatingTimer idle_refresh_timer_;
  
   private:
-@@ -130,10 +126,5 @@
+@@ -130,10 +123,5 @@
  
 -  // Starts the periodic memory metrics logger.
 -  void StartMemoryMetricsLogger();
@@ -553,10 +596,10 @@ diff --git a/cobalt/browser/metrics/cobalt_metrics_service_client.h b/cobalt/bro
    template <typename T>
    void ScheduleRecordForTestingInternal(base::SequenceBound<T>& state,
                                          base::OnceClosure done_callback);
-@@ -157,11 +148,6 @@
-   // Virtual to be overridden in tests.
-   virtual void OnApplicationNotIdleInternal();
- 
+@@ -157,11 +145,3 @@
+-  // Virtual to be overridden in tests.
+-  virtual void OnApplicationNotIdleInternal();
+-
 -  // Periodically tells UMA the app is not idle so that metrics payloads
 -  // continue to be uploaded.
 -  // TODO(cobalt, b/417477183): Consider removing this when user actions work in
@@ -565,7 +608,7 @@ diff --git a/cobalt/browser/metrics/cobalt_metrics_service_client.h b/cobalt/bro
  
    const std::unique_ptr<variations::SyntheticTrialRegistry>
        synthetic_trial_registry_;
-@@ -175,7 +161,6 @@
+@@ -175,7 +155,6 @@
    base::TimeDelta upload_interval_ = kStandardUploadIntervalMinutes;
  
 -  base::TimeDelta min_idle_refresh_interval_ = kMinIdleRefreshInterval;

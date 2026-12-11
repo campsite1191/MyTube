@@ -99,5 +99,11 @@ describe(PATCH_NAME, () => {
     assert.equal(hasRemovedLineContaining(clientHeader, 'idle_refresh_timer_'), true);
     const uploaderHeader = getFileDiff(patch, 'cobalt/browser/metrics/cobalt_metrics_log_uploader.h');
     assert.equal(hasRemovedLineContaining(uploaderHeader, 'metrics_listener_'), true);
+    assert.equal(hasRemovedLineContaining(client, 'FilterBrowserMetricsFiles'), true);
+    assert.equal(
+      hasRemovedLineContaining(client, 'void CobaltMetricsServiceClient::OnApplicationNotIdleInternal() {'),
+      true
+    );
+    assert.equal(hasRemovedLineContaining(clientHeader, 'kMinIdleRefreshInterval'), true);
   });
 });

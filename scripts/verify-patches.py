@@ -227,6 +227,9 @@ def verify_patches(cobalt_ref: str) -> None:
         )
         require("metrics_listener_" not in uploader_header_src, 'expected: "metrics_listener_" not in uploader_header_src')
         require("SetMetricsListener" not in uploader_header_src, 'expected: "SetMetricsListener" not in uploader_header_src')
+        require("FilterBrowserMetricsFiles" not in metrics_client_src, 'expected: "FilterBrowserMetricsFiles" not in metrics_client_src')
+        require("void CobaltMetricsServiceClient::OnApplicationNotIdleInternal() {" not in metrics_client_src, 'expected: "void CobaltMetricsServiceClient::OnApplicationNotIdleInternal() {" not in metrics_client_src')
+        require("kMinIdleRefreshInterval" not in client_header_src, 'expected: "kMinIdleRefreshInterval" not in client_header_src')
 
         # Domain 03: Browser features
         features_src = read_text(tmpdir, "cobalt/browser/features.cc")
