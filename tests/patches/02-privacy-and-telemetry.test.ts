@@ -81,6 +81,6 @@ describe(PATCH_NAME, () => {
     // metrics files are never read back once uploads are off.
     assert.equal(hasRemovedLineContaining(client, 'features::kCobaltStabilityMetricsDeduplication)) {'), true);
     assert.equal(hasAddedLineContaining(client, 'FileMetricsProvider periodic reader is never registered'), true);
-    assert.equal(hasAddedLineContaining(client, 'if (false) {'), true);
+    assert.equal(hasRemovedLineContaining(client, 'metrics_service_->RegisterMetricsProvider('), true);
   });
 });
