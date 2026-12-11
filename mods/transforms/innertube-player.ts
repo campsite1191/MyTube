@@ -1,8 +1,8 @@
 /**
  * Player-response shaping: orders audio tracks/formats so the TV picks the
  * best one (original audio first, clean stereo over Voice Boost/DRC,
- * multichannel first), orders video formats by resolution and then by the
- * higher-bitrate AV1/VP9 stream, turns auto-captions off, strips ads, and
+ * multichannel first), orders video formats by resolution, then codec tier
+ * (Dolby Vision, then AV1/VP9/HEVC by bitrate), turns auto-captions off, strips ads, and
  * dedupes the subscription tabs. Unknown shapes pass through untouched.
  */
 import type { AdaptiveFormat } from '../types/innertube.ts';
@@ -163,18 +163,23 @@ function compareTrackSummaries(a: TrackSummary, b: TrackSummary): number {
 
 /**
  * Reads the video codec out of a format's mimeType (`codecs="..."`): AV1
- * (`av01`), VP9 (`vp9` / `vp09`, including the HDR profile `vp09.02`), H.264
- * (`avc1`). Anything else is 'other'. Only the first codec token is read (a
- * format carries one video codec; anything after a comma is not the video
- * codec).
+ * (`av01`), VP9 (`vp9` / `vp09`, including the HDR profile `vp09.02`), HEVC
+ * (`hev1` / `hvc1`), Dolby Vision (`dvh1` / `dvhe` over HEVC, `dva1` / `dvav`
+ * over AVC), H.264 (`avc1`). Anything else is 'other'. Only the first codec
+ * token is read (a format carries one video codec; anything after a comma is
+ * not the video codec).
  */
-export function getVideoCodec(mimeType: string | undefined): 'av1' | 'vp9' | 'avc1' | 'other' {
+export function getVideoCodec(mimeType: string | undefined): 'av1' | 'vp9' | 'hevc' | 'dv' | 'avc1' | 'other' {
   const match = mimeType?.match(/codecs="([^"]+)"/i);
   const raw = match?.[1];
   if (!raw) return 'other';
   const comma = raw.indexOf(',');
   const first = (comma === -1 ? raw : raw.slice(0, comma)).trim().toLowerCase();
   if (!first) return 'other';
+  if (first.startsWith('dvh1') || first.startsWith('dvhe') || first.startsWith('dva1') || first.startsWith('dvav')) {
+    return 'dv';
+  }
+  if (first.startsWith('hev1') || first.startsWith('hvc1')) return 'hevc';
   if (first.startsWith('av01')) return 'av1';
   if (first.startsWith('vp9') || first.startsWith('vp09')) return 'vp9';
   if (first.startsWith('avc1')) return 'avc1';
@@ -225,10 +230,17 @@ function isVideoFormatSupported(fmt: StreamingFormatEntry): boolean {
   }
 }
 
-/** AV1 and VP9 are the modern codecs ranked by bitrate; H.264 and anything else are fallbacks. */
-function isModernVideoCodec(mimeType: string | undefined): boolean {
+/**
+ * Codec tier within one height: Dolby Vision first (its dynamic metadata is a
+ * superset of the HDR10 base layer, and reaching this tier already implies
+ * the support probe passed), then the modern AV1/VP9/HEVC group ranked by
+ * bitrate, then H.264 and anything else as fallbacks.
+ */
+function videoCodecTier(mimeType: string | undefined): number {
   const codec = getVideoCodec(mimeType);
-  return codec === 'av1' || codec === 'vp9';
+  if (codec === 'dv') return 2;
+  if (codec === 'av1' || codec === 'vp9' || codec === 'hevc') return 1;
+  return 0;
 }
 
 function readHeight(fmt: StreamingFormatEntry): number {
@@ -245,9 +257,10 @@ function readBitrate(fmt: StreamingFormatEntry): number {
  * for non-original tracks) and sorting formats by `7.1 -> 5.1 -> Clean Stereo -> Voice Boost -> DRC`
  * and bitrate descending, while marking the best track as `audioIsDefault: true`.
  * Video formats are ordered by probed MediaSource support first, then by
- * resolution (height) descending, then by bitrate descending within the
- * AV1/VP9 group, so the highest-bitrate supported modern stream wins at every
- * resolution. H.264 and other codecs stay after AV1/VP9 at the same height as
+ * resolution (height) descending, then by codec tier (Dolby Vision first,
+ * then AV1/VP9/HEVC), then by bitrate descending within a tier, so the
+ * highest-bitrate supported modern stream wins at every resolution. H.264
+ * and other codecs stay after the modern tiers at the same height as
  * compatibility fallbacks, and unsupported formats follow all supported ones.
  * Audio formats are returned as fresh copies (copy-on-write), so the input
  * objects are never mutated in place.
@@ -325,8 +338,8 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
   }
 
   // Supported formats first (probed via MediaSource, see isVideoFormatSupported),
-  // then highest resolution; at the same height the higher-bitrate AV1/VP9
-  // stream wins, whichever of the two codecs it is. H.264/other formats follow
+  // then highest resolution; at the same height Dolby Vision leads, then the
+  // AV1/VP9/HEVC group by bitrate within its tier. H.264/other formats follow
   // as fallbacks. Unsupported formats keep their relative order behind every
   // supported one rather than being dropped, so a wrong probe can never leave
   // a video with no playable format. The sort is stable, so equal
@@ -338,8 +351,8 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
       if (supportedDiff !== 0) return supportedDiff;
       const heightDiff = readHeight(b.fmt) - readHeight(a.fmt);
       if (heightDiff !== 0) return heightDiff;
-      const modernDiff = Number(isModernVideoCodec(b.fmt.mimeType)) - Number(isModernVideoCodec(a.fmt.mimeType));
-      if (modernDiff !== 0) return modernDiff;
+      const tierDiff = videoCodecTier(b.fmt.mimeType) - videoCodecTier(a.fmt.mimeType);
+      if (tierDiff !== 0) return tierDiff;
       return readBitrate(b.fmt) - readBitrate(a.fmt);
     })
     .map((entry) => entry.fmt);

@@ -481,12 +481,18 @@ describe('getAudioTier and filterStreamingFormats', () => {
 });
 
 describe('getVideoCodec and video format ordering', () => {
-  test('classifies AV1, VP9 (incl. HDR profile), H.264, and everything else', () => {
+  test('classifies AV1, VP9 (incl. HDR profile), HEVC, Dolby Vision, H.264, and everything else', () => {
     assert.equal(getVideoCodec('video/mp4; codecs="av01.0.12M.08"'), 'av1');
     assert.equal(getVideoCodec('video/mp4; codecs="av01.0.12M.10"'), 'av1');
     assert.equal(getVideoCodec('video/webm; codecs="vp9"'), 'vp9');
     assert.equal(getVideoCodec('video/mp4; codecs="vp09.00.51.08"'), 'vp9');
     assert.equal(getVideoCodec('video/mp4; codecs="vp09.02.51.10"'), 'vp9');
+    assert.equal(getVideoCodec('video/mp4; codecs="hev1.1.6.L150.B0"'), 'hevc');
+    assert.equal(getVideoCodec('video/mp4; codecs="hvc1.1.6.L150.B0"'), 'hevc');
+    assert.equal(getVideoCodec('video/mp4; codecs="dvh1.05.1"'), 'dv');
+    assert.equal(getVideoCodec('video/mp4; codecs="dvhe.05.1"'), 'dv');
+    assert.equal(getVideoCodec('video/mp4; codecs="dva1.0"'), 'dv');
+    assert.equal(getVideoCodec('video/mp4; codecs="dvav.0"'), 'dv');
     assert.equal(getVideoCodec('video/mp4; codecs="avc1.640033"'), 'avc1');
     assert.equal(getVideoCodec('video/webm; codecs="vp8"'), 'other');
     assert.equal(getVideoCodec(undefined), 'other');
@@ -532,6 +538,40 @@ describe('getVideoCodec and video format ordering', () => {
       ]).map((f) => f.itag),
       [337, 701, 266]
     );
+  });
+
+  test('ranks Dolby Vision first at the same height, HEVC with AV1/VP9 by bitrate, and both above the H.264 fallback', () => {
+    const formats: StreamingFormatEntry[] = [
+      { itag: 266, mimeType: 'video/mp4; codecs="avc1.640033"', height: 2160, bitrate: 24_000_000 },
+      { itag: 248, mimeType: 'video/webm; codecs="vp9"', height: 2160, bitrate: 20_000_000 },
+      { itag: 701, mimeType: 'video/mp4; codecs="av01.0.12M.10"', height: 2160, bitrate: 18_000_000 },
+      { itag: 300, mimeType: 'video/mp4; codecs="hev1.1.6.L150.B0"', height: 2160, bitrate: 15_000_000 },
+      // Lowest bitrate at this height, but Dolby Vision tier still leads.
+      { itag: 301, mimeType: 'video/mp4; codecs="dvh1.05.1"', height: 2160, bitrate: 12_000_000 },
+      // Higher resolution beats every 2160p tier; lower resolution trails them.
+      { itag: 302, mimeType: 'video/mp4; codecs="dvh1.05.1"', height: 1080, bitrate: 8_000_000 },
+    ];
+    assert.deepEqual(
+      filterStreamingFormats(formats).map((f) => f.itag),
+      [301, 248, 701, 300, 266, 302]
+    );
+
+    // A DV format the support probe rejects sinks below every supported
+    // format, including a lower-resolution supported one.
+    const globals = globalThis as Record<string, unknown>;
+    const prevMediaSource = globals['MediaSource'];
+    globals['MediaSource'] = {
+      isTypeSupported: (mime: string) => !mime.includes('dvh1'),
+    };
+    try {
+      assert.deepEqual(
+        filterStreamingFormats(formats).map((f) => f.itag),
+        [248, 701, 300, 266, 301, 302]
+      );
+    } finally {
+      if (prevMediaSource === undefined) delete globals['MediaSource'];
+      else globals['MediaSource'] = prevMediaSource;
+    }
   });
 
   test('ranks probed-supported video first, then resolution, then AV1/VP9 by bitrate', () => {
