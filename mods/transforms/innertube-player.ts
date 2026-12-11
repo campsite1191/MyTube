@@ -344,16 +344,24 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
   // supported one rather than being dropped, so a wrong probe can never leave
   // a video with no playable format. The sort is stable, so equal
   // support/height/codec/bitrate entries keep YouTube's own order.
+  // Sort keys are precomputed once per format: the comparator otherwise
+  // re-parses the codec out of every mimeType on every comparison.
   const sortedVideo = videoFormats
-    .map((fmt) => ({ fmt, supported: isVideoFormatSupported(fmt) }))
+    .map((fmt) => ({
+      fmt,
+      supported: isVideoFormatSupported(fmt),
+      height: readHeight(fmt),
+      tier: videoCodecTier(fmt.mimeType),
+      bitrate: readBitrate(fmt),
+    }))
     .toSorted((a, b) => {
       const supportedDiff = Number(b.supported) - Number(a.supported);
       if (supportedDiff !== 0) return supportedDiff;
-      const heightDiff = readHeight(b.fmt) - readHeight(a.fmt);
+      const heightDiff = b.height - a.height;
       if (heightDiff !== 0) return heightDiff;
-      const tierDiff = videoCodecTier(b.fmt.mimeType) - videoCodecTier(a.fmt.mimeType);
+      const tierDiff = b.tier - a.tier;
       if (tierDiff !== 0) return tierDiff;
-      return readBitrate(b.fmt) - readBitrate(a.fmt);
+      return b.bitrate - a.bitrate;
     })
     .map((entry) => entry.fmt);
 
