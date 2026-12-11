@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 
 import { NOOP } from '../../mods/core/lifecycle.ts';
 import { computeEndTimeLabel, formatClockTime, getNextClockDelayMs, initClock } from '../../mods/ui/clock.ts';
+import { type FakeElement, makeFakeElement } from '../helpers/fake-element.ts';
 import { preserveGlobals } from '../helpers/sandbox.ts';
 
 describe('clock helpers', () => {
@@ -41,28 +42,8 @@ describe('clock helpers', () => {
       }
     };
 
-    interface MockClockEl {
-      id: string;
-      className: string;
-      textContent: string;
-      isConnected: boolean;
-      style: { display: string };
-      children: MockClockEl[];
-      appendChild: (child: MockClockEl) => MockClockEl;
-    }
     const windowListeners = new Map<string, Set<() => void>>();
-    const makeEl = (): MockClockEl => ({
-      id: '',
-      className: '',
-      textContent: '',
-      isConnected: true,
-      style: { display: '' },
-      children: [],
-      appendChild(child: MockClockEl): MockClockEl {
-        this.children.push(child);
-        return child;
-      },
-    });
+    const makeEl = (): FakeElement => makeFakeElement();
     const fakeBody = makeEl();
     let isLiveStream = false;
     const fakePlayer = {
@@ -89,7 +70,7 @@ describe('clock helpers', () => {
         windowListeners.get(type)?.delete(cb);
       },
     };
-    const createdElements: MockClockEl[] = [];
+    const createdElements: FakeElement[] = [];
     const fakeDoc = {
       body: fakeBody,
       documentElement: fakeBody,
@@ -176,21 +157,7 @@ describe('clock helpers', () => {
 
     const docListeners = new Map<string, Set<() => void>>();
     const docListenerOptions = new Map<string, { signal?: AbortSignal }>();
-    const makeEl = () => ({
-      id: '',
-      className: '',
-      textContent: '',
-      isConnected: true,
-      style: { display: '' },
-      children: [] as unknown[],
-      appendChild(c: unknown) {
-        this.children.push(c);
-        return c;
-      },
-      remove() {
-        this.isConnected = false;
-      },
-    });
+    const makeEl = (): FakeElement => makeFakeElement();
     const fakeBody = makeEl();
     let clockNode: ReturnType<typeof makeEl> | null = null;
     const fakeDoc: {
@@ -311,23 +278,13 @@ describe('clock helpers', () => {
     const docListeners = new Map<string, Set<() => void>>();
     const docListenerOptions = new Map<string, { signal?: AbortSignal }>();
     const winListeners = new Map<string, Set<() => void>>();
-    const makeEl = () => ({
-      id: '',
-      className: '',
-      textContent: '',
-      isConnected: true,
-      style: { display: '' },
-      children: [] as unknown[],
-      appendChild(c: unknown) {
-        this.children.push(c);
-        return c;
-      },
-      remove() {
-        removeCount++;
-        order.push('remove');
-        this.isConnected = false;
-      },
-    });
+    const makeEl = (): FakeElement =>
+      makeFakeElement({
+        onRemove: () => {
+          removeCount++;
+          order.push('remove');
+        },
+      });
     const fakeBody = makeEl();
     let clockNode: ReturnType<typeof makeEl> | null = null;
     const fakeDoc = {
@@ -422,22 +379,12 @@ describe('clock helpers', () => {
     const docListeners = new Map<string, Set<() => void>>();
     const docListenerOptions = new Map<string, { signal?: AbortSignal }>();
     const winListeners = new Map<string, Set<() => void>>();
-    const makeEl = () => ({
-      id: '',
-      className: '',
-      textContent: '',
-      isConnected: true,
-      style: { display: '' },
-      children: [] as unknown[],
-      appendChild(c: unknown) {
-        this.children.push(c);
-        return c;
-      },
-      remove() {
-        removeCount++;
-        this.isConnected = false;
-      },
-    });
+    const makeEl = (): FakeElement =>
+      makeFakeElement({
+        onRemove: () => {
+          removeCount++;
+        },
+      });
     const fakeBody = makeEl();
     let clockNode: ReturnType<typeof makeEl> | null = null;
     const fakeDoc = {
@@ -529,21 +476,7 @@ describe('clock helpers', () => {
     }) as unknown as typeof setTimeout;
     globals['clearTimeout'] = () => {};
 
-    const makeEl = () => ({
-      id: '',
-      className: '',
-      textContent: '',
-      isConnected: true,
-      style: { display: '' },
-      children: [] as unknown[],
-      appendChild(child: unknown) {
-        this.children.push(child);
-        return child;
-      },
-      remove() {
-        this.isConnected = false;
-      },
-    });
+    const makeEl = (): FakeElement => makeFakeElement();
     const created: Array<ReturnType<typeof makeEl>> = [];
     const fakeBody = makeEl();
     let video: { duration: number; currentTime: number; playbackRate: number; ended: boolean } | null = null;
@@ -635,21 +568,7 @@ describe('clock helpers', () => {
       for (const cb of [...domObservers]) cb(mutations as MutationRecord[], this as unknown as MutationObserver);
     };
 
-    const makeEl = () => ({
-      id: '',
-      className: '',
-      textContent: '',
-      isConnected: true,
-      style: { display: '' },
-      children: [] as unknown[],
-      appendChild(c: unknown) {
-        this.children.push(c);
-        return c;
-      },
-      remove() {
-        this.isConnected = false;
-      },
-    });
+    const makeEl = (): FakeElement => makeFakeElement();
     type FakeEl = ReturnType<typeof makeEl>;
     const created: FakeEl[] = [];
     const fakeBody = makeEl();
