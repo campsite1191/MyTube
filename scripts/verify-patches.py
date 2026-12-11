@@ -3,7 +3,7 @@
 
 Enforces:
 - CP-INV-01: Clean sequential git apply with strict zero hunk offset (--unidiff-zero)
-- CP-INV-02: Strict single-owner file disjointness across 01–08 (29 unique files)
+- CP-INV-02: Strict single-owner file disjointness across 01–08 (30 unique files)
 - Post-patch semantic invariants across all 8 domains (CP-01..CP-08) and exclusions (rationale in the private MySpecs repo)
 
 Every check raises on failure through `require`, never a bare `assert`: these
@@ -79,7 +79,7 @@ def verify_patches(cobalt_ref: str) -> None:
                     )
                     owner_by_target[rel] = pname
 
-    require(len(owner_by_target) == 29, f"Expected 29 disjoint target files, found {len(owner_by_target)}")
+    require(len(owner_by_target) == 30, f"Expected 30 disjoint target files, found {len(owner_by_target)}")
     require("starboard/shared/starboard/player/decoded_audio_internal.cc"
         not in owner_by_target, "SIMD must stay behind the experiment key; do not patch the compile-time default")
 
@@ -153,6 +153,12 @@ def verify_patches(cobalt_ref: str) -> None:
         common_gn = read_text(tmpdir, "cobalt/build/configs/common.gn")
         require("enable_hevc_parser_and_hw_decoder = true" in common_gn, 'expected: "enable_hevc_parser_and_hw_decoder = true" in common_gn')
         require("enable_av1_decoder = true" in common_gn, 'expected: "enable_av1_decoder = true" in common_gn')
+        # recvmmsg() is denied (EACCES) to sideloaded apps on Android 12, which
+        # kills every QUIC attempt through the multi-packet read path; keep
+        # Android on the classic recvmsg path (Starboard keeps recvmmsg).
+        net_build_gn = read_text(tmpdir, "net/BUILD.gn")
+        require("enable_multi_packets_per_call_quic_optimizations = is_cobalt && is_starboard" in net_build_gn, 'expected: "enable_multi_packets_per_call_quic_optimizations = is_cobalt && is_starboard" in net_build_gn')
+        require("enable_multi_packets_per_call_quic_optimizations = is_cobalt && (is_starboard || is_android)" not in net_build_gn, 'expected: multi-packet QUIC optimization no longer enabled for Android in net_build_gn')
         require("enable_platform_dolby_vision = true" in common_gn, 'expected: "enable_platform_dolby_vision = true" in common_gn')
         require("enable_platform_dolby_vision = false" not in common_gn, 'expected: "enable_platform_dolby_vision = false" not in common_gn')
         require("enable_platform_encrypted_dolby_vision = true" in common_gn, 'expected: "enable_platform_encrypted_dolby_vision = true" in common_gn')
@@ -490,7 +496,7 @@ def verify_patches(cobalt_ref: str) -> None:
         require('"Media.SkipFlushOnDecoderTeardown", true);' in exp_features_src, 'expected: \'"Media.SkipFlushOnDecoderTeardown", true);\' in exp_features_src')
         require('kMediaEnableFlushDuringSeek(\n    "Media.EnableFlushDuringSeek");' in exp_features_src, 'expected: \'kMediaEnableFlushDuringSeek(\\n    "Media.EnableFlushDuringSeek");\' in exp_features_src')
 
-        print(f"All 8 patches (29 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
+        print(f"All 8 patches (30 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
 
 
 def resolve_upstream_ref() -> str:

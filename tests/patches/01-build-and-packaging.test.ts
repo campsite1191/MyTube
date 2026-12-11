@@ -11,13 +11,14 @@ import {
 const PATCH_NAME = '01-build-and-packaging.patch';
 
 describe(PATCH_NAME, () => {
-  test('owns exactly the 4 build and packaging GN files', () => {
+  test('owns exactly the 5 build and packaging GN files', () => {
     const patch = loadPatch(PATCH_NAME);
     assert.deepEqual([...patch.files.keys()].sort(), [
       'cobalt/android/BUILD.gn',
       'cobalt/build/configs/android-arm/args.gn',
       'cobalt/build/configs/common.gn',
       'cobalt/shell/android/BUILD.gn',
+      'net/BUILD.gn',
     ]);
   });
 
@@ -131,5 +132,27 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(commonGn, 'enable_platform_encrypted_dolby_vision = true'), true);
     // Dolby Vision profiles 4/5/7/8 decode over HEVC, so the parser must stay on.
     assert.equal(hasAddedLineContaining(commonGn, 'enable_hevc_parser_and_hw_decoder = true'), true);
+  });
+
+  test('[CP-01-10] disables the recvmmsg QUIC multi-packet path on Android', () => {
+    // Cobalt enables recvmmsg()-based multi-packet QUIC reads for Android,
+    // but recvmmsg() is denied (EACCES) to sideloaded apps on Android 12, so
+    // every QUIC attempt dies in InternalReadMultiplePackets and Chromium
+    // falls back to TCP. Keep Android on the classic recvmsg path.
+    const netBuildGn = getFileDiff(loadPatch(PATCH_NAME), 'net/BUILD.gn');
+    assert.equal(
+      hasRemovedLineContaining(
+        netBuildGn,
+        'enable_multi_packets_per_call_quic_optimizations = is_cobalt && (is_starboard || is_android)'
+      ),
+      true
+    );
+    assert.equal(
+      hasAddedLineContaining(
+        netBuildGn,
+        'enable_multi_packets_per_call_quic_optimizations = is_cobalt && is_starboard'
+      ),
+      true
+    );
   });
 });
