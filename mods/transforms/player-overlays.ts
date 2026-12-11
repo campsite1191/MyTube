@@ -3,6 +3,7 @@
  * appends SponsorBlock manual-skip actions, injects description chapters,
  * and records the live like count for Return YouTube Dislike.
  */
+import { diagReport } from '../core/diag-report.ts';
 import { dispatchYttvCommand } from '../core/yttv-bridge.ts';
 import { normalizeVoteCount, setWatchLikeCount } from '../features/return-youtube-dislike.ts';
 import { onSponsorBlockSegmentsReady } from '../features/sponsorblock.ts';
@@ -50,16 +51,9 @@ export function transformPlayerOverlays(r: Record<string, unknown>): void {
         : null;
       // TEMPORARY diagnostic (remove once prompt delivery is confirmed on TV):
       // whether Kabuki renders timely prompts is otherwise invisible —
-      // auto-skip works through a separate DOM path. console.error because
-      // gold logcat does not surface console.warn from the page.
-      console.error(
-        '[SponsorBlock] timely skip prompt appended:',
-        appended,
-        'late:',
-        isLateAsync,
-        'dispatched:',
-        dispatched
-      );
+      // auto-skip works through a separate DOM path, and page console
+      // output never reaches gold logcat.
+      diagReport('sponsorblock-timely', { appended, late: isLateAsync, dispatched });
     }
   });
 }

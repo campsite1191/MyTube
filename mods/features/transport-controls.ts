@@ -8,6 +8,7 @@
  * enforced by `tests/integration/repo-invariants.test.ts`. Self-contained:
  * it shares no helpers with the player-bar info half.
  */
+import { diagReport, findKeyPaths } from '../core/diag-report.ts';
 import { createInstaller } from '../core/installer.ts';
 import { getActiveWatchVideoId } from '../core/lifecycle.ts';
 import { injectCss } from '../core/styles.ts';
@@ -148,12 +149,18 @@ export function extractPayloadVideoId(r: Record<string, unknown>): string | null
  */
 export function transformTransportControls(r: Record<string, unknown>): void {
   const tcRenderer = getTransportControlsRenderer(r);
-  if (!tcRenderer) return;
 
   // TEMPORARY diagnostic (remove once the surviving Next button's shape is
-  // identified): the on-TV ⏭ after Description is not in the lists this
-  // filter sweeps, and gold logcat only surfaces console.error.
-  console.error('[TransportDiag]', JSON.stringify(tcRenderer).slice(0, 1500));
+  // identified): locate every skip-next-shaped field in the raw payload and
+  // report whether a transport renderer was found at all.
+  diagReport('transport', {
+    tcFound: Boolean(tcRenderer),
+    topKeys: Object.keys(r).slice(0, 20),
+    skipPaths: findKeyPaths(r, /skipnext|skip_next|PLAYER_PLAY_NEXT|PLAYER_PLAY_PREVIOUS/i),
+  });
+  if (tcRenderer) diagReport('transport-renderer', tcRenderer);
+
+  if (!tcRenderer) return;
 
   for (const directKey of DIRECT_PREV_NEXT_KEYS) {
     if (directKey in tcRenderer) {

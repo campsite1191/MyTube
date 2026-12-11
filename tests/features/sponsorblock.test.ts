@@ -241,10 +241,16 @@ describe('fetchSponsorBlockSegments', () => {
         return null;
       },
     };
-    globals['fetch'] = (() =>
-      new Promise<Response>((resolve) => {
+    globals['fetch'] = ((input: unknown) => {
+      // Diagnostic reports (diag-report.ts) must not steal the pending
+      // segments resolver below.
+      if (typeof input === 'string' && input.includes(':8797/diag')) {
+        return Promise.resolve(new Response('ok', { status: 200 }));
+      }
+      return new Promise<Response>((resolve) => {
         resolveFetch = resolve;
-      })) as typeof fetch;
+      });
+    }) as typeof fetch;
 
     const uninstallSponsorBlock = installSponsorBlock();
     t.after(uninstallSponsorBlock);
@@ -1175,10 +1181,16 @@ describe('fetchSponsorBlockSegments', () => {
     };
 
     let resolveFetch: ((resp: Response) => void) | undefined;
-    globals['fetch'] = (() =>
-      new Promise<Response>((resolve) => {
+    globals['fetch'] = ((input: unknown) => {
+      // Diagnostic reports (diag-report.ts) must not steal the pending
+      // segments resolver below.
+      if (typeof input === 'string' && input.includes(':8797/diag')) {
+        return Promise.resolve(new Response('ok', { status: 200 }));
+      }
+      return new Promise<Response>((resolve) => {
         resolveFetch = resolve;
-      })) as typeof fetch;
+      });
+    }) as typeof fetch;
 
     const uninstallSponsorBlock = installSponsorBlock();
     t.after(uninstallSponsorBlock);

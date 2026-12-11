@@ -17,6 +17,7 @@
  * home tiles carry only the id while the watch page's related shelf carries
  * both: the pair is learned there and the home feed matches through it.
  */
+import { diagReport } from '../core/diag-report.ts';
 import { onNavigation } from '../core/lifecycle.ts';
 import { LIST_REQUEST_TIMEOUT_MS, withRequestTimeout } from '../core/request-timeout.ts';
 import type { FeedItem } from '../types/innertube.ts';
@@ -348,11 +349,17 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
   }
 
   // TEMPORARY diagnostic (remove once badge delivery is confirmed on TV):
-  // gold logcat surfaces console.error, and lockup form/identity/severity is
-  // otherwise invisible — Shorts-form lockups cannot badge by design, and
-  // UC-only lockups depend on the learned handle map above.
+  // lockup form + extracted identity + severity/jection is otherwise
+  // invisible — Shorts-form lockups cannot badge by design, and UC-only
+  // lockups depend on the learned handle map above.
   if ('lockupViewModel' in target || 'shortsLockupViewModel' in target) {
-    console.error('[AiSlopDiag]', Object.keys(target).join(','), JSON.stringify(identity), severity, injected);
+    diagReport('aislop', {
+      keys: Object.keys(target),
+      contentType: (target['lockupViewModel'] as Record<string, unknown> | undefined)?.['contentType'],
+      identity,
+      severity,
+      injected,
+    });
   }
 
   if (!severity || !injected) return null;
