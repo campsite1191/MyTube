@@ -8,7 +8,6 @@
  * enforced by `tests/integration/repo-invariants.test.ts`. Self-contained:
  * it shares no helpers with the player-bar info half.
  */
-import { diagReport, findKeyPaths } from '../core/diag-report.ts';
 import { createInstaller } from '../core/installer.ts';
 import { getActiveWatchVideoId } from '../core/lifecycle.ts';
 import { injectCss } from '../core/styles.ts';
@@ -158,48 +157,6 @@ export function extractPayloadVideoId(r: Record<string, unknown>): string | null
  */
 export function transformTransportControls(r: Record<string, unknown>): void {
   const renderers = getTransportControlsRenderers(r);
-
-  // TEMPORARY diagnostic (remove once the surviving Next button's shape is
-  // identified): locate every skip-next-shaped field in the raw payload and
-  // report whether a transport renderer was found at all.
-  diagReport('transport', {
-    tcFound: renderers.length > 0,
-    tcCount: renderers.length,
-    topKeys: Object.keys(r).slice(0, 20),
-    skipPaths: findKeyPaths(r, /skipnext|skip_next|PLAYER_PLAY_NEXT|PLAYER_PLAY_PREVIOUS/i),
-  });
-  for (const tcRenderer of renderers) diagReport('transport-renderer', tcRenderer);
-  diagReport('transport-queue', r['queueContextParams'] ?? null);
-  if (typeof document !== 'undefined') {
-    setTimeout(() => {
-      if (typeof document === 'undefined') return;
-      const skipEls = Array.from(document.querySelectorAll('[idomkey]'))
-        .filter((el) => /skip/i.test(el.getAttribute('idomkey') ?? ''))
-        .map((el) => ({
-          tag: el.tagName,
-          key: el.getAttribute('idomkey'),
-          display: getComputedStyle(el).display,
-          text: (el.textContent ?? '').trim().slice(0, 30),
-        }));
-      const nextEls = Array.from(document.querySelectorAll('[aria-label="Next"]')).map((el) => ({
-        tag: el.tagName,
-        cls: el.getAttribute('class'),
-        parentKey: el.parentElement?.getAttribute('idomkey') ?? null,
-      }));
-      const container = document.querySelector('[idomkey="transport-controls"]');
-      const containerKids = container
-        ? Array.from(container.children).map((el) => ({
-            tag: el.tagName,
-            key: el.getAttribute('idomkey'),
-            aria: el.getAttribute('aria-label'),
-            title: el.getAttribute('title'),
-            cls: (el.getAttribute('class') ?? '').slice(0, 40),
-            html: (el.innerHTML ?? '').slice(0, 120),
-          }))
-        : null;
-      diagReport('transport-dom', { skipIdomkeys: skipEls, nextLabelled: nextEls, containerKids });
-    }, 600);
-  }
 
   if (renderers.length === 0) return;
 

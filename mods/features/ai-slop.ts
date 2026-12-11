@@ -17,7 +17,6 @@
  * home tiles carry only the id while the watch page's related shelf carries
  * both: the pair is learned there and the home feed matches through it.
  */
-import { diagReport } from '../core/diag-report.ts';
 import { onNavigation } from '../core/lifecycle.ts';
 import { LIST_REQUEST_TIMEOUT_MS, withRequestTimeout } from '../core/request-timeout.ts';
 import type { FeedItem } from '../types/innertube.ts';
@@ -366,22 +365,6 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
       injected = appendTileOverlayBadge(tile, label) || appendTileMetadataBadge(tile, label);
     } else if (lockup) {
       injected = appendLockupOverlayBadge(lockup, label);
-    }
-  }
-
-  // TEMPORARY diagnostic (remove once badge delivery is confirmed on TV):
-  // channel lockups (pair learning) and any matched tile — SHORT flood
-  // muted so the interesting lines survive the overlay cap.
-  if ('lockupViewModel' in target || 'shortsLockupViewModel' in target) {
-    const lockupType = (target['lockupViewModel'] as Record<string, unknown> | undefined)?.['contentType'];
-    if (severity || (typeof lockupType === 'string' && lockupType.includes('CHANNEL'))) {
-      diagReport('aislop', {
-        keys: Object.keys(target),
-        contentType: lockupType,
-        identity,
-        severity,
-        injected,
-      });
     }
   }
 
