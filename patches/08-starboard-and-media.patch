@@ -95,15 +95,6 @@ index 4bc78f0..aa26e31 100644
  
  // By default, Cobalt destroys and recreates AudioTrack during Seek().
  // Set the following variable to true to force it to Flush() AudioTrack
-@@ -149,7 +149,7 @@ STARBOARD_FEATURE(kForceTunnelMode, "ForceTunnelMode", false)
- // 1080p.
- STARBOARD_FEATURE(kLimitH264MaxVideoSizeTo1080p,
-                   "LimitH264MaxVideoSizeTo1080p",
--                  false)
-+                  true)
- 
- // Cobalt VideoRenderAlgorithm used to release video frames immediately after
- // playback starts. Set the following variable to true to make it release video
 diff --git a/starboard/shared/starboard/experimental_features.h b/starboard/shared/starboard/experimental_features.h
 index 4af464f..152205a 100644
 --- a/starboard/shared/starboard/experimental_features.h

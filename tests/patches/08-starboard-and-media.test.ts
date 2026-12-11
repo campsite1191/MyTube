@@ -54,10 +54,10 @@ describe(PATCH_NAME, () => {
     assert.equal(hasRemovedLineContaining(featureConfig, 'AreaBasedVideoBufferBudget'), false);
     assert.equal(hasAddedLineContaining(featureConfig, 'kEnableAv1StartupOptimization'), false);
     assert.equal(hasRemovedLineContaining(featureConfig, 'kEnableAv1StartupOptimization'), false);
-    // Only the two approved flips: the ExoPlayer SbPlayer and the H264 1080p cap.
+    // Only the one approved flip: the ExoPlayer SbPlayer.
     assert.deepEqual(
       featureConfig.hunks.map((hunk) => hunk.added),
-      [['STARBOARD_FEATURE(kEnableExoPlayer, "EnableExoPlayer", true)'], ['                  true)']]
+      [['STARBOARD_FEATURE(kEnableExoPlayer, "EnableExoPlayer", true)']]
     );
   });
 
@@ -145,29 +145,13 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(expFeatures, '"Media.SkipAudioResamplingOnUnchangedSampleRate",'), true);
   });
 
-  test('[CP-08-09] caps H264 MediaCodec at 1080p', () => {
-    // YouTube's H264 tops out at 1080p, so configuring the decoder's maximum
-    // supported size as KEY_MAX_WIDTH/KEY_MAX_HEIGHT reserves memory we never use.
+  test('[CP-08-09] leaves kLimitH264MaxVideoSizeTo1080p at its upstream default', () => {
+    // No C++ consumer reads this feature upstream (it only registers into
+    // the feature table), and YouTube's H264 ladder already tops out at
+    // 1080p, so flipping its default was dead weight.
     const featureConfig = getFileDiff(loadPatch(PATCH_NAME), 'starboard/extension/feature_config.h');
-    assert.equal(
-      hasRemovedLineContaining(featureConfig, 'STARBOARD_FEATURE(kLimitH264MaxVideoSizeTo1080p,'),
-      false,
-      'the declaration line itself is unchanged; only its default flips'
-    );
-    const h264Hunk = featureConfig.hunks.find((hunk) =>
-      hunk.rawLines.some((line) => line.includes('kLimitH264MaxVideoSizeTo1080p'))
-    );
-    assert.ok(h264Hunk, 'Expected the H264 max-video-size hunk');
-    assert.equal(
-      h264Hunk.added.some((line) => line.trim() === 'true)'),
-      true,
-      'kLimitH264MaxVideoSizeTo1080p must default to true'
-    );
-    assert.equal(
-      h264Hunk.removed.some((line) => line.trim() === 'false)'),
-      true,
-      'the false default must be replaced, not duplicated'
-    );
+    assert.equal(hasAddedLineContaining(featureConfig, 'kLimitH264MaxVideoSizeTo1080p'), false);
+    assert.equal(hasRemovedLineContaining(featureConfig, 'kLimitH264MaxVideoSizeTo1080p'), false);
   });
 
   test('[CP-08-05] defaults the NDK audio mode to AAudio pull sink (kPullSink) in player_components_factory.cc', () => {
