@@ -1,0 +1,3537 @@
+[
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "//yt3.ggpht.com/ld8FWLWcLYlU41uUyjXtICdtnxL6sZKP-msBmO3KkhO1jTcITlS-9Xly8BL0cEAOz06Gf4Wvqww=s88-c-k-c0x00ffffff-no-rj-mo",
+       "width": 88,
+       "height": 88
+      },
+      {
+       "url": "//yt3.ggpht.com/ld8FWLWcLYlU41uUyjXtICdtnxL6sZKP-msBmO3KkhO1jTcITlS-9Xly8BL0cEAOz06Gf4Wvqww=s176-c-k-c0x00ffffff-no-rj-mo",
+       "width": 176,
+       "height": 176
+      }
+     ]
+    },
+    "styling": {
+     "objectFit": "THUMBNAIL_OBJECT_FIT_COVER",
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     },
+     "isCircular": true
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "fantasyAi"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "@AiDreamMaker"
+          }
+         }
+        ]
+       },
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "1.86M subscribers"
+          },
+          "accessibilityLabel": "1.86 million subscribers"
+         }
+        ]
+       }
+      ],
+      "delimiter": " • "
+     }
+    },
+    "metadataStyling": {
+     "metadataAlignment": "LOCKUP_METADATA_ALIGNMENT_CENTER",
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "UC1DbwWLN227jLinflItAusg",
+  "contentType": "LOCKUP_CONTENT_TYPE_CHANNEL",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_SQUARE"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CJkEEKEwGAwiEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CJkEEKEwGAwiEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "browseEndpoint": {
+       "browseId": "UC1DbwWLN227jLinflItAusg"
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CJkEEKEwGAwiEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "showMenuCommand": {
+       "contentId": "UC1DbwWLN227jLinflItAusg",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "//yt3.ggpht.com/ld8FWLWcLYlU41uUyjXtICdtnxL6sZKP-msBmO3KkhO1jTcITlS-9Xly8BL0cEAOz06Gf4Wvqww=s88-c-k-c0x00ffffff-no-rj-mo",
+          "width": 88,
+          "height": 88
+         },
+         {
+          "url": "//yt3.ggpht.com/ld8FWLWcLYlU41uUyjXtICdtnxL6sZKP-msBmO3KkhO1jTcITlS-9Xly8BL0cEAOz06Gf4Wvqww=s176-c-k-c0x00ffffff-no-rj-mo",
+          "width": 176,
+          "height": 176
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "fantasyAi"
+       },
+       "subtitle": {
+        "simpleText": "@AiDreamMaker"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "View channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CJkEEKEwGAwiEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+             "browseEndpoint": {
+              "browseId": "UC1DbwWLN227jLinflItAusg"
+             }
+            },
+            "trackingParams": "CJkEEKEwGAwiEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+           }
+          }
+         ],
+         "trackingParams": "CJkEEKEwGAwiEwj_7NyrgM2YAxU_X_IAHeJQCoc=",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/Mc8SGpA9o04/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLA6A6HgGvqt6K_azXq6v8vbdVuG4A",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "text": "3:12:35",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "3 hours, 12 minutes, 35 seconds"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "Snowstorm Outside, Cozy Fireplace Inside ❄️ Peaceful Winter Ambience for Deep Sleep"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "Japan Walkscape"
+          }
+         },
+         {
+          "text": {
+           "content": "144K"
+          },
+          "accessibilityLabel": "144 thousand views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "2w ago"
+          },
+          "accessibilityLabel": "2 weeks ago"
+         }
+        ],
+        "maxLines": 1
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "Mc8SGpA9o04",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CNYEEKQwGAEiEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CNYEEKQwGAEiEwj_7NyrgM2YAxU_X_IAHeJQCocyBnNlYXJjaFItc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpmgEDEPQkygEERtctBg==",
+      "watchEndpoint": {
+       "videoId": "Mc8SGpA9o04",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMLCOb-6rns_LGL5QG6AwsIiZanyITt9J-XAboDCgjL2tCl6c3DtRq6AwoInJ6e76rIsKgiugMLCN3xuZ_klcno5wG6AwsIm9C25PaCyKuCAboDCgjq6t226vy_11q6AwsIndaEspHHofCdAboDCgiV2pm5jsrzmX-6AwsI5OeSyJ3ox-KvAboDCgjDuZaBldzlv1y6AwsIrvup_43RodP4AboDCgib-IK224iRvT26AwsImYyaz_uLwvKiAboDCgiJhIqq19O3gm66AwsIxbuAmP-O66rcAboDCwjBrdK-tOmUiu0BugMKCLmDxta7yv_UOA%3D%3D",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp0gcJCeoIAYcqIYzv",
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr1---sn-2onx5c-53.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=31cf121a903da34e&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924250&mt=1797048313"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CNYEEKQwGAEiEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "showMenuCommand": {
+       "contentId": "Mc8SGpA9o04",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/Mc8SGpA9o04/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLA6A6HgGvqt6K_azXq6v8vbdVuG4A",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "Snowstorm Outside, Cozy Fireplace Inside ❄️ Peaceful Winter Ambience for Deep Sleep"
+       },
+       "subtitle": {
+        "simpleText": "Japan Walkscape"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CNsEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "Mc8SGpA9o04",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMLCOb-6rns_LGL5QG6AwsIiZanyITt9J-XAboDCgjL2tCl6c3DtRq6AwoInJ6e76rIsKgiugMLCN3xuZ_klcno5wG6AwsIm9C25PaCyKuCAboDCgjq6t226vy_11q6AwsIndaEspHHofCdAboDCgiV2pm5jsrzmX-6AwsI5OeSyJ3ox-KvAboDCgjDuZaBldzlv1y6AwsIrvup_43RodP4AboDCgib-IK224iRvT26AwsImYyaz_uLwvKiAboDCgiJhIqq19O3gm66AwsIxbuAmP-O66rcAboDCwjBrdK-tOmUiu0BugMKCLmDxta7yv_UOA%3D%3D",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr1---sn-2onx5c-53.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=31cf121a903da34e&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924250&mt=1797048313"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CNsEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CNoEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "Mc8SGpA9o04",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CNoEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CNkEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "Mc8SGpA9o04"
+             }
+            },
+            "trackingParams": "CNkEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CNgEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UCF_A0SXNAFHb-FdpRZ408VQ"
+             }
+            },
+            "trackingParams": "CNgEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CNcEEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/5RbH5sc6v2Y/hqdefault.jpg?sqp=-oaymwEvCMACELQBSFDyq4qpAyEVAACIQhgB8AEB-AH-CYAC0AWKAgwIABABGEMgWShlMA8=&rs=AOn4CLDh11ZnZW3cYRZXCVhW59QR1FqYXQ",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "text": "3:03:29",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "3 hours, 3 minutes, 29 seconds"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "Tranquil Snowstorm Nights: Cozy Fireplace Ambience for Rest and Relaxation 😌🔥"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "Sound of Winter"
+          }
+         },
+         {
+          "text": {
+           "content": "920K"
+          },
+          "accessibilityLabel": "920 thousand views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "1y ago"
+          },
+          "accessibilityLabel": "1 year ago"
+         }
+        ],
+        "maxLines": 1
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "5RbH5sc6v2Y",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CNAEEKQwGAIiEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CNAEEKQwGAIiEwj_7NyrgM2YAxU_X_IAHeJQCocyBnNlYXJjaFItc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpmgEDEPQkygEERtctBg==",
+      "watchEndpoint": {
+       "videoId": "5RbH5sc6v2Y",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwiJlqfIhO30n5cBugMKCMva0KXpzcO1GroDCgicnp7vqsiwqCK6AwsI3fG5n-SVyejnAboDCwib0Lbk9oLIq4IBugMKCOrq3bbq_L_XWroDCwid1oSykceh8J0BugMKCJXambmOyvOZf7oDCwjk55LInejH4q8BugMKCMO5loGV3OW_XLoDCwiu-6n_jdGh0_gBugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr1---sn-2onx5c-5w.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=e516c7e6c73abf66&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924250&mt=1797048313"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CNAEEKQwGAIiEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "showMenuCommand": {
+       "contentId": "5RbH5sc6v2Y",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/5RbH5sc6v2Y/hqdefault.jpg?sqp=-oaymwEvCMACELQBSFDyq4qpAyEVAACIQhgB8AEB-AH-CYAC0AWKAgwIABABGEMgWShlMA8=&rs=AOn4CLDh11ZnZW3cYRZXCVhW59QR1FqYXQ",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "Tranquil Snowstorm Nights: Cozy Fireplace Ambience for Rest and Relaxation 😌🔥"
+       },
+       "subtitle": {
+        "simpleText": "Sound of Winter"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CNUEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "5RbH5sc6v2Y",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwiJlqfIhO30n5cBugMKCMva0KXpzcO1GroDCgicnp7vqsiwqCK6AwsI3fG5n-SVyejnAboDCwib0Lbk9oLIq4IBugMKCOrq3bbq_L_XWroDCwid1oSykceh8J0BugMKCJXambmOyvOZf7oDCwjk55LInejH4q8BugMKCMO5loGV3OW_XLoDCwiu-6n_jdGh0_gBugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr1---sn-2onx5c-5w.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=e516c7e6c73abf66&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924250&mt=1797048313"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CNUEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CNQEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "5RbH5sc6v2Y",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CNQEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CNMEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "5RbH5sc6v2Y"
+             }
+            },
+            "trackingParams": "CNMEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CNIEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UCpdmJkta9G4yQ-ISq9uhD5Q"
+             }
+            },
+            "trackingParams": "CNIEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CNEEEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/lz_TaEkJywk/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLDizWVXLGk1JgKn2pRHV9fqmr1emg",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "text": "11:54:58",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "11 hours, 54 minutes, 58 seconds"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "Warm Cave in a Cold Snowstorm | ASMR - Soothing Fireplace Sounds for Perfect Rest and Relaxation"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "Cozy Blizzard"
+          }
+         },
+         {
+          "text": {
+           "content": "818K"
+          },
+          "accessibilityLabel": "818 thousand views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "2y ago"
+          },
+          "accessibilityLabel": "Streamed 2 years ago"
+         }
+        ],
+        "maxLines": 1
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "lz_TaEkJywk",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CMoEEKQwGAMiEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CMoEEKQwGAMiEwj_7NyrgM2YAxU_X_IAHeJQCocyBnNlYXJjaFItc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpmgEDEPQkygEERtctBg==",
+      "watchEndpoint": {
+       "videoId": "lz_TaEkJywk",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMKCMva0KXpzcO1GroDCgicnp7vqsiwqCK6AwsI3fG5n-SVyejnAboDCwib0Lbk9oLIq4IBugMKCOrq3bbq_L_XWroDCwid1oSykceh8J0BugMKCJXambmOyvOZf7oDCwjk55LInejH4q8BugMKCMO5loGV3OW_XLoDCwiu-6n_jdGh0_gBugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr1---sn-2onx5c-5p.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=973fd3684909cb09&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CMoEEKQwGAMiEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "showMenuCommand": {
+       "contentId": "lz_TaEkJywk",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/lz_TaEkJywk/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLDizWVXLGk1JgKn2pRHV9fqmr1emg",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "Warm Cave in a Cold Snowstorm | ASMR - Soothing Fireplace Sounds for Perfect Rest and Relaxation"
+       },
+       "subtitle": {
+        "simpleText": "Cozy Blizzard"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CM8EEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "lz_TaEkJywk",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMKCMva0KXpzcO1GroDCgicnp7vqsiwqCK6AwsI3fG5n-SVyejnAboDCwib0Lbk9oLIq4IBugMKCOrq3bbq_L_XWroDCwid1oSykceh8J0BugMKCJXambmOyvOZf7oDCwjk55LInejH4q8BugMKCMO5loGV3OW_XLoDCwiu-6n_jdGh0_gBugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr1---sn-2onx5c-5p.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=973fd3684909cb09&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CM8EEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CM4EEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "lz_TaEkJywk",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CM4EEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CM0EEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "lz_TaEkJywk"
+             }
+            },
+            "trackingParams": "CM0EEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CMwEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UC-XYJ7PeihcGRZ7iO7ryhRg"
+             }
+            },
+            "trackingParams": "CMwEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CMsEEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/GmsObpS0LUs/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLBryD5pAVyOW7oYuSHST3UgoRm38Q",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "icon": {
+           "sources": [
+            {
+             "clientResource": {
+              "imageName": "AUDIO"
+             }
+            }
+           ]
+          },
+          "text": "2:38:49",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "2 hours, 38 minutes, 49 seconds"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "Relaxing Medieval Fantasy Music | A Hidden Hot Spring in the Snow"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "Evenfall Inn"
+          }
+         },
+         {
+          "text": {
+           "content": "83"
+          },
+          "accessibilityLabel": "83 views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "1d ago"
+          },
+          "accessibilityLabel": "1 day ago"
+         }
+        ]
+       },
+       {
+        "badges": [
+         {
+          "badgeViewModel": {
+           "badgeText": "New",
+           "badgeStyle": "BADGE_DEFAULT",
+           "trackingParams": "CMQEEIW8AhgEIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+          }
+         }
+        ]
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "GmsObpS0LUs",
+  "contentType": "LOCKUP_CONTENT_TYPE_MUSIC",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CMQEEIW8AhgEIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CMQEEIW8AhgEIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+      "watchEndpoint": {
+       "videoId": "GmsObpS0LUs",
+       "playlistId": "RDGmsObpS0LUs",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoInJ6e76rIsKgiugMLCN3xuZ_klcno5wG6AwsIm9C25PaCyKuCAboDCgjq6t226vy_11q6AwsIndaEspHHofCdAboDCgiV2pm5jsrzmX-6AwsI5OeSyJ3ox-KvAboDCgjDuZaBldzlv1y6AwsIrvup_43RodP4AboDCgib-IK224iRvT26AwsImYyaz_uLwvKiAboDCgiJhIqq19O3gm66AwsIxbuAmP-O66rcAboDCwjBrdK-tOmUiu0BugMKCLmDxta7yv_UOLgFAQ%3D%3D",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpoAcB",
+       "loggingContext": {
+        "vssLoggingContext": {
+         "serializedContextData": "Gg1SREdtc09icFMwTFVz"
+        }
+       },
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr3---sn-o097znsz.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=1a6b0e6e94b42d4b&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CMQEEIW8AhgEIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+      "showMenuCommand": {
+       "contentId": "GmsObpS0LUs",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/GmsObpS0LUs/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLBryD5pAVyOW7oYuSHST3UgoRm38Q",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "Relaxing Medieval Fantasy Music | A Hidden Hot Spring in the Snow"
+       },
+       "subtitle": {
+        "simpleText": "Evenfall Inn"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CMkEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "GmsObpS0LUs",
+              "playlistId": "RDGmsObpS0LUs",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoInJ6e76rIsKgiugMLCN3xuZ_klcno5wG6AwsIm9C25PaCyKuCAboDCgjq6t226vy_11q6AwsIndaEspHHofCdAboDCgiV2pm5jsrzmX-6AwsI5OeSyJ3ox-KvAboDCgjDuZaBldzlv1y6AwsIrvup_43RodP4AboDCgib-IK224iRvT26AwsImYyaz_uLwvKiAboDCgiJhIqq19O3gm66AwsIxbuAmP-O66rcAboDCwjBrdK-tOmUiu0BugMKCLmDxta7yv_UOLgFAQ%3D%3D",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpoAcB",
+              "loggingContext": {
+               "vssLoggingContext": {
+                "serializedContextData": "Gg1SREdtc09icFMwTFVz"
+               }
+              },
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr3---sn-o097znsz.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=1a6b0e6e94b42d4b&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CMkEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CMgEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "GmsObpS0LUs",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CMgEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CMcEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "GmsObpS0LUs"
+             }
+            },
+            "trackingParams": "CMcEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CMYEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UCFauufOcbMYx4dfIONQ0nfQ"
+             }
+            },
+            "trackingParams": "CMYEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CMUEEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/IlDCQq3njxw/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLAaDWat1BuTR_qEokxZCNOQTvxxug",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "text": "41:41",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "41 minutes, 41 seconds"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "Sleeping on a 90s Train in a Snowstorm ❄️ Warm Inside, Cold Outside | Ghibli-Style ASMR"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "Kombi Family Ghibli"
+          }
+         },
+         {
+          "text": {
+           "content": "3.4M"
+          },
+          "accessibilityLabel": "3.4 million views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "8mo ago"
+          },
+          "accessibilityLabel": "8 months ago"
+         }
+        ],
+        "maxLines": 1
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "IlDCQq3njxw",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CL4EEKQwGAUiEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CL4EEKQwGAUiEwj_7NyrgM2YAxU_X_IAHeJQCocyBnNlYXJjaFItc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpmgEDEPQkygEERtctBg==",
+      "watchEndpoint": {
+       "videoId": "IlDCQq3njxw",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMLCN3xuZ_klcno5wG6AwsIm9C25PaCyKuCAboDCgjq6t226vy_11q6AwsIndaEspHHofCdAboDCgiV2pm5jsrzmX-6AwsI5OeSyJ3ox-KvAboDCgjDuZaBldzlv1y6AwsIrvup_43RodP4AboDCgib-IK224iRvT26AwsImYyaz_uLwvKiAboDCgiJhIqq19O3gm66AwsIxbuAmP-O66rcAboDCwjBrdK-tOmUiu0BugMKCLmDxta7yv_UOA%3D%3D",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr5---sn-2onx5c-53.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=2250c242ade78f1c&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CL4EEKQwGAUiEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "showMenuCommand": {
+       "contentId": "IlDCQq3njxw",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/IlDCQq3njxw/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLAaDWat1BuTR_qEokxZCNOQTvxxug",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "Sleeping on a 90s Train in a Snowstorm ❄️ Warm Inside, Cold Outside | Ghibli-Style ASMR"
+       },
+       "subtitle": {
+        "simpleText": "Kombi Family Ghibli"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CMMEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "IlDCQq3njxw",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMLCN3xuZ_klcno5wG6AwsIm9C25PaCyKuCAboDCgjq6t226vy_11q6AwsIndaEspHHofCdAboDCgiV2pm5jsrzmX-6AwsI5OeSyJ3ox-KvAboDCgjDuZaBldzlv1y6AwsIrvup_43RodP4AboDCgib-IK224iRvT26AwsImYyaz_uLwvKiAboDCgiJhIqq19O3gm66AwsIxbuAmP-O66rcAboDCwjBrdK-tOmUiu0BugMKCLmDxta7yv_UOA%3D%3D",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr5---sn-2onx5c-53.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=2250c242ade78f1c&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CMMEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CMIEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "IlDCQq3njxw",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CMIEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CMEEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "IlDCQq3njxw"
+             }
+            },
+            "trackingParams": "CMEEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CMAEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UCWP-B_746__zsUa9WEcIiXg"
+             }
+            },
+            "trackingParams": "CMAEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CL8EEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/59EkrkPueN0/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLB613PzKXfUAVliyJpZ2fb8G_wZuQ",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "text": "3:00:01",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "3 hours, 1 second"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "Snowy Mountain Hot Tub on Christmas Eve ❄️ Steaming Water, Fire Pit & Snowfall | Winter Ambience"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "Seasons Outside"
+          }
+         },
+         {
+          "text": {
+           "content": "68"
+          },
+          "accessibilityLabel": "68 views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "7d ago"
+          },
+          "accessibilityLabel": "7 days ago"
+         }
+        ],
+        "maxLines": 1
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "59EkrkPueN0",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CLgEEKQwGAYiEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CLgEEKQwGAYiEwj_7NyrgM2YAxU_X_IAHeJQCocyBnNlYXJjaFItc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpmgEDEPQkygEERtctBg==",
+      "watchEndpoint": {
+       "videoId": "59EkrkPueN0",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwib0Lbk9oLIq4IBugMKCOrq3bbq_L_XWroDCwid1oSykceh8J0BugMKCJXambmOyvOZf7oDCwjk55LInejH4q8BugMKCMO5loGV3OW_XLoDCwiu-6n_jdGh0_gBugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr3---sn-o097znzk.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=e7d124ae43ee78dd&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CLgEEKQwGAYiEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "showMenuCommand": {
+       "contentId": "59EkrkPueN0",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/59EkrkPueN0/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLB613PzKXfUAVliyJpZ2fb8G_wZuQ",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "Snowy Mountain Hot Tub on Christmas Eve ❄️ Steaming Water, Fire Pit & Snowfall | Winter Ambience"
+       },
+       "subtitle": {
+        "simpleText": "Seasons Outside"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CL0EEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "59EkrkPueN0",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwib0Lbk9oLIq4IBugMKCOrq3bbq_L_XWroDCwid1oSykceh8J0BugMKCJXambmOyvOZf7oDCwjk55LInejH4q8BugMKCMO5loGV3OW_XLoDCwiu-6n_jdGh0_gBugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr3---sn-o097znzk.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=e7d124ae43ee78dd&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CL0EEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CLwEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "59EkrkPueN0",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CLwEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CLsEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "59EkrkPueN0"
+             }
+            },
+            "trackingParams": "CLsEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CLoEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UCa03ZXuuBeH9eoEH4MRE3_A"
+             }
+            },
+            "trackingParams": "CLoEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CLkEEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/glcgF2yNqBs/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLB8Oy5SBuVbSQuMaAQU9cjg_d0QGQ",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "text": "8:00:29",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "8 hours, 29 seconds"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "Alien Planet Hot Spring Ambience with Gentle Snowfall | Steamy | Onsen ASMR"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "Sweet Dreams"
+          }
+         },
+         {
+          "text": {
+           "content": "5.4K"
+          },
+          "accessibilityLabel": "5.4 thousand views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "1y ago"
+          },
+          "accessibilityLabel": "1 year ago"
+         }
+        ],
+        "maxLines": 1
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "glcgF2yNqBs",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CLIEEKQwGAciEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CLIEEKQwGAciEwj_7NyrgM2YAxU_X_IAHeJQCocyBnNlYXJjaFItc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpmgEDEPQkygEERtctBg==",
+      "watchEndpoint": {
+       "videoId": "glcgF2yNqBs",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMKCOrq3bbq_L_XWroDCwid1oSykceh8J0BugMKCJXambmOyvOZf7oDCwjk55LInejH4q8BugMKCMO5loGV3OW_XLoDCwiu-6n_jdGh0_gBugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr1---sn-2onx5c-5x.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=825720176c8da81b&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CLIEEKQwGAciEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "showMenuCommand": {
+       "contentId": "glcgF2yNqBs",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/glcgF2yNqBs/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLB8Oy5SBuVbSQuMaAQU9cjg_d0QGQ",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "Alien Planet Hot Spring Ambience with Gentle Snowfall | Steamy | Onsen ASMR"
+       },
+       "subtitle": {
+        "simpleText": "Sweet Dreams"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CLcEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "glcgF2yNqBs",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMKCOrq3bbq_L_XWroDCwid1oSykceh8J0BugMKCJXambmOyvOZf7oDCwjk55LInejH4q8BugMKCMO5loGV3OW_XLoDCwiu-6n_jdGh0_gBugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr1---sn-2onx5c-5x.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=825720176c8da81b&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CLcEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CLYEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "glcgF2yNqBs",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CLYEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CLUEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "glcgF2yNqBs"
+             }
+            },
+            "trackingParams": "CLUEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CLQEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UCtPWZEjsQAmk0pOwtROJxrA"
+             }
+            },
+            "trackingParams": "CLQEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CLMEEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/Wq7_5qbXdWo/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLAGTagrQ59yQEx_EOK10oiI8LyIkg",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "text": "6:10:51",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "6 hours, 10 minutes, 51 seconds"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "Hot spring ASMR perfect for snowy winter [No AI]"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "dreamy sound"
+          }
+         },
+         {
+          "text": {
+           "content": "17K"
+          },
+          "accessibilityLabel": "17 thousand views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "2y ago"
+          },
+          "accessibilityLabel": "2 years ago"
+         }
+        ],
+        "maxLines": 1
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "Wq7_5qbXdWo",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CKwEEKQwGAgiEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CKwEEKQwGAgiEwj_7NyrgM2YAxU_X_IAHeJQCocyBnNlYXJjaFItc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpmgEDEPQkygEERtctBg==",
+      "watchEndpoint": {
+       "videoId": "Wq7_5qbXdWo",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMLCJvQtuT2gsirggG6AwsIndaEspHHofCdAboDCgiV2pm5jsrzmX-6AwsI5OeSyJ3ox-KvAboDCgjDuZaBldzlv1y6AwsIrvup_43RodP4AboDCgib-IK224iRvT26AwsImYyaz_uLwvKiAboDCgiJhIqq19O3gm66AwsIxbuAmP-O66rcAboDCwjBrdK-tOmUiu0BugMKCLmDxta7yv_UOA%3D%3D",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr1---sn-2onx5c-5p.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=5aaeffe6a6d7756a&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CKwEEKQwGAgiEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "showMenuCommand": {
+       "contentId": "Wq7_5qbXdWo",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/Wq7_5qbXdWo/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLAGTagrQ59yQEx_EOK10oiI8LyIkg",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "Hot spring ASMR perfect for snowy winter [No AI]"
+       },
+       "subtitle": {
+        "simpleText": "dreamy sound"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CLEEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "Wq7_5qbXdWo",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMLCJvQtuT2gsirggG6AwsIndaEspHHofCdAboDCgiV2pm5jsrzmX-6AwsI5OeSyJ3ox-KvAboDCgjDuZaBldzlv1y6AwsIrvup_43RodP4AboDCgib-IK224iRvT26AwsImYyaz_uLwvKiAboDCgiJhIqq19O3gm66AwsIxbuAmP-O66rcAboDCwjBrdK-tOmUiu0BugMKCLmDxta7yv_UOA%3D%3D",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr1---sn-2onx5c-5p.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=5aaeffe6a6d7756a&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CLEEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CLAEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "Wq7_5qbXdWo",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CLAEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CK8EEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "Wq7_5qbXdWo"
+             }
+            },
+            "trackingParams": "CK8EEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CK4EEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UCVlp63hzHZx0dXSz0wT5LAQ"
+             }
+            },
+            "trackingParams": "CK4EEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CK0EEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/neCGORZBKx0/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLA3dl9tZ60thHMYoznJzfPmoWE-xg",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "text": "8:00:00",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "8 hours"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "Fantasy Medieval Hot spring Ambience | Blizzard, Crackling Fire, Water, Owl, Calming Nature Sounds"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "Choolutter"
+          }
+         },
+         {
+          "text": {
+           "content": "215K"
+          },
+          "accessibilityLabel": "215 thousand views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "2y ago"
+          },
+          "accessibilityLabel": "2 years ago"
+         }
+        ],
+        "maxLines": 1
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "neCGORZBKx0",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CKYEEKQwGAkiEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CKYEEKQwGAkiEwj_7NyrgM2YAxU_X_IAHeJQCocyBnNlYXJjaFItc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpmgEDEPQkygEERtctBg==",
+      "watchEndpoint": {
+       "videoId": "neCGORZBKx0",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMLCJvQtuT2gsirggG6AwoI6urdtur8v9daugMKCJXambmOyvOZf7oDCwjk55LInejH4q8BugMKCMO5loGV3OW_XLoDCwiu-6n_jdGh0_gBugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr1---sn-nx57ynze.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=9de0863916412b1d&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CKYEEKQwGAkiEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "showMenuCommand": {
+       "contentId": "neCGORZBKx0",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/neCGORZBKx0/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLA3dl9tZ60thHMYoznJzfPmoWE-xg",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "Fantasy Medieval Hot spring Ambience | Blizzard, Crackling Fire, Water, Owl, Calming Nature Sounds"
+       },
+       "subtitle": {
+        "simpleText": "Choolutter"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CKsEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "neCGORZBKx0",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMLCJvQtuT2gsirggG6AwoI6urdtur8v9daugMKCJXambmOyvOZf7oDCwjk55LInejH4q8BugMKCMO5loGV3OW_XLoDCwiu-6n_jdGh0_gBugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr1---sn-nx57ynze.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=9de0863916412b1d&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CKsEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CKoEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "neCGORZBKx0",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CKoEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CKkEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "neCGORZBKx0"
+             }
+            },
+            "trackingParams": "CKkEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CKgEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UC0zYnUkhLrSqARPjfLFUn1w"
+             }
+            },
+            "trackingParams": "CKgEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CKcEEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/fzPOUOcmbRU/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLB1sRLhNOyG9NAb6fdgdn5RcIm0VQ",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "icon": {
+           "sources": [
+            {
+             "clientResource": {
+              "imageName": "AUDIO"
+             }
+            }
+           ]
+          },
+          "text": "3:02:41",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "3 hours, 2 minutes, 41 seconds"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "A Hidden Hot Spring Deep in the Snowy Forest ❄️ | Medieval Fantasy & Celtic Music (No Ads)"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "Celtic Fantasy Sounds | Medieval Fantasy Music"
+          }
+         },
+         {
+          "text": {
+           "content": "95"
+          },
+          "accessibilityLabel": "95 views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "8d ago"
+          },
+          "accessibilityLabel": "8 days ago"
+         }
+        ],
+        "maxLines": 1
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "fzPOUOcmbRU",
+  "contentType": "LOCKUP_CONTENT_TYPE_MUSIC",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CKAEEIW8AhgKIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CKAEEIW8AhgKIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+      "watchEndpoint": {
+       "videoId": "fzPOUOcmbRU",
+       "playlistId": "RDfzPOUOcmbRU",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMLCJvQtuT2gsirggG6AwoI6urdtur8v9daugMLCJ3WhLKRx6HwnQG6AwsI5OeSyJ3ox-KvAboDCgjDuZaBldzlv1y6AwsIrvup_43RodP4AboDCgib-IK224iRvT26AwsImYyaz_uLwvKiAboDCgiJhIqq19O3gm66AwsIxbuAmP-O66rcAboDCwjBrdK-tOmUiu0BugMKCLmDxta7yv_UOLgFAQ%3D%3D",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpoAcB",
+       "loggingContext": {
+        "vssLoggingContext": {
+         "serializedContextData": "Gg1SRGZ6UE9VT2NtYlJV"
+        }
+       },
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr2---sn-2onx5c-5p.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=7f33ce50e7266d15&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CKAEEIW8AhgKIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+      "showMenuCommand": {
+       "contentId": "fzPOUOcmbRU",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/fzPOUOcmbRU/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLB1sRLhNOyG9NAb6fdgdn5RcIm0VQ",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "A Hidden Hot Spring Deep in the Snowy Forest ❄️ | Medieval Fantasy & Celtic Music (No Ads)"
+       },
+       "subtitle": {
+        "simpleText": "Celtic Fantasy Sounds | Medieval Fantasy Music"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CKUEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "fzPOUOcmbRU",
+              "playlistId": "RDfzPOUOcmbRU",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMLCJvQtuT2gsirggG6AwoI6urdtur8v9daugMLCJ3WhLKRx6HwnQG6AwsI5OeSyJ3ox-KvAboDCgjDuZaBldzlv1y6AwsIrvup_43RodP4AboDCgib-IK224iRvT26AwsImYyaz_uLwvKiAboDCgiJhIqq19O3gm66AwsIxbuAmP-O66rcAboDCwjBrdK-tOmUiu0BugMKCLmDxta7yv_UOLgFAQ%3D%3D",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpoAcB",
+              "loggingContext": {
+               "vssLoggingContext": {
+                "serializedContextData": "Gg1SRGZ6UE9VT2NtYlJV"
+               }
+              },
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr2---sn-2onx5c-5p.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=7f33ce50e7266d15&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CKUEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CKQEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "fzPOUOcmbRU",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CKQEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CKMEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "fzPOUOcmbRU"
+             }
+            },
+            "trackingParams": "CKMEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CKIEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UCeXtIy3PWFphY5N7S3OVSiQ"
+             }
+            },
+            "trackingParams": "CKIEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CKEEEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/r8UfQdkEs-Q/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLAKPvroo18jg6E4_NCAcJMyQINwEQ",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "text": "1:00:01",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "1 hour, 1 second"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "Japanese Onsen Ambience | Relaxing Hot Spring During Snow Storm | 4K HDR"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "The Reset After Hours"
+          }
+         },
+         {
+          "text": {
+           "content": "183"
+          },
+          "accessibilityLabel": "183 views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "6mo ago"
+          },
+          "accessibilityLabel": "6 months ago"
+         }
+        ],
+        "maxLines": 1
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "r8UfQdkEs-Q",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CJoEEKQwGAsiEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CJoEEKQwGAsiEwj_7NyrgM2YAxU_X_IAHeJQCocyBnNlYXJjaFItc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpmgEDEPQkygEERtctBg==",
+      "watchEndpoint": {
+       "videoId": "r8UfQdkEs-Q",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMLCJvQtuT2gsirggG6AwoI6urdtur8v9daugMLCJ3WhLKRx6HwnQG6AwoIldqZuY7K85l_ugMKCMO5loGV3OW_XLoDCwiu-6n_jdGh0_gBugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr4---sn-2onx5c-53.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=afc51f41d904b3e4&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CJoEEKQwGAsiEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "showMenuCommand": {
+       "contentId": "r8UfQdkEs-Q",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/r8UfQdkEs-Q/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLAKPvroo18jg6E4_NCAcJMyQINwEQ",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "Japanese Onsen Ambience | Relaxing Hot Spring During Snow Storm | 4K HDR"
+       },
+       "subtitle": {
+        "simpleText": "The Reset After Hours"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CJ8EEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "r8UfQdkEs-Q",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMLCJvQtuT2gsirggG6AwoI6urdtur8v9daugMLCJ3WhLKRx6HwnQG6AwoIldqZuY7K85l_ugMKCMO5loGV3OW_XLoDCwiu-6n_jdGh0_gBugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr4---sn-2onx5c-53.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=afc51f41d904b3e4&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CJ8EEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CJ4EEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "r8UfQdkEs-Q",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CJ4EEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CJ0EEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "r8UfQdkEs-Q"
+             }
+            },
+            "trackingParams": "CJ0EEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CJwEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UCZ-CQJ1QRdvJF0op9VtnEbw"
+             }
+            },
+            "trackingParams": "CJwEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CJsEEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/XH-W4VAlnMM/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLCdUL2pb1mCyay5Bh-gqoEKNGiKlQ",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "text": "2:00:08",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "2 hours, 8 seconds"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "Cozy Zen Hot Spring ASMR ❄️⚡ Thundersnow & Falling Snow at a Japanese Onsen | 2 Hours"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "Cozy Sleep Sounds · Rain, Fire & Ambience ASMR"
+          }
+         },
+         {
+          "text": {
+           "content": "14"
+          },
+          "accessibilityLabel": "14 views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "3w ago"
+          },
+          "accessibilityLabel": "3 weeks ago"
+         }
+        ],
+        "maxLines": 1
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "XH-W4VAlnMM",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CJMEEKQwGA0iEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CJMEEKQwGA0iEwj_7NyrgM2YAxU_X_IAHeJQCocyBnNlYXJjaFItc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpmgEDEPQkygEERtctBg==",
+      "watchEndpoint": {
+       "videoId": "XH-W4VAlnMM",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMLCJvQtuT2gsirggG6AwoI6urdtur8v9daugMLCJ3WhLKRx6HwnQG6AwoIldqZuY7K85l_ugMLCOTnksid6MfirwG6AwsIrvup_43RodP4AboDCgib-IK224iRvT26AwsImYyaz_uLwvKiAboDCgiJhIqq19O3gm66AwsIxbuAmP-O66rcAboDCwjBrdK-tOmUiu0BugMKCLmDxta7yv_UOA%3D%3D",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr2---sn-2onx5c-54.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=5c7f96e150259cc3&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CJMEEKQwGA0iEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "showMenuCommand": {
+       "contentId": "XH-W4VAlnMM",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/XH-W4VAlnMM/hqdefault.jpg?sqp=-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLCdUL2pb1mCyay5Bh-gqoEKNGiKlQ",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "Cozy Zen Hot Spring ASMR ❄️⚡ Thundersnow & Falling Snow at a Japanese Onsen | 2 Hours"
+       },
+       "subtitle": {
+        "simpleText": "Cozy Sleep Sounds · Rain, Fire & Ambience ASMR"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CJgEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "XH-W4VAlnMM",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMLCJvQtuT2gsirggG6AwoI6urdtur8v9daugMLCJ3WhLKRx6HwnQG6AwoIldqZuY7K85l_ugMLCOTnksid6MfirwG6AwsIrvup_43RodP4AboDCgib-IK224iRvT26AwsImYyaz_uLwvKiAboDCgiJhIqq19O3gm66AwsIxbuAmP-O66rcAboDCwjBrdK-tOmUiu0BugMKCLmDxta7yv_UOA%3D%3D",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr2---sn-2onx5c-54.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=5c7f96e150259cc3&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CJgEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CJcEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "XH-W4VAlnMM",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CJcEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CJYEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "XH-W4VAlnMM"
+             }
+            },
+            "trackingParams": "CJYEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CJUEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UCkTORzAN41bJq-wUZCZTM5A"
+             }
+            },
+            "trackingParams": "CJUEEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CJQEEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ {
+  "contentImage": {
+   "thumbnailViewModel": {
+    "image": {
+     "sources": [
+      {
+       "url": "https://i.ytimg.com/vi/-KaGiN_qfa4/hqdefault_custom_1.jpg?sqp=CJiS89gG-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLD6ErsJb8hlWkY5VdnSzOJeEtHzzA",
+       "width": 320,
+       "height": 180
+      }
+     ]
+    },
+    "overlays": [
+     {
+      "thumbnailBottomOverlayViewModel": {
+       "badges": [
+        {
+         "thumbnailBadgeViewModel": {
+          "text": "3:00:01",
+          "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+          "rendererContext": {
+           "accessibilityContext": {
+            "label": "3 hours, 1 second"
+           }
+          }
+         }
+        }
+       ]
+      }
+     }
+    ],
+    "styling": {
+     "effects": {
+      "focusAppearance": "FOCUS_APPEARANCE_RING",
+      "hoverAppearance": "HOVER_APPEARANCE_RING"
+     }
+    }
+   }
+  },
+  "metadata": {
+   "lockupMetadataViewModel": {
+    "title": {
+     "content": "Winter Hot Springs Ambience | Northern Lights, Snowy Mountains & Fantasy Music for Study & Focus"
+    },
+    "metadata": {
+     "contentMetadataViewModel": {
+      "metadataRows": [
+       {
+        "metadataParts": [
+         {
+          "text": {
+           "content": "Ninefold Hearth"
+          }
+         },
+         {
+          "text": {
+           "content": "14"
+          },
+          "accessibilityLabel": "14 views",
+          "leadingIcon": {
+           "name": "PLAY_ARROW_OUTLINED",
+           "height": 12,
+           "width": 12,
+           "marginEndToken": {
+            "spacing": 2
+           }
+          }
+         },
+         {
+          "text": {
+           "content": "1d ago"
+          },
+          "accessibilityLabel": "1 day ago"
+         }
+        ]
+       },
+       {
+        "badges": [
+         {
+          "badgeViewModel": {
+           "badgeText": "New",
+           "badgeStyle": "BADGE_DEFAULT",
+           "trackingParams": "CI0EEKQwGA4iEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+          }
+         }
+        ]
+       }
+      ],
+      "delimiter": " "
+     }
+    },
+    "metadataStyling": {
+     "titleStyling": {
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     },
+     "contentMetadataStyling": {
+      "fontSize": {
+       "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+      },
+      "fontColor": {
+       "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+      }
+     }
+    }
+   }
+  },
+  "contentId": "-KaGiN_qfa4",
+  "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+  "styling": {
+   "layout": "LOCKUP_LAYOUT_VERTICAL",
+   "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+  },
+  "rendererContext": {
+   "loggingContext": {
+    "loggingDirectives": {
+     "trackingParams": "CI0EEKQwGA4iEwj_7NyrgM2YAxU_X_IAHeJQCoc="
+    }
+   },
+   "commandContext": {
+    "onTap": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CI0EEKQwGA4iEwj_7NyrgM2YAxU_X_IAHeJQCocyBnNlYXJjaFItc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpmgEDEPQkygEERtctBg==",
+      "watchEndpoint": {
+       "videoId": "-KaGiN_qfa4",
+       "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMLCJvQtuT2gsirggG6AwoI6urdtur8v9daugMLCJ3WhLKRx6HwnQG6AwoIldqZuY7K85l_ugMLCOTnksid6MfirwG6AwoIw7mWgZXc5b9cugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+       "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+       "ustreamerConfig": "GgIIBg==",
+       "watchEndpointSupportedOnesieConfig": {
+        "html5PlaybackOnesieConfig": {
+         "commonConfig": {
+          "url": "https://rr1---sn-2onx5c-5x.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=f8a68688dfea7dae&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+         }
+        }
+       }
+      }
+     }
+    },
+    "onLongPress": {
+     "innertubeCommand": {
+      "clickTrackingParams": "CI0EEKQwGA4iEwj_7NyrgM2YAxU_X_IAHeJQCofKAQRG1y0G",
+      "showMenuCommand": {
+       "contentId": "-KaGiN_qfa4",
+       "thumbnail": {
+        "thumbnails": [
+         {
+          "url": "https://i.ytimg.com/vi/-KaGiN_qfa4/hqdefault_custom_1.jpg?sqp=CJiS89gG-oaymwEVCMACELQBSFDyq4qpAwcVAACIQhgB&rs=AOn4CLD6ErsJb8hlWkY5VdnSzOJeEtHzzA",
+          "width": 320,
+          "height": 180
+         }
+        ]
+       },
+       "title": {
+        "simpleText": "Winter Hot Springs Ambience | Northern Lights, Snowy Mountains & Fantasy Music for Study & Focus"
+       },
+       "subtitle": {
+        "simpleText": "Ninefold Hearth"
+       },
+       "menu": {
+        "menuRenderer": {
+         "items": [
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Play"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CJIEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqHMgZzZWFyY2hSLXNub3dzdG9ybSBvdXRzaWRlIGhvdCBzcHJpbmcgaW5zaWRlIGZhbnRhc3lhaZoBAxD0JMoBBEbXLQY=",
+             "watchEndpoint": {
+              "videoId": "-KaGiN_qfa4",
+              "params": "qgMtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFpugMKCM7G9oGpw8TnMboDCwjm_uq57Pyxi-UBugMLCImWp8iE7fSflwG6AwoIy9rQpenNw7UaugMKCJyenu-qyLCoIroDCwjd8bmf5JXJ6OcBugMLCJvQtuT2gsirggG6AwoI6urdtur8v9daugMLCJ3WhLKRx6HwnQG6AwoIldqZuY7K85l_ugMLCOTnksid6MfirwG6AwoIw7mWgZXc5b9cugMKCJv4grbbiJG9PboDCwiZjJrP-4vC8qIBugMKCImEiqrX07eCbroDCwjFu4CY_47rqtwBugMLCMGt0r606ZSK7QG6AwoIuYPG1rvK_9Q4",
+              "playerParams": "ygUtc25vd3N0b3JtIG91dHNpZGUgaG90IHNwcmluZyBpbnNpZGUgZmFudGFzeWFp",
+              "ustreamerConfig": "GgIIBg==",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr1---sn-2onx5c-5x.googlevideo.com/initplayback?source=youtube&oeis=1&c=TVHTML5&oad=3200&ovd=3200&oaad=3200&oavd=3200&ocs=700&oewis=1&oputc=1&epbp=1&siu=1&msp=1&odepv=1&id=f8a68688dfea7dae&ip=2604%3A5500%3A70b9%3A7301%3A8190%3A121a%3Addc6%3A83d8&initcwndbps=4924375&mt=1797048337"
+                }
+               }
+              }
+             }
+            },
+            "trackingParams": "CJIEEJr8BRgAIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuServiceItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to Watch later"
+              }
+             ]
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CJEEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "playlistEditEndpoint": {
+              "playlistId": "WL",
+              "actions": [
+               {
+                "addedVideoId": "-KaGiN_qfa4",
+                "action": "ACTION_ADD_VIDEO"
+               }
+              ]
+             }
+            },
+            "trackingParams": "CJEEEMHKCBgBIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Save to playlist"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CJAEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "addToPlaylistEndpoint": {
+              "videoId": "-KaGiN_qfa4"
+             }
+            },
+            "trackingParams": "CJAEEPmcBBgCIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          },
+          {
+           "menuNavigationItemRenderer": {
+            "text": {
+             "runs": [
+              {
+               "text": "Go to channel"
+              }
+             ]
+            },
+            "navigationEndpoint": {
+             "clickTrackingParams": "CI8EEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqHygEERtctBg==",
+             "browseEndpoint": {
+              "browseId": "UCDpsRAcplNzGoblPHRZe7Yw"
+             }
+            },
+            "trackingParams": "CI8EEPLICBgDIhMI_-zcq4DNmAMVP1_yAB3iUAqH"
+           }
+          }
+         ],
+         "trackingParams": "CI4EEKc7IhMI_-zcq4DNmAMVP1_yAB3iUAqH",
+         "accessibility": {
+          "accessibilityData": {
+           "label": "Action menu"
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ }
+]

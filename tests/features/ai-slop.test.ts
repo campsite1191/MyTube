@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import {
@@ -777,5 +779,56 @@ describe('badge injection', () => {
     assert.equal(((marked.tileRenderer?.header?.tileHeaderRenderer?.thumbnailOverlays ?? []) as unknown[]).length, 1);
     assert.equal(((unmarked.tileRenderer?.header?.tileHeaderRenderer?.thumbnailOverlays ?? []) as unknown[]).length, 0);
     assert.doesNotThrow(() => applyAiSlopBadgesToItems('nope' as unknown as FeedItem[]));
+  });
+
+  test('badges with captured TV fixtures: real channel lockup teaches the pair, real browse lockups yield ids', async () => {
+    // Fixtures captured from youtube.com/tv over CDP (see
+    // tests/fixtures/README.md). These are the exact lockup shapes the TV
+    // delivers — identity extraction and pair learning must work on them,
+    // not just on hand-modeled fixtures.
+    await seedLists('@AiDreamMaker');
+    const root = path.resolve(import.meta.dirname, '..', '..');
+    const readFixture = (name: string): FeedItem[] => {
+      // Fixtures store bare lockupViewModel objects; wrap for the APIs.
+      const raw = JSON.parse(fs.readFileSync(path.join(root, 'tests', 'fixtures', name), 'utf8')) as Array<
+        Record<string, unknown>
+      >;
+      return raw.map((lv) => ({ lockupViewModel: lv }) as unknown as FeedItem);
+    };
+    const searchLockups = readFixture('tv-search-lockups.json');
+    const browseLockups = readFixture('tv-browse-lockups.json');
+
+    const channelLockup = searchLockups.find((l) => l.lockupViewModel?.contentType === 'LOCKUP_CONTENT_TYPE_CHANNEL');
+    assert.ok(channelLockup, 'search fixture contains the fantasyAi channel lockup');
+    const channelIdentity = extractChannelIdentity(channelLockup);
+    assert.ok(
+      channelIdentity.channelIds.includes('UC1DbwWLN227jLinflItAusg'),
+      'channel id extracted from real channel lockup'
+    );
+
+    // A UC-only video tile for that channel badges via the learned pair,
+    // even when it precedes the channel lockup in the batch.
+    const overlays: Array<Record<string, unknown>> = [];
+    const videoTile: FeedItem = {
+      lockupViewModel: {
+        contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+        contentId: 'vid000000010',
+        contentImage: { thumbnailViewModel: { overlays } },
+        rendererContext: {
+          commandContext: {
+            onTap: {
+              innertubeCommand: { browseEndpoint: { browseId: 'UC1DbwWLN227jLinflItAusg' } },
+            },
+          },
+        },
+      },
+    };
+    applyAiSlopBadgesToItems([videoTile, channelLockup!]);
+    assert.equal(overlays.length, 1);
+    assert.match(JSON.stringify(overlays[0]), /"text":"AI"/);
+
+    // Real browse lockups (SHORT/VIDEO/MUSIC mix) mostly carry extractable ids.
+    const withIds = browseLockups.filter((l) => extractChannelIdentity(l).channelIds.length > 0);
+    assert.ok(withIds.length >= 10, `expected >=10 browse lockups with ids, got ${withIds.length}`);
   });
 });
