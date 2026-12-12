@@ -268,6 +268,76 @@ describe('getAudioTier and filterStreamingFormats', () => {
       withinTrack.map((f) => f.itag),
       [904, 903, 901, 905, 902]
     );
+
+    // Channels rank before processing: a DRC 5.1 beats clean stereo.
+    const drcSurround = filterStreamingFormats([
+      {
+        itag: 911,
+        mimeType: 'audio/mp4',
+        audioChannels: 2,
+        audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
+      },
+      {
+        itag: 912,
+        mimeType: 'audio/mp4; codecs="ec-3"',
+        xtags: 'drc=1',
+        audioChannels: 6,
+        audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
+      },
+    ]);
+    assert.deepEqual(
+      drcSurround.map((f) => f.itag),
+      [912, 911]
+    );
+
+    // Unsupported mime sorts last within the winning track regardless of
+    // channels (5.1 rejected by MediaSource falls behind clean stereo).
+    const globals = globalThis as Record<string, unknown>;
+    const prevMediaSource = globals['MediaSource'];
+    globals['MediaSource'] = {
+      isTypeSupported: (mime: string) => !mime.includes('ec-3'),
+    };
+    try {
+      const withUnsupported = filterStreamingFormats([
+        {
+          itag: 921,
+          mimeType: 'audio/mp4; codecs="ec-3"',
+          audioChannels: 6,
+          audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
+        },
+        {
+          itag: 922,
+          mimeType: 'audio/mp4',
+          audioChannels: 2,
+          audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
+        },
+      ]);
+      assert.deepEqual(
+        withUnsupported.map((f) => f.itag),
+        [922, 921]
+      );
+      // Same pair offered the other way round sorts identically.
+      assert.deepEqual(
+        filterStreamingFormats([
+          {
+            itag: 922,
+            mimeType: 'audio/mp4',
+            audioChannels: 2,
+            audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
+          },
+          {
+            itag: 921,
+            mimeType: 'audio/mp4; codecs="ec-3"',
+            audioChannels: 6,
+            audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
+          },
+        ]).map((f) => f.itag),
+        [922, 921]
+      );
+    } finally {
+      if (prevMediaSource === undefined) delete globals['MediaSource'];
+      else globals['MediaSource'] = prevMediaSource;
+    }
   });
 
   test('breaks within-track ties by channels, then bitrate, then server order', () => {

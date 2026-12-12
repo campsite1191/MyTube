@@ -95,6 +95,20 @@ function isAudioMimeSupported(mimeType: string | undefined): boolean {
   }
 }
 
+/** Processing rank of one audio format (lower is better): 0 = clean, 1 = Voice Boost, 2 = DRC. */
+function audioProcessingRank(fmt: StreamingFormatEntry, tags: Record<string, string>): number {
+  if (fmt.isDrc || (tags['drc'] && tags['drc'] !== '0')) return 2;
+  if (
+    fmt.isVb ||
+    fmt.isVoiceBoost ||
+    (tags['vb'] && tags['vb'] !== '0') ||
+    /\bvoice[\s_-]*boost\b/i.test(fmt.audioTrack?.displayName || '')
+  ) {
+    return 1;
+  }
+  return 0;
+}
+
 function getAudioTierFromTags(fmt: StreamingFormatEntry, tags: Record<string, string>): number {
   // Unsupported mime types sort last (tier 6) rather than being dropped, so a
   // video never ends up with no playable audio at all.
@@ -106,16 +120,8 @@ function getAudioTierFromTags(fmt: StreamingFormatEntry, tags: Record<string, st
   if (channels > 6) return 1;
   if (channels > 2 || /ec-3|ac-3/i.test(fmt.mimeType || '')) return 2;
 
-  if (fmt.isDrc || (tags['drc'] && tags['drc'] !== '0')) return 5;
-  if (
-    fmt.isVb ||
-    fmt.isVoiceBoost ||
-    (tags['vb'] && tags['vb'] !== '0') ||
-    /\bvoice[\s_-]*boost\b/i.test(fmt.audioTrack?.displayName || '')
-  ) {
-    return 4;
-  }
-  return 3;
+  const rank = audioProcessingRank(fmt, tags);
+  return rank === 2 ? 5 : rank === 1 ? 4 : 3;
 }
 
 /**
@@ -190,8 +196,9 @@ function readBitrate(fmt: StreamingFormatEntry): number {
  * in-player track choice comes back on later payloads), or the first
  * offered track when none is marked; no original/dubbed/descriptive
  * re-ranking is applied. Within the winning track, formats sort by
- * `7.1 -> 5.1 -> Clean Stereo -> Voice Boost -> DRC` (unsupported mime
- * last), then channels and bitrate descending, and that track is marked
+ * channels descending (7.1 > 5.1 > stereo), then clean > Voice Boost >
+ * DRC, then bitrate descending, with unsupported mime types last
+ * regardless of channels, and that track is marked
  * `audioIsDefault: true`. Other tracks follow in server order.
  * Video formats keep YouTube's server order, except at the topmost
  * resolution YouTube offers (the height of the first video format): at
@@ -209,7 +216,8 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
   const audioEntries: Array<{
     fmt: StreamingFormatEntry;
     trackId: string;
-    tier: number;
+    unsupported: boolean;
+    processingRank: number;
     channels: number;
     bitrate: number;
   }> = [];
@@ -223,10 +231,12 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
       continue;
     }
 
+    const tags = parseXtags(fmt.xtags);
     const entry = {
       fmt,
       trackId: fmt.audioTrack?.id ?? '',
-      tier: getAudioTierFromTags(fmt, parseXtags(fmt.xtags)),
+      unsupported: !isAudioMimeSupported(fmt.mimeType),
+      processingRank: audioProcessingRank(fmt, tags),
       channels: typeof fmt.audioChannels === 'number' ? fmt.audioChannels : 0,
       bitrate: typeof fmt.bitrate === 'number' ? fmt.bitrate : 0,
     };
@@ -267,15 +277,17 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
   // Winning track: the first track YouTube marks default (a manual
   // in-player choice returns marked on later payloads), else the first
   // offered track. Only the winning track's formats are re-ordered
-  // (tier, then channels, then bitrate); other tracks keep server order.
-  // Manual switching during playback is player-internal and never
-  // re-runs this transform, so it is unaffected either way.
+  // (unsupported last, then channels, processing, bitrate); other tracks
+  // keep server order. Manual switching during playback is
+  // player-internal and never re-runs this transform, so it is
+  // unaffected either way.
   const winningTrackId = markedTrackId ?? firstTrackId;
   const winningAudio = audioEntries
     .filter((entry) => entry.trackId === winningTrackId)
     .toSorted((a, b) => {
-      if (a.tier !== b.tier) return a.tier - b.tier;
+      if (a.unsupported !== b.unsupported) return a.unsupported ? 1 : -1;
       if (a.channels !== b.channels) return b.channels - a.channels;
+      if (a.processingRank !== b.processingRank) return a.processingRank - b.processingRank;
       return b.bitrate - a.bitrate;
     });
   const sortedAudio = [...winningAudio, ...audioEntries.filter((entry) => entry.trackId !== winningTrackId)].map(
