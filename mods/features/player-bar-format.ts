@@ -95,7 +95,12 @@ export function readActiveQualityLabel(
   player?: Pick<YtPlayerElement, 'getPlaybackQualityLabel'> | null,
   video?: Pick<HTMLVideoElement, 'videoWidth' | 'videoHeight'> | null
 ): string | null {
-  const rawLabel = typeof player?.getPlaybackQualityLabel === 'function' ? player.getPlaybackQualityLabel() : '';
+  let rawLabel = '';
+  try {
+    rawLabel = typeof player?.getPlaybackQualityLabel === 'function' ? player.getPlaybackQualityLabel() : '';
+  } catch {
+    rawLabel = '';
+  }
   const apiLabel = typeof rawLabel === 'string' ? rawLabel.trim().replace(/^Auto\s*\(([^)]+)\)$/i, '$1') : '';
   if (apiLabel && !/^auto$/i.test(apiLabel)) {
     return apiLabel;
@@ -109,6 +114,8 @@ export function readActiveQualityLabel(
 const VIDEO_CODEC_PREFIXES = [
   ['dvh1', 'DV'],
   ['dvhe', 'DV'],
+  ['dva1', 'DV'],
+  ['dvav', 'DV'],
   ['av01', 'AV1'],
   ['hev1', 'HEVC'],
   ['hvc1', 'HEVC'],

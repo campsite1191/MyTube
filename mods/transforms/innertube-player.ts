@@ -203,9 +203,11 @@ function videoProbeMime(fmt: StreamingFormatEntry): string | null {
   let probe = fmt.mimeType;
   const width = positiveNumberField(fmt, 'width');
   if (width) probe += `; width=${width}`;
-  const height = positiveNumberField(fmt, 'height');
+  const height = readHeight(fmt);
   if (height) probe += `; height=${height}`;
-  const frameRate = positiveNumberField(fmt, 'frameRate');
+  // Real InnerTube adaptiveFormats carry `fps`; `frameRate` never occurs in
+  // server payloads and is kept only as a fallback for other shapes.
+  const frameRate = positiveNumberField(fmt, 'fps') ?? positiveNumberField(fmt, 'frameRate');
   if (frameRate) probe += `; framerate=${frameRate}`;
   const bitrate = positiveNumberField(fmt, 'bitrate');
   if (bitrate) probe += `; bitrate=${bitrate}`;
@@ -244,11 +246,18 @@ function videoCodecTier(mimeType: string | undefined): number {
 }
 
 function readHeight(fmt: StreamingFormatEntry): number {
-  return typeof fmt.height === 'number' ? fmt.height : 0;
+  const height = positiveNumberField(fmt, 'height');
+  if (height) return height;
+  // Some TV/SABR responses omit `height` but carry `qualityLabel` ("2160p60");
+  // derive the sort/probe height from it instead of sinking the format to 0,
+  // which would let a lower-resolution high-bitrate format outrank it.
+  const label = fmt['qualityLabel'];
+  const match = typeof label === 'string' ? label.match(/^(\d+)p/i) : null;
+  return match?.[1] ? Number(match[1]) : 0;
 }
 
 function readBitrate(fmt: StreamingFormatEntry): number {
-  return typeof fmt.bitrate === 'number' ? fmt.bitrate : 0;
+  return positiveNumberField(fmt, 'bitrate') ?? 0;
 }
 
 /**
@@ -397,7 +406,15 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
     ];
   }
 
-  return [...sortedVideo, ...sortedAudio];
+  // Winner has no track id (id-less formats merge into the '' track): there
+  // is no id to mark on it, but named tracks must not keep a stale source
+  // `audioIsDefault` sitting behind the winner, so clear it on those.
+  return [
+    ...sortedVideo,
+    ...sortedAudio.map((fmt) =>
+      fmt.audioTrack?.id ? { ...fmt, audioTrack: { ...fmt.audioTrack, audioIsDefault: false } } : fmt
+    ),
+  ];
 }
 
 /**
@@ -405,12 +422,18 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
  * on unexpectedly at playback start (manual CC toggling remains unaffected).
  */
 export function disableAutoCaptionsInPayload(payload: Record<string, unknown>): void {
-  const tracklist =
-    readRecordPath(payload, 'captions', 'playerCaptionsTracklistRenderer') ??
-    readRecordPath(payload, 'playerResponse', 'captions', 'playerCaptionsTracklistRenderer');
+  const candidates = [
+    readRecordPath(payload, 'captions', 'playerCaptionsTracklistRenderer'),
+    readRecordPath(payload, 'playerResponse', 'captions', 'playerCaptionsTracklistRenderer'),
+  ];
+  for (const [index, tracklist] of candidates.entries()) {
+    if (tracklist && candidates.indexOf(tracklist) === index) {
+      disableCaptionsInTracklist(tracklist);
+    }
+  }
+}
 
-  if (!tracklist) return;
-
+function disableCaptionsInTracklist(tracklist: Record<string, unknown>): void {
   tracklist['captionsInitialState'] = 'CAPTIONS_INITIAL_STATE_OFF_REQUIRED';
   if (!Array.isArray(tracklist['audioTracks'])) return;
 

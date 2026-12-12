@@ -1,10 +1,9 @@
 /**
  * The current video's adaptive formats, recorded from the player response so
- * features that cannot ask the player element can still learn which codecs
- * are playing: Cobalt's player element exposes no `getVideoStats`, so the
- * player bar's codec labels come from here instead. Only the latest video
- * is kept, and readers must pass the video id they are showing, so a stale
- * snapshot from another video is never used.
+ * codec resolution can fall back to them when the player element's own stats
+ * (`getVideoStats` / nerd stats, used first by the player bar) are missing or
+ * incomplete. Only the latest video is kept, and readers must pass the video
+ * id they are showing, so a stale snapshot from another video is never used.
  */
 import { readRecordPath } from './type-guards.ts';
 

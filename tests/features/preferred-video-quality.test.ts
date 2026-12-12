@@ -212,7 +212,7 @@ describe('selectPlaybackQuality', () => {
 });
 
 describe('seedPreferredQualityStorage', () => {
-  test('seeds missing, expired, or lower yt-player-quality entries to 2160p without overwriting valid >=2160p entries', (t) => {
+  test('seeds missing, expired, lower, or above-2160p yt-player-quality entries to 2160p without overwriting a valid 2160p entry', (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['localStorage']);
     const store = new Map<string, string>();
@@ -248,6 +248,21 @@ describe('seedPreferredQualityStorage', () => {
     assert.equal(seedPreferredQualityStorage(), true);
     const upgraded = JSON.parse(store.get('yt-player-quality') ?? '{}') as { data: string };
     assert.deepEqual(JSON.parse(upgraded.data), { quality: 2160, previousQuality: 2160 });
+
+    // A stored 4320p entry is reseeded too: the lock never selects above
+    // 2160p when a <=4K tier exists, so preserving 4320 only starts an 8K
+    // decode the lock then has to undo.
+    store.set(
+      'yt-player-quality',
+      JSON.stringify({
+        data: JSON.stringify({ quality: 4320, previousQuality: 4320 }),
+        expiration: Date.now() + 100_000,
+        creation: Date.now(),
+      })
+    );
+    assert.equal(seedPreferredQualityStorage(), true);
+    const reseeded = JSON.parse(store.get('yt-player-quality') ?? '{}') as { data: string };
+    assert.deepEqual(JSON.parse(reseeded.data), { quality: 2160, previousQuality: 2160 });
 
     // An entry with a valid expiration but no creation is malformed and re-seeded.
     store.set(
@@ -388,7 +403,10 @@ describe('attachPreferredQualityController', () => {
     assert.equal(scopedMock.appliedRanges.length, 0);
     assert.equal(scopedMock.playerListenerCount(), 1);
     scopedMock.setVideoId('newVidB');
-    scopedMock.setAvailableQualities([{ quality: 'hd2160', qualityLabel: '2160p' }]);
+    scopedMock.setAvailableQualities([
+      { quality: 'hd2160', qualityLabel: '2160p' },
+      { quality: 'hd1080', qualityLabel: '1080p' },
+    ]);
     scopedMock.setState({ isPlaying: true });
     assert.deepEqual(scopedMock.appliedRanges, [['hd2160', 'hd2160']]);
     assert.equal(scopedMock.playerListenerCount(), 0);
@@ -433,22 +451,86 @@ describe('attachPreferredQualityController', () => {
     assert.equal(mock.playerListenerCount(), 0);
     controller.dispose();
 
-    // A player with no quality getter cannot match the lone tier, so the
-    // single-tier list still locks as before.
+    // Even when the lone tier differs from current quality (e.g. auto-start
+    // reports only 720p so far), locking it would pin the partial list: the
+    // controller stays armed regardless of whether the lone tier matches.
     const bareMock = createMockMedia({
-      currentQuality: 'hd720',
+      currentQuality: 'auto',
       availableQualities: [{ quality: 'hd720', qualityLabel: '720p' }],
       playerState: { isPlaying: true },
     });
     const barePlayer: QualityControllablePlayer = { ...bareMock.player };
     delete barePlayer.getPlaybackQuality;
     attachPreferredQualityController(barePlayer);
-    assert.deepEqual(bareMock.appliedRanges, [['hd720', 'hd720']]);
+    assert.deepEqual(bareMock.appliedRanges, []);
 
     // A getter returning undefined yields no concrete tiers: stays armed.
     const undefMock = createMockMedia({ playerState: { isPlaying: true } });
     attachPreferredQualityController({ ...undefMock.player, getAvailableQualityData: () => undefined });
     assert.deepEqual(undefMock.appliedRanges, []);
+
+    // No quality getter at all: nothing sound to lock onto, stays armed
+    // rather than blind-locking the hd2160 fallback.
+    const noGetterMock = createMockMedia({
+      availableQualities: [{ quality: 'hd720', qualityLabel: '720p' }],
+      playerState: { isPlaying: true },
+    });
+    const noGetterPlayer: QualityControllablePlayer = { ...noGetterMock.player };
+    delete noGetterPlayer.getAvailableQualityData;
+    attachPreferredQualityController(noGetterPlayer);
+    assert.deepEqual(noGetterMock.appliedRanges, []);
+  });
+
+  test('throwing player getters at attach do not skip arming the lock', () => {
+    // getPlayerStateObject throws during the initial check: the safe-call
+    // guard treats it as missing state, the listener is still armed, and a
+    // later healthy state change locks.
+    const mock = createMockMedia({
+      availableQualities: [
+        { quality: 'hd2160', qualityLabel: '2160p' },
+        { quality: 'hd1080', qualityLabel: '1080p' },
+      ],
+      playerState: { isPlaying: true },
+    });
+    const throwingStatePlayer: QualityControllablePlayer = {
+      ...mock.player,
+      getPlayerStateObject: () => {
+        throw new Error('player rebuilding');
+      },
+    };
+    assert.doesNotThrow(() => attachPreferredQualityController(throwingStatePlayer));
+    assert.equal(mock.playerListenerCount(), 1);
+    assert.deepEqual(mock.appliedRanges, []);
+    throwingStatePlayer.getPlayerStateObject = () => ({ isPlaying: true });
+    mock.setState({ isPlaying: true });
+    assert.deepEqual(mock.appliedRanges, [['hd2160', 'hd2160']]);
+
+    // getAvailableQualityData throws on the initial check: the catch logs
+    // and the finally still registers the listener for the retry.
+    const mock2 = createMockMedia({ playerState: { isPlaying: true } });
+    let failGetter = true;
+    const throwingListPlayer: QualityControllablePlayer = {
+      ...mock2.player,
+      getAvailableQualityData: () => {
+        if (failGetter) throw new Error('list not ready');
+        return [
+          { quality: 'hd2160', qualityLabel: '2160p' },
+          { quality: 'hd1080', qualityLabel: '1080p' },
+        ];
+      },
+    };
+    assert.doesNotThrow(() => attachPreferredQualityController(throwingListPlayer));
+    assert.equal(mock2.playerListenerCount(), 1);
+    failGetter = false;
+    mock2.setState({ isPlaying: true });
+    assert.deepEqual(mock2.appliedRanges, [['hd2160', 'hd2160']]);
+
+    // No getPlayerStateObject at all: safe-call yields undefined, no lock.
+    const noStateMock = createMockMedia({ playerState: { isPlaying: true } });
+    const noStatePlayer: QualityControllablePlayer = { ...noStateMock.player };
+    delete noStatePlayer.getPlayerStateObject;
+    assert.doesNotThrow(() => attachPreferredQualityController(noStatePlayer));
+    assert.deepEqual(noStateMock.appliedRanges, []);
   });
 
   test('disposes listener cleanly when Watch session AbortSignal aborts before lock', () => {

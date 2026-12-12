@@ -52,6 +52,18 @@ describe('player-bar-format helpers', () => {
       '480p'
     );
     assert.equal(readActiveQualityLabel({ getPlaybackQualityLabel: () => 'Auto (720p)' }, null), '720p');
+    // A throwing getter (player mid-rebuild) falls back to video dimensions.
+    assert.equal(
+      readActiveQualityLabel(
+        {
+          getPlaybackQualityLabel: () => {
+            throw new Error('player rebuilding');
+          },
+        },
+        { videoWidth: 3840, videoHeight: 2160 }
+      ),
+      '2160p'
+    );
     assert.equal(
       readActiveQualityLabel({ getPlaybackQualityLabel: () => 'auto' }, { videoWidth: 1920, videoHeight: 1080 }),
       '1080p'
@@ -99,6 +111,14 @@ describe('player-bar-format helpers', () => {
     assert.deepEqual(parseVideoStatsCodecs({ codecs: 'dvhe.05.1 (847) / ac-3 (140)' }), {
       video: 'DV',
       audio: 'AC-3',
+    });
+    assert.deepEqual(parseVideoStatsCodecs({ codecs: 'dva1.0.10 (846) / mp4a.40.2 (140)' }), {
+      video: 'DV',
+      audio: 'AAC',
+    });
+    assert.deepEqual(parseVideoStatsCodecs({ codecs: 'dvav.05.1 (847) / mp4a.40.2 (140)' }), {
+      video: 'DV',
+      audio: 'AAC',
     });
     assert.deepEqual(parseVideoStatsCodecs({ codecs: 'hev1.1.6.L150.B0 (371) / mp4a.40.2 (140)' }), {
       video: 'HEVC',

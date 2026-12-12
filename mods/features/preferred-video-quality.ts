@@ -106,8 +106,10 @@ function readStoredDrcPref(raw: string | null, now: number): number | null {
 }
 
 /**
- * Seeds YouTube's `yt-player-quality` storage preference to 2160p unless a valid entry at or
- * above 2160p is already stored, so Watch playback initializes at 4K natively.
+ * Seeds YouTube's `yt-player-quality` storage preference to 2160p unless a valid 2160p entry
+ * is already stored, so Watch playback initializes at 4K natively. Entries above 2160p
+ * are reseeded too: the lock never selects above 2160p when a ≤4K tier exists, and a
+ * stored 4320 would start an 8K decode the lock then has to undo.
  */
 export function seedPreferredQualityStorage(): boolean {
   const storage = getLocalStorage();
@@ -116,7 +118,7 @@ export function seedPreferredQualityStorage(): boolean {
   const now = Date.now();
   try {
     const existingQuality = readStoredQualityHeight(storage.getItem(PLAYER_QUALITY_STORAGE_KEY), now);
-    if (existingQuality !== null && existingQuality >= TARGET_VIDEO_HEIGHT) {
+    if (existingQuality !== null && existingQuality === TARGET_VIDEO_HEIGHT) {
       return false;
     }
 
@@ -247,38 +249,47 @@ export function attachPreferredQualityController(
     return applyPreferredQualityToPlayer(player, availableQualities);
   };
 
+  // Player getters can themselves throw while the element rebuilds; a
+  // throwing read behaves like a missing one (stay armed, retry later).
+  const safePlayerCall = <T>(call: (() => T) | undefined): T | undefined => {
+    try {
+      return call?.();
+    } catch {
+      return undefined;
+    }
+  };
+
   const handleStateChange = (): void => {
     if (controllerAbort.signal.aborted || locked) return;
-    const state = player.getPlayerStateObject?.();
+    const state = safePlayerCall(player.getPlayerStateObject);
     if (!state?.isOrWillBePlaying && !state?.isPlaying) return;
 
-    if (expectedVideoId) {
-      const activeVideoId = player.getVideoData?.()?.video_id;
-      if (activeVideoId && activeVideoId !== expectedVideoId) {
+    if (expectedVideoId && player.getVideoData) {
+      const activeVideoId = safePlayerCall(player.getVideoData)?.video_id;
+      if (!activeVideoId || activeVideoId !== expectedVideoId) {
         return;
       }
     }
 
-    let availableQualities: readonly YtQualityData[] | null | undefined;
-    if (player.getAvailableQualityData) {
-      availableQualities = player.getAvailableQualityData();
-      const concreteQualities = (availableQualities ?? []).filter(
-        (entry) => Boolean(entry?.quality) && parseResolutionHeight(entry.qualityLabel) > 0
-      );
-      if (concreteQualities.length === 0) {
-        return;
-      }
-      // A lone concrete tier matching the current quality may be a partial
-      // list (the player reporting only the tier auto-start picked, e.g.
-      // 720p) rather than the video's whole ladder. Locking it would pin
-      // that tier for the session and dispose the controller before the
-      // full list arrives, so stay armed until more tiers are reported.
-      if (
-        concreteQualities.length === 1 &&
-        player.getPlaybackQuality?.() === selectPlaybackQuality(concreteQualities)
-      ) {
-        return;
-      }
+    // Without quality data there is nothing sound to lock onto yet (the
+    // selector would fall back to a blind hd2160); stay armed and retry.
+    if (!player.getAvailableQualityData) return;
+
+    const availableQualities = player.getAvailableQualityData();
+    const concreteQualities = (availableQualities ?? []).filter(
+      (entry) => Boolean(entry?.quality) && parseResolutionHeight(entry.qualityLabel) > 0
+    );
+    if (concreteQualities.length === 0) {
+      return;
+    }
+    // A lone concrete tier may be a partial list (the player reporting only
+    // the tier auto-start picked, e.g. 720p, before the full ladder arrives).
+    // Locking it would pin that tier for the session and dispose the
+    // controller before the full list arrives, so stay armed until more
+    // tiers are reported. Genuinely single-tier videos simply never lock —
+    // harmless, since the locked tier would be the only one offered.
+    if (concreteQualities.length === 1) {
+      return;
     }
 
     // Lock at most once per Watch session so mid-playback MSE loadstart events cannot re-trigger a seek to 0.
@@ -290,9 +301,16 @@ export function attachPreferredQualityController(
 
   onAbort(signal, dispose);
   if (!signal?.aborted) {
-    handleStateChange();
-    if (!controllerAbort.signal.aborted) {
-      player.addEventListener(PLAYER_STATE_CHANGE_EVENT, handleStateChange, { signal: controllerAbort.signal });
+    try {
+      handleStateChange();
+    } catch (error) {
+      // A throwing initial check must not skip arming: the listener below
+      // retries the lock on the next state change.
+      console.warn('[PreferredQuality] Initial quality check failed:', error);
+    } finally {
+      if (!controllerAbort.signal.aborted) {
+        player.addEventListener(PLAYER_STATE_CHANGE_EVENT, handleStateChange, { signal: controllerAbort.signal });
+      }
     }
   }
 

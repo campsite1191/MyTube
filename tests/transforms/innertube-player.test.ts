@@ -595,7 +595,7 @@ describe('getVideoCodec and video format ordering', () => {
           mimeType: 'video/mp4; codecs="av01.0.12M.10"',
           width: 3840,
           height: 2160,
-          frameRate: 30,
+          fps: 30,
           bitrate: 18_000_000,
         },
         // Supported 2160p leads the supported group on resolution alone.
@@ -606,7 +606,7 @@ describe('getVideoCodec and video format ordering', () => {
           mimeType: 'video/webm; codecs="vp9"',
           width: 1920,
           height: 1080,
-          frameRate: 30,
+          fps: 30,
           bitrate: 8_000_000,
         },
         {
@@ -627,7 +627,7 @@ describe('getVideoCodec and video format ordering', () => {
           mimeType: 'video/webm; codecs="vp9"',
           width: '1920',
           height: 0,
-          frameRate: Number.NaN,
+          fps: Number.NaN,
           bitrate: -1,
         },
       ];
@@ -639,6 +639,10 @@ describe('getVideoCodec and video format ordering', () => {
         probes.includes('video/mp4; codecs="av01.0.12M.10"; width=3840; height=2160; framerate=30; bitrate=18000000')
       );
       assert.ok(probes.includes('video/webm; codecs="vp9"'));
+      // itag 399 carries only the legacy `frameRate` field: fallback still probes framerate.
+      assert.ok(
+        probes.includes('video/mp4; codecs="av01.0.05M.08"; width=1920; height=1080; framerate=30; bitrate=5000000')
+      );
       assert.equal(probes.includes(''), false);
 
       // MediaSource present but without a usable probe: everything counts as
@@ -655,6 +659,88 @@ describe('getVideoCodec and video format ordering', () => {
       if (prevMediaSource === undefined) delete globals['MediaSource'];
       else globals['MediaSource'] = prevMediaSource;
     }
+  });
+});
+
+describe('filterStreamingFormats audit edges', () => {
+  test('derives height from qualityLabel when height is missing', () => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevMediaSource = globals['MediaSource'];
+    const probes: string[] = [];
+    globals['MediaSource'] = {
+      isTypeSupported: (mime: string) => {
+        probes.push(mime);
+        return true;
+      },
+    };
+    try {
+      const filtered = filterStreamingFormats([
+        // No height field (some TV/SABR shapes): 2160p60 label must still win
+        // over a 1080p format despite far lower bitrate.
+        { itag: 1, mimeType: 'video/mp4; codecs="avc1.640033"', qualityLabel: '2160p60', bitrate: 1_000_000 },
+        { itag: 2, mimeType: 'video/mp4; codecs="avc1.640033"', height: 1080, bitrate: 50_000_000 },
+      ]);
+      assert.deepEqual(
+        filtered.map((f) => f.itag),
+        [1, 2]
+      );
+      assert.ok(probes.some((m) => m.includes('height=2160')));
+    } finally {
+      if (prevMediaSource === undefined) delete globals['MediaSource'];
+      else globals['MediaSource'] = prevMediaSource;
+    }
+  });
+
+  test('keeps every format when all probes fail, ordered by height then tier', () => {
+    const globals = globalThis as Record<string, unknown>;
+    const prevMediaSource = globals['MediaSource'];
+    globals['MediaSource'] = { isTypeSupported: () => false };
+    try {
+      const filtered = filterStreamingFormats([
+        { itag: 137, mimeType: 'video/mp4; codecs="avc1.640033"', height: 1080, bitrate: 8_000_000 },
+        { itag: 399, mimeType: 'video/mp4; codecs="av01.0.12M.10"', height: 2160, bitrate: 18_000_000 },
+        { itag: 301, mimeType: 'video/mp4; codecs="dvh1.05.1"', height: 2160, bitrate: 12_000_000 },
+      ]);
+      assert.equal(filtered.length, 3);
+      assert.deepEqual(
+        filtered.map((f) => f.itag),
+        [301, 399, 137]
+      );
+    } finally {
+      if (prevMediaSource === undefined) delete globals['MediaSource'];
+      else globals['MediaSource'] = prevMediaSource;
+    }
+  });
+
+  test('clears stale audioIsDefault on named tracks when the winning track has no id', () => {
+    const namedDescriptive: StreamingFormatEntry = {
+      itag: 142,
+      mimeType: 'audio/mp4',
+      xtags: 'acont=descriptive',
+      audioChannels: 2,
+      bitrate: 64_000,
+      audioTrack: { id: 'desc.2', displayName: 'Descriptive', audioIsDefault: true },
+    };
+    const idLess: StreamingFormatEntry = {
+      itag: 140,
+      mimeType: 'audio/mp4',
+      audioChannels: 2,
+      bitrate: 128_000,
+    };
+    const filtered = filterStreamingFormats([
+      { itag: 137, mimeType: 'video/mp4; codecs="avc1.640028"' },
+      namedDescriptive,
+      idLess,
+    ]);
+    const filteredDescriptive = filtered.find((f) => f.itag === 142);
+    assert.equal(filteredDescriptive?.audioTrack?.audioIsDefault, false);
+    // Copy-on-write: the source payload object is untouched, and the id-less
+    // winner passes through by identity (nothing to mark on it).
+    assert.equal(namedDescriptive.audioTrack?.audioIsDefault, true);
+    assert.equal(
+      filtered.find((f) => f.itag === 140),
+      idLess
+    );
   });
 });
 
