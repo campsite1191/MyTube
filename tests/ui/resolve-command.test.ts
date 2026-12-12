@@ -492,6 +492,8 @@ describe('resolve-command', () => {
     };
 
     let mockPanelItems: unknown[] = [];
+    let panelFetches = 0;
+    let feedbackFetches = 0;
     let mockFeedbackResponse: unknown = { feedbackResponses: [] };
     const serviceMap = new Map<string, unknown>([
       [
@@ -500,6 +502,7 @@ describe('resolve-command', () => {
           fetch: (req: { path: string }) => ({
             subscribe: (onNext: (res: unknown) => void) => {
               if (req.path === '/youtubei/v1/get_panel') {
+                panelFetches++;
                 onNext({
                   content: {
                     engagementPanelSectionListRenderer: {
@@ -508,6 +511,7 @@ describe('resolve-command', () => {
                   },
                 });
               } else if (req.path === '/youtubei/v1/feedback') {
+                feedbackFetches++;
                 onNext(mockFeedbackResponse);
               }
             },
@@ -634,26 +638,26 @@ describe('resolve-command', () => {
 
     // markFeedback guards: missing params/panelId, missing token at index, non-record response, and empty/missing reasons.
     host.instance.resolveCommand({ customAction: { action: 'NOT_INTERESTED' } });
-    await new Promise((r) => setTimeout(r, 10));
+    await new Promise((r) => setImmediate(r));
 
     mockPanelItems = [];
     host.instance.resolveCommand({
       customAction: { action: 'NOT_INTERESTED', parameters: { panelId: 'p', params: 'x' } },
     });
-    await new Promise((r) => setTimeout(r, 10));
+    await waitFor(() => panelFetches >= 1, { message: 'panel fetch for empty-items guard' });
 
     mockPanelItems = [{ listItemViewModel: { rendererContext: { commandContext: { feedbackToken: 'tok-1' } } } }];
     mockFeedbackResponse = null;
     host.instance.resolveCommand({
       customAction: { action: 'NOT_INTERESTED', parameters: { panelId: 'p', params: 'x' } },
     });
-    await new Promise((r) => setTimeout(r, 10));
+    await waitFor(() => feedbackFetches >= 1, { message: 'feedback send for null response guard' });
 
     mockFeedbackResponse = { noResponses: true };
     host.instance.resolveCommand({
       customAction: { action: 'NOT_INTERESTED', parameters: { panelId: 'p', params: 'x' } },
     });
-    await new Promise((r) => setTimeout(r, 10));
+    await waitFor(() => feedbackFetches >= 2, { message: 'feedback send for non-record response guard' });
 
     mockFeedbackResponse = {
       feedbackResponses: [{ followUpDialog: { dismissalFollowUpRenderer: {} } }],
@@ -661,7 +665,7 @@ describe('resolve-command', () => {
     host.instance.resolveCommand({
       customAction: { action: 'NOT_INTERESTED', parameters: { panelId: 'p', params: 'x' } },
     });
-    await new Promise((r) => setTimeout(r, 10));
+    await waitFor(() => feedbackFetches >= 3, { message: 'feedback send for missing-reasons guard' });
 
     mockFeedbackResponse = {
       feedbackResponses: [{ followUpDialog: { dismissalFollowUpRenderer: { reasons: [] } } }],
@@ -669,7 +673,7 @@ describe('resolve-command', () => {
     host.instance.resolveCommand({
       customAction: { action: 'NOT_INTERESTED', parameters: { panelId: 'p', params: 'x' } },
     });
-    await new Promise((r) => setTimeout(r, 15));
+    await waitFor(() => feedbackFetches >= 4, { message: 'feedback send for empty-reasons guard' });
   });
 });
 

@@ -100,8 +100,11 @@ function findShortsSafeIndex(buttons: Element[], from: number): number {
   return -1;
 }
 
-/** Bars whose selection setter has been wrapped, so it is wrapped once. */
-const patchedShortsBars = new WeakSet<ShortsBarInstance>();
+/** Bars whose selection setter has been wrapped, with the original kept for uninstall restore. */
+const patchedShortsBars = new WeakMap<
+  ShortsBarInstance,
+  { original: NonNullable<ShortsBarInstance['K']>; wrapped: NonNullable<ShortsBarInstance['K']> }
+>();
 /** The selection key each bar was first seen with, so a later field is never taken for it. */
 const shortsSelectionKeys = new WeakMap<object, string>();
 
@@ -131,8 +134,7 @@ function readShortsSelectionKey(instance: ShortsBarInstance): { key: string; ind
 function patchShortsBarSelection(host: ShortsBarHost, instance: ShortsBarInstance): void {
   const setSelection = instance.K;
   if (!setSelection || patchedShortsBars.has(instance)) return;
-  patchedShortsBars.add(instance);
-  instance.K = (patch: Record<string, number>): void => {
+  const wrapped = (patch: Record<string, number>): void => {
     const next: Record<string, number> = { ...patch };
     const known = shortsSelectionKeys.get(instance);
     const knownIndex = known !== undefined ? next[known] : undefined;
@@ -152,6 +154,8 @@ function patchShortsBarSelection(host: ShortsBarHost, instance: ShortsBarInstanc
     }
     setSelection.call(instance, next);
   };
+  patchedShortsBars.set(instance, { original: setSelection, wrapped });
+  instance.K = wrapped;
 }
 
 /**
@@ -329,6 +333,17 @@ export function installVoteFocusGuard(): () => void {
     if (activeUninstall !== uninstall) return;
     activeUninstall = null;
     lastDirection = 1;
+    // Restore live bars' original setters; detached bars are GC'd with
+    // their WeakMap entries, and a foreign replacement is left untouched.
+    if (typeof doc.querySelectorAll === 'function') {
+      for (const el of Array.from(doc.querySelectorAll(SHORTS_ACTION_BAR_SELECTOR))) {
+        const instance = (el as ShortsBarHost).__instance;
+        const record = instance ? patchedShortsBars.get(instance) : undefined;
+        if (instance && record && instance.K === record.wrapped) {
+          instance.K = record.original;
+        }
+      }
+    }
     doc.removeEventListener('focusin', onFocusIn, true);
     doc.removeEventListener('keydown', onKeyDown, true);
     mountedBars?.disconnect();

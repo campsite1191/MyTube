@@ -208,23 +208,34 @@ export function observeShortsPage(callback: (isShortsActive: boolean) => void, s
 }
 
 type WatchSessionHandler = (videoId: string, signal: AbortSignal) => void;
-const watchSessionHandlers = new Set<WatchSessionHandler>();
+const watchSessionHandlers = new Set<HandlerEntry<WatchSessionHandler>>();
 let activeWatchVideoId: string | null = null;
 let activeWatchAbort: AbortController | null = null;
 type ShortsSessionHandler = (videoId: string, signal: AbortSignal) => void;
-const shortsSessionHandlers = new Set<ShortsSessionHandler>();
+const shortsSessionHandlers = new Set<HandlerEntry<ShortsSessionHandler>>();
 let activeShortsVideoId: string | null = null;
 let activeShortsAbort: AbortController | null = null;
 let restoreNavigationRouter: (() => void) | null = null;
 
 type NavigationHandler = () => void;
-const navigationHandlers = new Set<NavigationHandler>();
+/**
+ * One registration. The entry object (not the bare handler) is the Set key,
+ * so a stale unsubscribe closure can never delete a newer registration of
+ * the same handler function, and `disposed` lets notify loops skip handlers
+ * unsubscribed mid-loop.
+ */
+interface HandlerEntry<T> {
+  handler: T;
+  disposed: boolean;
+}
+const navigationHandlers = new Set<HandlerEntry<NavigationHandler>>();
 
 /** Invokes every navigation handler, isolating failures so one cannot break the router or the others. */
 function notifyNavigationHandlers(): void {
-  for (const handler of [...navigationHandlers]) {
+  for (const entry of [...navigationHandlers]) {
+    if (entry.disposed) continue;
     try {
-      handler();
+      entry.handler();
     } catch (error) {
       console.error('[Lifecycle] Navigation handler failed:', error);
     }
@@ -251,10 +262,11 @@ function handleRouteChange(): void {
   activeWatchVideoId = nextVideoId;
   activeWatchAbort = new AbortController();
   const { signal } = activeWatchAbort;
-  for (const handler of [...watchSessionHandlers]) {
+  for (const entry of [...watchSessionHandlers]) {
     if (signal.aborted) break;
+    if (entry.disposed) continue;
     try {
-      handler(nextVideoId, signal);
+      entry.handler(nextVideoId, signal);
     } catch (error) {
       console.error('[Lifecycle] Watch session handler failed:', error);
     }
@@ -277,10 +289,11 @@ function handleShortsRouteChange(): void {
   activeShortsVideoId = nextVideoId;
   activeShortsAbort = new AbortController();
   const { signal } = activeShortsAbort;
-  for (const handler of [...shortsSessionHandlers]) {
+  for (const entry of [...shortsSessionHandlers]) {
     if (signal.aborted) break;
+    if (entry.disposed) continue;
     try {
-      handler(nextVideoId, signal);
+      entry.handler(nextVideoId, signal);
     } catch (error) {
       console.error('[Lifecycle] Shorts session handler failed:', error);
     }
@@ -342,10 +355,13 @@ function installNavigationRouter(): void {
  * or Shorts-session subscriber leaves.
  */
 export function onNavigation(handler: NavigationHandler): () => void {
-  navigationHandlers.add(handler);
+  const entry: HandlerEntry<NavigationHandler> = { handler, disposed: false };
+  navigationHandlers.add(entry);
   installNavigationRouter();
   return () => {
-    navigationHandlers.delete(handler);
+    if (entry.disposed) return;
+    entry.disposed = true;
+    navigationHandlers.delete(entry);
     if (navigationHandlers.size === 0 && watchSessionHandlers.size === 0 && shortsSessionHandlers.size === 0) {
       restoreNavigationRouter?.();
     }
@@ -360,7 +376,8 @@ export function onNavigation(handler: NavigationHandler): () => void {
  * subscriber leaving aborts the session and restores the router.
  */
 export function onWatchSession(handler: WatchSessionHandler): () => void {
-  watchSessionHandlers.add(handler);
+  const entry: HandlerEntry<WatchSessionHandler> = { handler, disposed: false };
+  watchSessionHandlers.add(entry);
   installNavigationRouter();
   if (activeWatchAbort && activeWatchVideoId && !activeWatchAbort.signal.aborted) {
     try {
@@ -372,7 +389,9 @@ export function onWatchSession(handler: WatchSessionHandler): () => void {
     handleRouteChange();
   }
   return () => {
-    watchSessionHandlers.delete(handler);
+    if (entry.disposed) return;
+    entry.disposed = true;
+    watchSessionHandlers.delete(entry);
     if (watchSessionHandlers.size === 0) {
       activeWatchAbort?.abort();
       activeWatchAbort = null;
@@ -395,7 +414,8 @@ export function onWatchSession(handler: WatchSessionHandler): () => void {
  * subscriber leaving aborts the session and restores the router.
  */
 export function onShortsSession(handler: ShortsSessionHandler): () => void {
-  shortsSessionHandlers.add(handler);
+  const entry: HandlerEntry<ShortsSessionHandler> = { handler, disposed: false };
+  shortsSessionHandlers.add(entry);
   installNavigationRouter();
   if (activeShortsAbort && activeShortsVideoId && !activeShortsAbort.signal.aborted) {
     try {
@@ -407,7 +427,9 @@ export function onShortsSession(handler: ShortsSessionHandler): () => void {
     handleShortsRouteChange();
   }
   return () => {
-    shortsSessionHandlers.delete(handler);
+    if (entry.disposed) return;
+    entry.disposed = true;
+    shortsSessionHandlers.delete(entry);
     if (shortsSessionHandlers.size === 0) {
       activeShortsAbort?.abort();
       activeShortsAbort = null;

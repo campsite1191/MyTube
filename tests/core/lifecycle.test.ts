@@ -212,12 +212,57 @@ describe('onWatchSession helper', () => {
       assert.deepEqual(events, ['start:firstVid', 'abort:firstVid', 'start:secondVid']);
       assert.deepEqual(lateEvents, ['firstVid', 'secondVid']);
 
+      // Entry-object registrations: a handler unsubscribed mid-notify by an
+      // earlier handler is skipped that round, and a stale unsubscribe
+      // closure cannot delete a newer registration of the same function.
+      const midEvents: string[] = [];
+      let unsubMid: (() => void) | null = null;
+      const unsubFirst = onWatchSession(() => {
+        unsubMid?.();
+      });
+      unsubMid = onWatchSession((videoId) => {
+        midEvents.push(videoId);
+      });
+      const sharedHandler = (videoId: string): void => {
+        midEvents.push(`shared:${videoId}`);
+      };
+      const unsubShared1 = onWatchSession(sharedHandler);
+      unsubShared1();
+      const unsubShared2 = onWatchSession(sharedHandler);
+      unsubShared1();
+      fakeLocation.hash = '#/?v=thirdVid';
+      for (const fn of winListeners.get('hashchange') ?? []) fn();
+      assert.deepEqual(midEvents, ['secondVid', 'shared:secondVid', 'shared:secondVid', 'shared:thirdVid']);
+      unsubFirst();
+      unsubMid?.();
+      unsubShared2();
+
+      // Navigation unsubscribe is idempotent through the entry flag.
+      const navEvents: string[] = [];
+      const unsubNav = onNavigation(() => {
+        navEvents.push('nav');
+      });
+      unsubNav();
+      unsubNav();
+      fakeLocation.hash = '#/?v=fifthVid';
+      for (const fn of winListeners.get('hashchange') ?? []) fn();
+      assert.deepEqual(navEvents, []);
+
       unsubLate();
       unsubThrowing();
 
       fakeLocation.hash = '#/';
       for (const fn of winListeners.get('hashchange') ?? []) fn();
-      assert.deepEqual(events, ['start:firstVid', 'abort:firstVid', 'start:secondVid', 'abort:secondVid']);
+      assert.deepEqual(events, [
+        'start:firstVid',
+        'abort:firstVid',
+        'start:secondVid',
+        'abort:secondVid',
+        'start:thirdVid',
+        'abort:thirdVid',
+        'start:fifthVid',
+        'abort:fifthVid',
+      ]);
     } finally {
       unsubscribe();
       assert.equal(winListeners.get('hashchange')?.size ?? 0, 0);
@@ -489,9 +534,35 @@ describe('onShortsSession helper', () => {
 
       unsubLate();
 
+      // Mid-notify disposal skips the disposed handler that round; double
+      // unsubscribe is a no-op for both registrations.
+      const midShortEvents: string[] = [];
+      let unsubMidShort: (() => void) | null = null;
+      const unsubFirstShort = onShortsSession(() => {
+        unsubMidShort?.();
+      });
+      unsubMidShort = onShortsSession((videoId) => {
+        midShortEvents.push(videoId);
+      });
+      assert.deepEqual(midShortEvents, ['secondShort']);
+      fakeLocation.hash = '#/shorts/thirdShort';
+      fireHashChange();
+      assert.deepEqual(midShortEvents, ['secondShort']);
+      unsubFirstShort();
+      unsubFirstShort();
+      unsubMidShort?.();
+      unsubMidShort?.();
+
       fakeLocation.hash = '#/';
       fireHashChange();
-      assert.deepEqual(events, ['start:firstShort', 'abort:firstShort', 'start:secondShort', 'abort:secondShort']);
+      assert.deepEqual(events, [
+        'start:firstShort',
+        'abort:firstShort',
+        'start:secondShort',
+        'abort:secondShort',
+        'start:thirdShort',
+        'abort:thirdShort',
+      ]);
     } finally {
       unsubscribe();
       assert.equal(winListeners.get('hashchange')?.size ?? 0, 0);

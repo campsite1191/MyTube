@@ -413,6 +413,25 @@ describe('vote-focus-guard on Shorts', () => {
     assert.equal(bar.__instance.state['MS'], -1);
   });
 
+  test('restores the original Shorts bar setter on uninstall and leaves foreign replacements', (t) => {
+    const bar1 = makeBar(makeShortsButtons(), { MS: 0 });
+    const bar2 = makeBar(makeShortsButtons(), { MS: 0 });
+    installBars(t, [bar1, bar2]);
+    const originalK1 = bar1.__instance.K;
+    const originalK2 = bar2.__instance.K;
+    keepShortsSelectionOffVotes();
+    assert.notEqual(bar1.__instance.K, originalK1);
+    assert.notEqual(bar2.__instance.K, originalK2);
+
+    const foreignK = (): void => {};
+    bar2.__instance.K = foreignK;
+    const uninstall = installVoteFocusGuard();
+    t.after(uninstall);
+    uninstall();
+    assert.equal(bar1.__instance.K, originalK1);
+    assert.equal(bar2.__instance.K, foreignK);
+  });
+
   test('corrects the selection on focus and after a right press', async (t) => {
     const buttons = makeShortsButtons();
     const bar = makeBar(buttons, { MS: 0 });
