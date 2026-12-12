@@ -232,12 +232,16 @@ export function applyPreferredQualityToPlayer(
 }
 
 /**
- * Attaches a one-shot quality lock to `player`: on the first state change where the
- * player is (or will be) playing with concrete resolutions available, applies the lock
- * and disposes itself. When `expectedVideoId` is given, state changes for a different
- * video are ignored — `getVideoData()` can briefly return the previous Short's id on a
- * swipe, so the controller stays armed and retries on the next state change instead of
- * locking the wrong video. Disposes on `signal` abort.
+ * Attaches a quality lock to `player`: on the first state change where the
+ * player is (or will be) playing with concrete resolutions available, applies the lock.
+ * A multi-tier list may still be partial (the ladder arriving incrementally), so a
+ * pre-playback pin stays armed — later events (pause included) upgrade it if a higher
+ * tier appears — and disposes itself on the first playing state change after locking,
+ * because re-pinning mid-playback would reload the MSE source and seek to 0. When
+ * `expectedVideoId` is given, state changes for a different video are ignored —
+ * `getVideoData()` can briefly return the previous Short's id on a swipe, so the
+ * controller stays armed and retries on the next state change instead of locking the
+ * wrong video. Disposes on `signal` abort.
  */
 export function attachPreferredQualityController(
   player: QualityControllablePlayer,
@@ -245,7 +249,8 @@ export function attachPreferredQualityController(
   expectedVideoId?: string
 ): PreferredQualityController {
   const controllerAbort = new AbortController();
-  let locked = false;
+  let lockedQuality: string | null = null;
+  let lockedHeight = 0;
 
   const dispose = (): void => {
     if (controllerAbort.signal.aborted) return;
@@ -269,9 +274,17 @@ export function attachPreferredQualityController(
   };
 
   const handleStateChange = (): void => {
-    if (controllerAbort.signal.aborted || locked) return;
+    if (controllerAbort.signal.aborted) return;
     const state = safePlayerCall(player.getPlayerStateObject);
-    if (!state?.isOrWillBePlaying && !state?.isPlaying) return;
+    // Playback started after a pre-playback pin: close the upgrade window.
+    // Re-pinning now would reload the MSE source and seek to 0.
+    if (lockedQuality !== null && state?.isPlaying) {
+      dispose();
+      return;
+    }
+    // Without a pin yet, only play intent acts. With one, any later event
+    // (pause included) may upgrade it if the ladder has grown.
+    if (!state?.isOrWillBePlaying && !state?.isPlaying && lockedQuality === null) return;
 
     if (expectedVideoId && player.getVideoData) {
       const activeVideoId = safePlayerCall(player.getVideoData)?.video_id;
@@ -293,19 +306,27 @@ export function attachPreferredQualityController(
       return;
     }
     // A lone concrete tier may be a partial list (the player reporting only
-    // the tier auto-start picked, e.g. 720p, before the full ladder arrives).
-    // Locking it would pin that tier for the session and dispose the
-    // controller before the full list arrives, so stay armed until more
-    // tiers are reported. Genuinely single-tier videos simply never lock —
-    // harmless, since the locked tier would be the only one offered.
+    // the tier auto-start picked, e.g. 720p, before the full ladder arrives),
+    // so it never pins. A multi-tier list pins immediately but stays armed
+    // pre-playback: if the ladder grows before playback starts, later events
+    // upgrade the pin to the higher tier. Genuinely single-tier videos
+    // simply never lock — harmless, since the locked tier would be the only
+    // one offered.
     if (concreteQualities.length === 1) {
       return;
     }
 
-    // Lock at most once per Watch session so mid-playback MSE loadstart events cannot re-trigger a seek to 0.
+    const targetQuality = selectPlaybackQuality(availableQualities);
+    const targetHeight = parseResolutionHeight(
+      concreteQualities.find((entry) => entry.quality === targetQuality)?.qualityLabel
+    );
+    if (lockedQuality !== null && targetHeight <= lockedHeight) return;
+
     if (applyQuality(availableQualities)) {
-      locked = true;
-      dispose();
+      lockedQuality = targetQuality;
+      lockedHeight = targetHeight;
+      // Locked from an already-playing event: no upgrade window exists.
+      if (state?.isPlaying) dispose();
     }
   };
 

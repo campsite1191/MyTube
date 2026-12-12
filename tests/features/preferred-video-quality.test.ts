@@ -457,22 +457,85 @@ describe('attachPreferredQualityController', () => {
     assert.deepEqual(scopedMock.appliedRanges, [['hd2160', 'hd2160']]);
     assert.equal(scopedMock.playerListenerCount(), 0);
 
-    // Once qualities arrive and player isOrWillBePlaying, locks once and detaches immediately.
+    // Once qualities arrive and player isOrWillBePlaying, locks and stays
+    // armed pre-playback so a ladder growth could still upgrade the pin.
     mock.setAvailableQualities([
       { quality: 'hd2160', qualityLabel: '2160p' },
       { quality: 'hd1080', qualityLabel: '1080p' },
     ]);
     mock.setState({ isOrWillBePlaying: true, isPlaying: false });
     assert.deepEqual(mock.appliedRanges, [['hd2160', 'hd2160']]);
-    assert.equal(mock.playerListenerCount(), 0);
+    assert.equal(mock.playerListenerCount(), 1);
 
-    // Subsequent playing/seek transitions do not re-trigger setPlaybackQualityRange.
+    // The first playing transition closes the upgrade window and detaches;
+    // subsequent transitions do not re-trigger setPlaybackQualityRange.
     mock.setState({ isPlaying: false });
     mock.setState({ isPlaying: true });
+    assert.equal(mock.playerListenerCount(), 0);
     controller.handleStateChange();
     assert.equal(mock.appliedRanges.length, 1);
 
     controller.dispose();
+  });
+
+  test('upgrades a partial-list pin when the ladder grows before playback starts, on pause events too', () => {
+    const mock = createMockMedia({
+      availableQualities: [
+        { quality: 'hd720', qualityLabel: '720p' },
+        { quality: 'hd1080', qualityLabel: '1080p' },
+      ],
+      playerState: { isOrWillBePlaying: true, isPlaying: false },
+    });
+    const controller = attachPreferredQualityController(mock.player);
+    // Partial list pins 1080p but stays armed while pre-playback.
+    assert.deepEqual(mock.appliedRanges, [['hd1080', 'hd1080']]);
+    assert.equal(mock.playerListenerCount(), 1);
+
+    // Ladder grows; a pause event (neither will-play nor playing) upgrades the pin.
+    mock.setAvailableQualities([
+      { quality: 'hd2160', qualityLabel: '2160p' },
+      { quality: 'hd1080', qualityLabel: '1080p' },
+      { quality: 'hd720', qualityLabel: '720p' },
+    ]);
+    mock.setState({ isOrWillBePlaying: false, isPlaying: false });
+    assert.deepEqual(mock.appliedRanges, [
+      ['hd1080', 'hd1080'],
+      ['hd2160', 'hd2160'],
+    ]);
+    assert.equal(mock.playerListenerCount(), 1);
+
+    // Same list again: no re-apply.
+    mock.setState({ isOrWillBePlaying: false, isPlaying: false });
+    assert.equal(mock.appliedRanges.length, 2);
+
+    // First playing event closes the window and disposes.
+    mock.setState({ isPlaying: true });
+    assert.equal(mock.playerListenerCount(), 0);
+    controller.dispose();
+  });
+
+  test('does not upgrade a partial-list pin after playback has started', () => {
+    const mock = createMockMedia({
+      availableQualities: [
+        { quality: 'hd720', qualityLabel: '720p' },
+        { quality: 'hd1080', qualityLabel: '1080p' },
+      ],
+      playerState: { isOrWillBePlaying: true, isPlaying: false },
+    });
+    attachPreferredQualityController(mock.player);
+    assert.deepEqual(mock.appliedRanges, [['hd1080', 'hd1080']]);
+
+    mock.setState({ isPlaying: true });
+    assert.equal(mock.playerListenerCount(), 0);
+
+    // Ladder growth noticed only after playback started never re-pins
+    // (re-applying mid-playback would reload and seek to 0).
+    mock.setAvailableQualities([
+      { quality: 'hd2160', qualityLabel: '2160p' },
+      { quality: 'hd1080', qualityLabel: '1080p' },
+    ]);
+    mock.setState({ isOrWillBePlaying: false, isPlaying: false });
+    assert.deepEqual(mock.appliedRanges, [['hd1080', 'hd1080']]);
   });
 
   test('stays armed when a lone concrete tier already matches the current quality, then locks on the full list', () => {
@@ -723,11 +786,12 @@ describe('attachPreferredQualityController', () => {
     assert.equal(mock.playerListenerCount(), 1);
     mock.setState({ isOrWillBePlaying: true, isPlaying: false });
     assert.deepEqual(mock.appliedRanges, [['hd2160', 'hd2160']]);
-    assert.equal(mock.playerListenerCount(), 0);
+    // Pre-playback pin stays armed for a possible ladder-growth upgrade.
+    assert.equal(mock.playerListenerCount(), 1);
 
-    // Re-emitting the same Shorts route does not re-attach.
+    // Re-emitting the same Shorts route does not re-attach a second controller.
     emitHashChange('#/shorts/abc123');
-    assert.equal(mock.playerListenerCount(), 0);
+    assert.equal(mock.playerListenerCount(), 1);
 
     // Swiping to the next short starts a fresh lock.
     mock.setCurrentQuality('large');
@@ -739,7 +803,7 @@ describe('attachPreferredQualityController', () => {
       ['hd2160', 'hd2160'],
       ['hd2160', 'hd2160'],
     ]);
-    assert.equal(mock.playerListenerCount(), 0);
+    assert.equal(mock.playerListenerCount(), 1);
 
     // A hash-less Shorts route falls back to the pathname.
     mock.setCurrentQuality('large');
@@ -754,7 +818,7 @@ describe('attachPreferredQualityController', () => {
       ['hd2160', 'hd2160'],
       ['hd2160', 'hd2160'],
     ]);
-    assert.equal(mock.playerListenerCount(), 0);
+    assert.equal(mock.playerListenerCount(), 1);
     fakeLocation.pathname = '';
 
     // Watch session attaches and locks once before playback presents.
@@ -769,7 +833,7 @@ describe('attachPreferredQualityController', () => {
       ['hd2160', 'hd2160'],
       ['hd2160', 'hd2160'],
     ]);
-    assert.equal(mock.playerListenerCount(), 0);
+    assert.equal(mock.playerListenerCount(), 1);
 
     // Switching to another Watch video starts a fresh Watch lock.
     mock.setCurrentQuality('large');
@@ -784,7 +848,7 @@ describe('attachPreferredQualityController', () => {
       ['hd2160', 'hd2160'],
       ['hd2160', 'hd2160'],
     ]);
-    assert.equal(mock.playerListenerCount(), 0);
+    assert.equal(mock.playerListenerCount(), 1);
 
     emitHashChange('#/');
     assert.equal(mock.playerListenerCount(), 0);
