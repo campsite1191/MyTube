@@ -60,6 +60,51 @@ describe('innertube-response previews per page', () => {
     globals['window'] = { location: { hash: '#/watch?v=prev1', search: '' } };
     transformInnertubeResponseSync(watchPayload);
     assert.deepEqual(tile.tileRenderer['onFocusCommand'], {});
+
+    // Third leg: back on the feed, the same object gains its preview again
+    // (the recorded mode flipped, instead of the stale "already enriched"
+    // state suppressing it), and a fourth leg strips it once more.
+    const feedAgainPayload = {
+      contents: {
+        tvBrowseRenderer: {
+          content: {
+            tvSurfaceContentRenderer: {
+              content: {
+                sectionListRenderer: {
+                  contents: [{ shelfRenderer: { content: { horizontalListRenderer: { items: [tile] } } } }],
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    globals['window'] = { location: { hash: '#/', search: '' } };
+    transformInnertubeResponseSync(feedAgainPayload);
+    // Re-injection wraps the preview in a command executor around the
+    // emptied command left by stripping.
+    assert.ok(JSON.stringify(tile.tileRenderer['onFocusCommand']).includes('startInlinePlaybackCommand'));
+
+    const watchAgainPayload = {
+      contents: {
+        tvBrowseRenderer: {
+          content: {
+            tvSurfaceContentRenderer: {
+              content: {
+                sectionListRenderer: {
+                  contents: [{ shelfRenderer: { content: { horizontalListRenderer: { items: [tile] } } } }],
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+    globals['window'] = { location: { hash: '#/watch?v=prev1', search: '' } };
+    transformInnertubeResponseSync(watchAgainPayload);
+    // Stripped again: no preview command remains anywhere in the (now
+    // executor-wrapped) focus command.
+    assert.ok(!JSON.stringify(tile.tileRenderer['onFocusCommand']).includes('startInlinePlaybackCommand'));
   });
 });
 

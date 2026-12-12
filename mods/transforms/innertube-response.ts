@@ -34,13 +34,13 @@ const ITEM_LIST_KEYS = ['horizontalListRenderer', 'gridRenderer', 'shelfListRend
 const processedPayloads = new WeakSet<object>();
 
 /**
- * Feed items already enriched, once per previews setting: the same object can be
- * reached via several paths (shelf + continuation), and a weak set lets old
- * entries be collected with their payloads. The second set lets a watch page
- * strip the previews an object gained on the feed.
+ * Last enrichment mode per feed item object (`true` = previews added): the
+ * same object can be reached via several paths (shelf + continuation) and
+ * across pages (feed enriches previews, watch strips them), so this map
+ * remembers the mode last applied — same mode skips, flipping re-applies.
+ * A weak map lets old entries be collected with their payloads.
  */
-const enrichedFeedItems = new WeakSet<object>();
-const enrichedFeedItemsWithoutPreviews = new WeakSet<object>();
+const enrichedFeedItemMode = new WeakMap<object, boolean>();
 
 function processShelfContentSync(content: unknown, shouldAddPreviews = true): void {
   if (!isRecord(content)) return;
@@ -60,15 +60,14 @@ function enrichFeedItemsSync(items: FeedItem[], shouldAddPreviews = true): FeedI
   // Items are marked enriched only after their own sync enrichments succeed:
   // a throwing getter-backed field must neither abort the rest of the batch
   // nor permanently skip the item on later payloads.
-  const enriched = shouldAddPreviews ? enrichedFeedItems : enrichedFeedItemsWithoutPreviews;
   const toEnrich: FeedItem[] = [];
   for (const item of items) {
-    if (isRecord(item) && !enriched.has(item)) {
+    if (isRecord(item) && enrichedFeedItemMode.get(item) !== shouldAddPreviews) {
       toEnrich.push(item);
     }
   }
-  // A badge-pass throw aborts via the caller's stage isolation; items stay
-  // unmarked (marking happens below) and are retried on the next payload.
+  // The badge pass isolates per item; items whose sync enrichment below
+  // fails stay unmarked and are retried on the next payload.
   applyAiSlopBadgesToItems(toEnrich);
   // Fire async metadata enrichments without blocking synchronous feed rendering.
   void applyDeArrowBrandingToItems(toEnrich);
@@ -83,7 +82,7 @@ function enrichFeedItemsSync(items: FeedItem[], shouldAddPreviews = true): FeedI
       ok = false;
       console.error('[InnertubeResponse] Feed item enrichment failed:', error);
     }
-    if (ok) enriched.add(item);
+    if (ok) enrichedFeedItemMode.set(item, shouldAddPreviews);
   }
   return items;
 }
