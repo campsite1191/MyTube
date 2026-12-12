@@ -28,8 +28,8 @@ function getDiagEl(): HTMLElement | null {
       el = document.createElement('div');
       el.id = DIAG_EL_ID;
       el.style.cssText =
-        'position:fixed;left:8px;bottom:8px;z-index:2147483647;pointer-events:none;width:1500px;' +
-        'background:rgba(0,0,0,0.82);color:#ff0;font:13px monospace;white-space:pre;padding:6px 8px;';
+        'position:fixed;left:8px;bottom:8px;z-index:2147483647;pointer-events:none;width:1240px;' +
+        'background:#000;color:#ff0;font:17px monospace;white-space:pre;padding:6px 8px;';
       document.documentElement.appendChild(el);
     }
     return el;
@@ -70,9 +70,9 @@ export function diagReport(kind: string, data: unknown): void {
 
 // --- Chunked overlay capture (temporary; remove with this module) ---
 
-const CAPTURE_LINE_CHARS = 150;
-const CAPTURE_LINES_PER_CHUNK = 8;
-const CAPTURE_ROTATE_MS = 2500;
+const CAPTURE_LINE_CHARS = 110;
+const CAPTURE_LINES_PER_CHUNK = 10;
+const CAPTURE_ROTATE_MS = 3500;
 
 interface ActiveCapture {
   kind: string;

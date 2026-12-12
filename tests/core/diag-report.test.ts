@@ -124,7 +124,7 @@ describe('diagCapture chunked overlay rotation', () => {
       const kind = match[1] as string;
       const index = Number(match[2]);
       const record = byKind.get(kind) ?? { sum: Number(match[4]), parts: new Map<number, string>() };
-      record.parts.set(index, body.join('\n'));
+      record.parts.set(index, body.join(''));
       byKind.set(kind, record);
     }
     return [...byKind.entries()].map(([kind, record]) => ({
