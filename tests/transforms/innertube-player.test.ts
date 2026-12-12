@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import type { StreamingFormatEntry, SubscriptionTab } from '../../mods/transforms/innertube-player.ts';
@@ -709,6 +711,31 @@ describe('filterStreamingFormats audit edges', () => {
     } finally {
       if (prevMediaSource === undefined) delete globals['MediaSource'];
       else globals['MediaSource'] = prevMediaSource;
+    }
+  });
+
+  test('real captured player formats carry fps/height and rank sanely', () => {
+    // tv-player-formats.json: reduced adaptiveFormats (ranking-relevant
+    // fields only) from real watch payloads — a 2160p60 source and the
+    // MrBeast video used for on-TV smokes. Pins the field presence the
+    // probe/ranking fixes rely on: real payloads carry `fps` (never
+    // `frameRate`) and numeric `height` on every video format.
+    const root = path.resolve(import.meta.dirname, '..', '..');
+    const fixture = JSON.parse(
+      fs.readFileSync(path.join(root, 'tests', 'fixtures', 'tv-player-formats.json'), 'utf8')
+    ) as { videos: Array<{ videoId: string; adaptiveFormats: StreamingFormatEntry[] }> };
+    assert.ok(fixture.videos.length >= 2);
+    for (const video of fixture.videos) {
+      const videoFormats = video.adaptiveFormats.filter((f) => f.mimeType?.startsWith('video/'));
+      assert.ok(videoFormats.length > 0, `${video.videoId} carries video formats`);
+      for (const format of videoFormats) {
+        assert.equal(typeof format.height, 'number', `${video.videoId} itag ${format.itag} height`);
+        assert.equal(typeof format['fps'], 'number', `${video.videoId} itag ${format.itag} fps`);
+      }
+      const filtered = filterStreamingFormats(video.adaptiveFormats);
+      assert.equal(filtered.length, video.adaptiveFormats.length);
+      const maxHeight = Math.max(...videoFormats.map((f) => f.height as number));
+      assert.equal(filtered.find((f) => f.mimeType?.startsWith('video/'))?.height, maxHeight);
     }
   });
 

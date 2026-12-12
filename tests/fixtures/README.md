@@ -12,6 +12,7 @@ changes fail in CI, not on the TV.
 | `tv-search-lockups.json` | `/youtubei/v1/search` response lockups (fantasyAi channel first) | `tests/features/ai-slop.test.ts` |
 | `tv-browse-lockups.json` | `/youtubei/v1/browse` response lockups (home feed pool) | `tests/features/ai-slop.test.ts` |
 | `tv-browse-surface.json` | `tvSurfaceContentRenderer` from a browse response | `tests/transforms/innertube-response.test.ts` |
+| `tv-player-formats.json` | Reduced `adaptiveFormats` (ranking fields only) from desktop watch `ytInitialPlayerResponse` | `tests/transforms/innertube-player.test.ts` |
 | `android-manifest.bin` | pre-existing manifest fixture | `tests/scripts/set-apk-version.test.ts` |
 
 ## Refreshing
@@ -30,5 +31,7 @@ Pending captures:
   JSON-addressable the same way; TV-side capture preferred.
 - Cobalt player response (`streamingData` formats for SbPlayer) —
   desktop leanback uses SABR/binary; TV-side capture preferred.
+  (`tv-player-formats.json` covers the desktop payload's field shapes —
+  `fps`/`height` presence — but not the Cobalt format set.)
 - Shorts reel overlay payload (enrichable form) — desktop capture only
   yielded the style stub; TV-side capture preferred.
