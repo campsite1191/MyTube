@@ -117,6 +117,7 @@ function goodEntries(): ZipEntry[] {
       { name: 'assets/userscript.js', data: Buffer.from('// userscript'), store: true },
       { name: 'resources.arsc', data: Buffer.alloc(128, 1), store: true },
       { name: 'lib/armeabi-v7a/libchrobalt.so', data: Buffer.alloc(1024, 2), store: true },
+      { name: 'ssl/certs/ca.pem', data: Buffer.alloc(64, 3), store: true },
     ],
     { 'resources.arsc': 4, 'lib/armeabi-v7a/libchrobalt.so': 4096 }
   );
@@ -133,6 +134,26 @@ describe('scripts/verify_apk.py', () => {
     assert.match(result.stdout, /ok: resources\.arsc stored uncompressed and 4-byte aligned/);
     assert.match(result.stdout, /ok: 1 \.so libraries stored uncompressed and 4096-byte aligned/);
     assert.match(result.stdout, /APK storage & page alignment checks passed/);
+  });
+
+  test('rejects an APK with no staged ssl certificates', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-apk-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    const entries = goodEntries().filter((e) => !e.name.startsWith('ssl/certs/'));
+    const result = run(makeApk(dir, entries));
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /no ssl\/certs\//);
+  });
+
+  test('rejects duplicate ssl certificate basenames', (t) => {
+    const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'verify-apk-'));
+    t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+
+    const entries = [...goodEntries(), { name: 'ssl/certs/sub/ca.pem', data: Buffer.alloc(64, 4), store: true }];
+    const result = run(makeApk(dir, entries));
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /duplicate ssl\/certs basenames/);
   });
 
   test('rejects a compressed userscript, which cannot be mmapped at startup', (t) => {

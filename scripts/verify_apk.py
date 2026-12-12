@@ -85,6 +85,17 @@ def verify_apk(path: str) -> list[str]:
                         f"{library.filename} not {NATIVE_LIBRARY_ALIGNMENT}-byte aligned: offset {offset}"
                     )
             passed.append(f"{len(libraries)} .so libraries stored uncompressed and {NATIVE_LIBRARY_ALIGNMENT}-byte aligned")
+
+            # Patch 01 stages the SSL certs the empty-trust-store fix depends
+            # on; a build that stages none (or colliding basenames) would
+            # publish green here and fail TLS on-device.
+            certificates = [name for name in infos if name.startswith("ssl/certs/")]
+            if not certificates:
+                raise ApkLayoutError(f"no ssl/certs/* entries in {path}")
+            basenames = [name.rsplit("/", 1)[-1] for name in certificates]
+            if len(set(basenames)) != len(basenames):
+                raise ApkLayoutError(f"duplicate ssl/certs basenames in {path}")
+            passed.append(f"{len(certificates)} ssl certificates staged with unique basenames")
             return passed
     except (OSError, zipfile.BadZipFile) as error:
         raise ApkLayoutError(f"cannot read {path}: {error}") from error

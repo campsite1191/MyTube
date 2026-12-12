@@ -3,6 +3,10 @@ name: Verify Cobalt Patches
 on:
   workflow_call:
   workflow_dispatch:
+  # Upstream 27.lts.stable moves without any repo change; a daily zero-offset
+  # check surfaces drift long before the next scheduled gold build.
+  schedule:
+    - cron: '23 5 * * *'
   # Pull requests run the same gates as main: a patch that no longer applies
   # must fail on the branch that changes it, not after it lands.
   pull_request:

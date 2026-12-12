@@ -125,9 +125,37 @@ jobs:
   # no other release workflow is allocating at the same time; the tag guard
   # also skips any number whose tag already exists without a release, and the
   # rseq-<n> tag records the high-water mark so pruning cannot move it back.
+  verify-patches:
+    name: Verify Patches Against Upstream
+    needs: check-upstream
+    if: needs.check-upstream.outputs.should_build == 'true'
+    runs-on: ubuntu-22.04
+    timeout-minutes: 5
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+
+      # Pinned in requirements.txt so a fresh machine and CI install the same
+      # versions; verify-patches.py imports jinja2 to render the manifest.
+      - name: Install Python Tooling
+        run: python -m pip install --retries 5 --timeout 30 --quiet -r requirements.txt
+
+      # Gate the ~6h compile (and the r-number allocation) on the strict
+      # zero-offset verifier against the exact upstream tree being built, so
+      # semantic drift fails in minutes instead of shipping unreviewed.
+      - name: Verify Patch Application & Manifest Invariants (Strict Zero-Offset)
+        run: python scripts/verify-patches.py --cobalt-ref "${{ needs.check-upstream.outputs.cobalt_sha }}"
+
   allocate:
     name: Allocate Shared Build Number
-    needs: check-upstream
+    needs: [check-upstream, verify-patches]
     if: needs.check-upstream.outputs.should_build == 'true'
     runs-on: ubuntu-22.04
     timeout-minutes: 5
@@ -788,7 +816,8 @@ jobs:
               --ref "${{ github.ref_name }}" \
               -f attempt="${NEXT_ATTEMPT}" \
               -f cobalt_sha="${COBALT_SHA}" \
-              -f build_type="${BUILD_TYPE}"
+              -f build_type="${BUILD_TYPE}" \
+              -f platform="${PLATFORM}"
           else
             echo "Compile failed due to non-timeout error (elapsed=${ELAPSED_COMPILE}s); skipping auto-retry."
           fi

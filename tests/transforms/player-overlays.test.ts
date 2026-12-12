@@ -4,7 +4,6 @@ import { describe, test } from 'node:test';
 import { getActiveSponsorBlockSegments, installSponsorBlock } from '../../mods/features/sponsorblock.ts';
 import {
   injectChapters,
-  installTransportControlsStyles,
   recordTransportLikeCount,
   transformPlayerOverlays,
   transformTransportControls,
@@ -370,31 +369,5 @@ describe('player-overlays transforms', () => {
       .playerOverlayRenderer.timelyActionRenderers;
     assert.equal(timely.length, 1);
     assert.match(JSON.stringify(timely[0]), /Skip intro/);
-  });
-
-  test('installTransportControlsStyles injects static display:none CSS once and no-ops without document', (t) => {
-    const globals = globalThis as Record<string, unknown>;
-    preserveGlobals(t, ['document', 'CSSStyleSheet']);
-
-    delete globals['document'];
-    installTransportControlsStyles();
-
-    globals['CSSStyleSheet'] = class {
-      cssText = '';
-      replaceSync(text: string): void {
-        this.cssText = text;
-      }
-    };
-    const fakeDoc = { adoptedStyleSheets: [] as Array<{ cssText: string }> };
-    globals['document'] = fakeDoc;
-
-    installTransportControlsStyles();
-    installTransportControlsStyles();
-
-    assert.equal(fakeDoc.adoptedStyleSheets.length, 1);
-    const css = fakeDoc.adoptedStyleSheets[0]?.cssText ?? '';
-    assert.doesNotMatch(css, /skipNext/);
-    assert.doesNotMatch(css, /WEB_PAGE_TYPE_SHORTS/);
-    assert.match(css, /white-space:\s*pre-line/);
   });
 });

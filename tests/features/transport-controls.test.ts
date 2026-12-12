@@ -80,7 +80,7 @@ describe('transport-controls', () => {
     assert.equal(extractPayloadVideoId({}), 'hashVid01');
   });
 
-  test('installTransportControlsStyles injects static display:none CSS once and no-ops without document', (t) => {
+  test('installTransportControlsStyles injects the static reel-header CSS once and no-ops without document', (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['document', 'CSSStyleSheet']);
 
@@ -270,8 +270,9 @@ describe('transport-controls', () => {
 
   test('cleans a captured real-world transport renderer fixture', () => {
     // Real /next payload renderer captured from youtube.com/tv over CDP
-    // (tests/fixtures/tv-transport-renderers.json): after the transform, no
-    // prev/next transport surface may remain anywhere in the renderer.
+    // (tests/fixtures/tv-transport-renderers.json): after the transform,
+    // subscribe/report/feedback are gone from every list while native
+    // Previous/Next survive (user call, 2026-12-12).
     const root = path.resolve(import.meta.dirname, '..', '..');
     const fixturePath = path.join(root, 'tests', 'fixtures', 'tv-transport-renderers.json');
     const renderers = JSON.parse(fs.readFileSync(fixturePath, 'utf8')) as Array<Record<string, unknown>>;
@@ -285,6 +286,18 @@ describe('transport-controls', () => {
       const serialized = JSON.stringify(cloned);
       assert.match(serialized, /PLAYER_PLAY_NEXT/);
       assert.doesNotMatch(serialized, /TRANSPORT_CONTROLS_BUTTON_TYPE_SUBSCRIBE/);
+      // settingActions is filtered like every other list: the captured
+      // REPORT_VIDEO/FEEDBACK entries must not survive the transform.
+      const settingActions = cloned['settingActions'] as Array<{ type?: string }>;
+      assert.ok(Array.isArray(settingActions));
+      assert.equal(
+        settingActions.some((e) => e.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_REPORT_VIDEO'),
+        false
+      );
+      assert.equal(
+        settingActions.some((e) => e.type === 'TRANSPORT_CONTROLS_BUTTON_TYPE_FEEDBACK'),
+        false
+      );
     }
   });
 });

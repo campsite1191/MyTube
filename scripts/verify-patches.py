@@ -3,7 +3,7 @@
 
 Enforces:
 - CP-INV-01: Clean sequential git apply with strict zero hunk offset (--unidiff-zero)
-- CP-INV-02: Strict single-owner file disjointness across 01–08 (32 unique files)
+- CP-INV-02: Strict single-owner file disjointness across 01–08 (34 unique files)
 - Post-patch semantic invariants across all 8 domains (CP-01..CP-08) and exclusions (rationale in the private MySpecs repo)
 
 Every check raises on failure through `require`, never a bare `assert`: these
@@ -192,7 +192,7 @@ def verify_patches(cobalt_ref: str) -> None:
         # kills every QUIC attempt through the multi-packet read path; keep
         # Android on the classic recvmsg path (Starboard keeps recvmmsg).
         net_build_gn = read_text(tmpdir, "net/BUILD.gn")
-        require("enable_multi_packets_per_call_quic_optimizations = is_cobalt && is_starboard" in net_build_gn, 'expected: "enable_multi_packets_per_call_quic_optimizations = is_cobalt && is_starboard" in net_build_gn')
+        require("enable_multi_packets_per_call_quic_optimizations = is_cobalt && is_starboard && !is_android" in net_build_gn, 'expected: "enable_multi_packets_per_call_quic_optimizations = is_cobalt && is_starboard && !is_android" in net_build_gn')
         require("enable_multi_packets_per_call_quic_optimizations = is_cobalt && (is_starboard || is_android)" not in net_build_gn, 'expected: multi-packet QUIC optimization no longer enabled for Android in net_build_gn')
         require("enable_platform_dolby_vision = true" in common_gn, 'expected: "enable_platform_dolby_vision = true" in common_gn')
         require("enable_platform_dolby_vision = false" not in common_gn, 'expected: "enable_platform_dolby_vision = false" not in common_gn')

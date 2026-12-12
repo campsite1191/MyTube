@@ -242,12 +242,7 @@ describe('fetchSponsorBlockSegments', () => {
         return null;
       },
     };
-    globals['fetch'] = ((input: unknown) => {
-      // Diagnostic reports (diag-report.ts) must not steal the pending
-      // segments resolver below.
-      if (typeof input === 'string' && input.includes(':8797/diag')) {
-        return Promise.resolve(new Response('ok', { status: 200 }));
-      }
+    globals['fetch'] = ((_input: unknown) => {
       return new Promise<Response>((resolve) => {
         resolveFetch = resolve;
       });
@@ -1357,12 +1352,7 @@ describe('fetchSponsorBlockSegments', () => {
     };
 
     let resolveFetch: ((resp: Response) => void) | undefined;
-    globals['fetch'] = ((input: unknown) => {
-      // Diagnostic reports (diag-report.ts) must not steal the pending
-      // segments resolver below.
-      if (typeof input === 'string' && input.includes(':8797/diag')) {
-        return Promise.resolve(new Response('ok', { status: 200 }));
-      }
+    globals['fetch'] = ((_input: unknown) => {
       return new Promise<Response>((resolve) => {
         resolveFetch = resolve;
       });

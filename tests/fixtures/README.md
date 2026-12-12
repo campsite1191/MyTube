@@ -8,7 +8,7 @@ changes fail in CI, not on the TV.
 | File | Source | Used by |
 | --- | --- | --- |
 | `tv-transport-renderers.json` | `/youtubei/v1/next` response, all `transportControlsRenderer` copies | `tests/features/transport-controls.test.ts` |
-| `tv-transport-dom.json` | Live DOM: transport-controls container children + `[idomkey="skipNext"]` ancestor chain + Next/Previous labelled buttons | reference for DOM-side removal work |
+| `tv-transport-dom.json` | Live DOM: transport-controls container children + `[idomkey="skipNext"]` ancestor chain + Next/Previous labelled buttons | historical evidence for why DOM-side Prev/Next removal was abandoned (keep-buttons decision, 2026-12-12); not consumed by tests |
 | `tv-search-lockups.json` | `/youtubei/v1/search` response lockups (fantasyAi channel first) | `tests/features/ai-slop.test.ts` |
 | `tv-browse-lockups.json` | `/youtubei/v1/browse` response lockups (home feed pool) | `tests/features/ai-slop.test.ts` |
 | `tv-browse-surface.json` | `tvSurfaceContentRenderer` from a browse response | `tests/transforms/innertube-response.test.ts` |

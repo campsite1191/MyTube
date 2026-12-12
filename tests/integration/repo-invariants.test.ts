@@ -227,6 +227,7 @@ describe('Repository, CI workflow & module invariants', () => {
     const retrySectionMatch = buildApkYml.match(/gh workflow run build_apk\.yml[\s\S]{0,400}/);
     assert.ok(retrySectionMatch, 'Expected Auto-Retry gh workflow run invocation in build_apk.yml');
     assert.match(retrySectionMatch[0], /-f\s+cobalt_sha=/, 'Auto-retry must pin cobalt_sha across retry attempts');
+    assert.match(retrySectionMatch[0], /-f\s+platform=/, 'Auto-retry must preserve the platform input across attempts');
 
     const patch01 = fs.readFileSync(path.join(ROOT_DIR, 'patches', '01-build-and-packaging.patch'), 'utf8');
     const hotswapYml = fs.readFileSync(path.join(workflowsDir, 'hotswap_js.yml'), 'utf8');
@@ -852,6 +853,26 @@ describe('Repository, CI workflow & module invariants', () => {
       fs.readFileSync(path.join(ROOT_DIR, 'mods', 'core', 'player-observer.ts'), 'utf8'),
       /export function observeVideo/,
       'player-observer must export observeVideo for ongoing bindings'
+    );
+  });
+  test('[M13] every runtime file stays under 500 code lines (blank and comment-only lines excluded)', () => {
+    const offenders: string[] = [];
+    for (const file of collectModTsFiles(path.join(ROOT_DIR, 'mods'))) {
+      const codeLines = fs
+        .readFileSync(file, 'utf8')
+        .split('\n')
+        .filter((line) => {
+          const trimmed = line.trim();
+          return trimmed !== '' && !trimmed.startsWith('//') && !trimmed.startsWith('/*') && !trimmed.startsWith('*');
+        }).length;
+      if (codeLines >= 500) {
+        offenders.push(`${path.relative(ROOT_DIR, file)} (${codeLines})`);
+      }
+    }
+    assert.deepEqual(
+      offenders,
+      [],
+      `Runtime files at or over the 500 code-line cap (split them like transport-controls was): ${offenders.join(', ')}`
     );
   });
 });
