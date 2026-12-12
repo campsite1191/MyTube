@@ -44,6 +44,9 @@ function removeSkipButtons(rootNode: ParentNode): number {
   return removed;
 }
 
+// TEMPORARY diagnostic counters (remove with the probe in transformTransportControls).
+const skipRemovalStats = { removals: 0, batches: 0 };
+
 /**
  * Injects the static transport-controls CSS and removes rendered native
  * prev/next buttons as Kabuki inserts them. Install-once and idempotent:
@@ -66,11 +69,9 @@ export const installTransportControlsStyles = createInstaller(
     if (typeof MutationObserver === 'undefined') return;
     const root = document.documentElement;
     if (!root) return;
-    // TEMPORARY diagnostic counters (remove with the probe below).
-    let removals = removeSkipButtons(document);
-    let mutationBatches = 0;
+    skipRemovalStats.removals += removeSkipButtons(document);
     const observer = new MutationObserver((records) => {
-      mutationBatches++;
+      skipRemovalStats.batches++;
       for (const record of records) {
         for (const node of record.addedNodes) {
           if (node.nodeType !== 1) continue;
@@ -78,35 +79,14 @@ export const installTransportControlsStyles = createInstaller(
           const key = el.getAttribute?.('idomkey');
           if (key === 'skipNext' || key === 'skipPrevious') {
             el.remove();
-            removals++;
+            skipRemovalStats.removals++;
           } else {
-            removals += removeSkipButtons(el);
+            skipRemovalStats.removals += removeSkipButtons(el);
           }
         }
       }
     });
     observer.observe(root, { childList: true, subtree: true });
-    // TEMPORARY diagnostic (remove once the surviving Next button's DOM
-    // shape is identified): the button still renders on TV despite payload
-    // deletion, CSS hide, and this observer — report what actually exists
-    // in the DOM, including inside shadow roots the observer cannot see.
-    setTimeout(() => {
-      if (typeof document === 'undefined') return;
-      const found = Array.from(document.querySelectorAll(SKIP_BUTTON_SELECTOR)).map((el) => ({
-        tag: el.tagName,
-        key: el.getAttribute('idomkey'),
-        display: getComputedStyle(el).display,
-      }));
-      const shadowHosts: string[] = [];
-      for (const el of Array.from(document.querySelectorAll('*')).slice(0, 500)) {
-        const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
-        if (sr?.querySelector(SKIP_BUTTON_SELECTOR)) {
-          shadowHosts.push(el.tagName);
-          if (shadowHosts.length >= 4) break;
-        }
-      }
-      diagReport('skipdom', { found, shadowHosts, removals, mutationBatches });
-    }, 1500);
     return () => observer.disconnect();
   },
   () => typeof document !== 'undefined'
@@ -221,6 +201,38 @@ export function extractPayloadVideoId(r: Record<string, unknown>): string | null
  */
 export function transformTransportControls(r: Record<string, unknown>): void {
   const renderers = getTransportControlsRenderers(r);
+
+  // TEMPORARY diagnostic (remove once the surviving Next button's DOM shape
+  // is identified): 2.5s after a watch payload, report whether skip
+  // buttons exist in the light DOM or inside shadow roots, plus observer
+  // removal counters — the button survives payload deletion + CSS hide +
+  // the MutationObserver on TV.
+  setTimeout(() => {
+    try {
+      if (typeof document === 'undefined') return;
+      const found = Array.from(document.querySelectorAll(SKIP_BUTTON_SELECTOR)).map((el) => ({
+        tag: el.tagName,
+        key: el.getAttribute('idomkey'),
+        display: getComputedStyle(el).display,
+      }));
+      const shadowHosts: string[] = [];
+      for (const el of Array.from(document.querySelectorAll('*')).slice(0, 500)) {
+        const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+        if (sr?.querySelector(SKIP_BUTTON_SELECTOR)) {
+          shadowHosts.push(el.tagName);
+          if (shadowHosts.length >= 4) break;
+        }
+      }
+      diagReport('skipdom', {
+        found,
+        shadowHosts,
+        removals: skipRemovalStats.removals,
+        batches: skipRemovalStats.batches,
+      });
+    } catch {
+      // Diagnostic must never break the observed transport.
+    }
+  }, 2500);
 
   if (renderers.length === 0) return;
 

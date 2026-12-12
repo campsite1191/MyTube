@@ -455,4 +455,50 @@ describe('transport-controls', () => {
       assert.doesNotMatch(serialized, /"SKIP_NEXT"|"SKIP_PREVIOUS"/);
     }
   });
+
+  test('temporary skipdom probe reports light/shadow skip buttons and survives a throwing document', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['document', 'fetch', 'getComputedStyle']);
+    const bodies: string[] = [];
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
+      bodies.push(init?.body ?? '');
+      return new Response('ok');
+    };
+    globals['getComputedStyle'] = () => ({ display: 'inline-block' });
+    const shadowHost = () => ({
+      tagName: 'YT-SHADOW-HOST',
+      shadowRoot: { querySelector: () => ({}) },
+      getAttribute: () => null,
+    });
+    const skipEl = {
+      tagName: 'YTLR-BUTTON-RENDERER',
+      getAttribute: (k: string) => (k === 'idomkey' ? 'skipNext' : null),
+    };
+    globals['document'] = {
+      querySelectorAll: (sel: string) =>
+        sel === '*' ? [shadowHost(), shadowHost(), shadowHost(), shadowHost(), { tagName: 'DIV' }] : [skipEl],
+    };
+
+    transformTransportControls({
+      transportControls: { transportControlsRenderer: { promotedActions: [] } },
+    });
+    const deadline = Date.now() + 4000;
+    while (!bodies.some((b) => b.includes('"skipdom"')) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    const probeBody = bodies.find((b) => b.includes('"skipdom"')) ?? '';
+    assert.match(probeBody, /"skipNext"/);
+    assert.match(probeBody, /"YT-SHADOW-HOST","YT-SHADOW-HOST","YT-SHADOW-HOST","YT-SHADOW-HOST"/);
+
+    // A document whose querySelectorAll throws must be swallowed by the probe.
+    globals['document'] = {
+      querySelectorAll: () => {
+        throw new Error('boom');
+      },
+    };
+    transformTransportControls({
+      transportControls: { transportControlsRenderer: { promotedActions: [] } },
+    });
+    await new Promise((r) => setTimeout(r, 2800));
+  });
 });
