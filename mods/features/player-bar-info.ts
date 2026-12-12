@@ -158,7 +158,6 @@ export const installPlayerBarInfo = createInstaller(
       let desiredRemaining: string | null = null;
       let desiredDuration: string | null = null;
       let lastRenderedElapsedRaw: string | null = null;
-      let lastRenderedDurKey: string | null = null;
       let boundVideo: HTMLVideoElement | null = null;
       let videoAbort: AbortController | null = null;
       let boundPlayer: YtPlayerElement | null = null;
@@ -250,7 +249,6 @@ export const installPlayerBarInfo = createInstaller(
           desiredRemaining = null;
           desiredDuration = null;
           lastRenderedElapsedRaw = null;
-          lastRenderedDurKey = null;
           if (elapsedTarget && !elapsedTarget.isCombinedDurationLabel) {
             const { target, marker } = resolveRemainingAttrTarget(elapsedTarget.el);
             writeRemainingAttribute(elapsedTarget.el, null);
@@ -318,7 +316,6 @@ export const installPlayerBarInfo = createInstaller(
           );
           if (nextDuration !== null) {
             desiredDuration = nextDuration;
-            lastRenderedDurKey = `${video.playbackRate}|${qualityLabel ?? ''}|${codecsLabel ?? ''}`;
             writeTarget(durTarget, nextDuration);
             updated = true;
           }
@@ -367,10 +364,6 @@ export const installPlayerBarInfo = createInstaller(
           const elapsedTarget = getElapsedTarget(bar);
           const durTarget = elapsedTarget?.isCombinedDurationLabel ? null : getDurationTarget(bar);
           const rawElapsed = elapsedTarget ? readTarget(elapsedTarget) : null;
-          const player = durTarget ? resolvePlayer() : null;
-          const qualityLabel = durTarget ? readActiveQualityLabel(player, video) : null;
-          const codecsLabel = durTarget ? getCodecsLabel(player, video, qualityLabel) : null;
-          const durKey = durTarget ? `${video.playbackRate}|${qualityLabel ?? ''}|${codecsLabel ?? ''}` : null;
           const elapsedReady =
             !elapsedTarget ||
             (rawElapsed === lastRenderedElapsedRaw &&
@@ -378,13 +371,19 @@ export const installPlayerBarInfo = createInstaller(
                 ? desiredElapsed !== null && rawElapsed === desiredElapsed
                 : desiredRemaining !== null &&
                   resolveRemainingAttrTarget(elapsedTarget.el).target.dataset?.['ttRemaining'] === desiredRemaining));
-          const durReady =
+          // Cheap ready-check first: if YouTube's bar text is still exactly
+          // what we rendered and no forced update is pending, skip without
+          // asking the player for quality/codec stats. External quality
+          // changes arrive via onPlaybackQualityChange, which sets the
+          // force flag (handled by the timer path), so skipping here cannot
+          // strand a stale label.
+          const durTextReady =
             !durTarget ||
-            (!pendingForceRender &&
-              durKey === lastRenderedDurKey &&
-              desiredDuration !== null &&
-              readTarget(durTarget) === desiredDuration);
-          if (elapsedReady && durReady) return;
+            (!pendingForceRender && desiredDuration !== null && readTarget(durTarget) === desiredDuration);
+          if (elapsedReady && durTextReady) return;
+          const player = durTarget ? resolvePlayer() : null;
+          const qualityLabel = durTarget ? readActiveQualityLabel(player, video) : null;
+          const codecsLabel = durTarget ? getCodecsLabel(player, video, qualityLabel) : null;
           if (render(bar, video, { qualityLabel, codecsLabel })) {
             pendingForceRender = false;
             lastAppliedSec = Math.floor(video.currentTime);
