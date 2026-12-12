@@ -173,7 +173,7 @@ describe(PATCH_NAME, () => {
     assert.equal(
       hasAddedLineContaining(
         netBuildGn,
-        'enable_multi_packets_per_call_quic_optimizations = is_cobalt && is_starboard && !is_android'
+        'enable_multi_packets_per_call_quic_optimizations = false'
       ),
       true
     );

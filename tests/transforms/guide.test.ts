@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { transformGuideResponse } from '../../mods/transforms/guide.ts';
@@ -102,6 +104,44 @@ describe('transformGuideResponse', () => {
     });
 
     assert.deepEqual(ids, ['search', 'FEtopics', 'FEsubscriptions', 'FElibrary', 'FEtopics_news', 'SETTINGS']);
+  });
+});
+
+describe('transformGuideResponse captured fixture', () => {
+  test('rebuilds a real captured guide payload (tv-guide.json)', () => {
+    // Real /guide response captured from youtube.com/tv over CDP (guest
+    // session; see tests/fixtures/README.md). Real shape notes the
+    // hand-modeled payloads missed: Settings lives in the footer section
+    // (not the first section), and Home carries browseId FEtopics.
+    const root = path.resolve(import.meta.dirname, '..', '..');
+    const fixture = JSON.parse(fs.readFileSync(path.join(root, 'tests', 'fixtures', 'tv-guide.json'), 'utf8')) as {
+      items: Array<{ guideSectionRenderer: { items: Array<Record<string, unknown>> } }>;
+      footer: { guideSectionRenderer: { items: Array<{ guideEntryRenderer: { icon?: { iconType?: string } } }> } };
+    };
+    const result = transformGuideResponse(JSON.parse(JSON.stringify(fixture))) as typeof fixture;
+    const sectionItems = result.items[0]?.guideSectionRenderer.items ?? [];
+    const ids = sectionItems.map((entry) => {
+      const renderer = entry['guideEntryRenderer'] as
+        | {
+            navigationEndpoint?: {
+              browseEndpoint?: { browseId?: string };
+              searchEndpoint?: unknown;
+              applicationSettingsEndpoint?: unknown;
+              reelWatchEndpoint?: unknown;
+            };
+            icon?: { iconType?: string };
+          }
+        | undefined;
+      const ep = renderer?.navigationEndpoint;
+      if (ep?.applicationSettingsEndpoint || renderer?.icon?.iconType === 'SETTINGS') return 'SETTINGS';
+      if (ep?.browseEndpoint?.browseId) return ep.browseEndpoint.browseId;
+      if (ep?.searchEndpoint) return 'search';
+      if (ep?.reelWatchEndpoint) return 'FEshorts';
+      return renderer?.icon?.iconType ?? '';
+    });
+    assert.deepEqual(ids, ['search', 'FEtopics', 'FEsubscriptions', 'FElibrary', 'FEtopics_news']);
+    // Footer (Settings) is outside r.items and survives untouched.
+    assert.equal(result.footer.guideSectionRenderer.items[0]?.guideEntryRenderer?.icon?.iconType, 'SETTINGS');
   });
 });
 

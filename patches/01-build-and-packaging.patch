@@ -222,17 +222,20 @@ index f098770..dc2c0bd 100644
 diff --git a/net/BUILD.gn b/net/BUILD.gn
 --- a/net/BUILD.gn
 +++ b/net/BUILD.gn
-@@ -87,7 +87,11 @@
+@@ -87,7 +87,14 @@
  # The multi-packet per call QUIC optimizations rely on system calls like
  # recvmsg(), which are specific to the Linux kernel. Restrict the feature to
  # Starboard (assuming it corresponds to something running a Linux kernel
  # underneath) and Android (which does have a Linux kernel running underndeath).
 -enable_multi_packets_per_call_quic_optimizations = is_cobalt && (is_starboard || is_android)
-+# Exclude Android explicitly (even where is_starboard is set for Cobalt
-+# Android): recvmmsg() is denied (EACCES) to sideloaded 3P apps by the
-+# app seccomp policy on Android 12, which kills every QUIC attempt; the
-+# classic recvmsg path works. Starboard keeps the multi-packet path.
-+enable_multi_packets_per_call_quic_optimizations = is_cobalt && is_starboard && !is_android
++# Force off unconditionally in MyTube builds (Android-only): recvmmsg() is
++# denied (EACCES) to sideloaded 3P apps by the app seccomp policy on
++# Android 12, which kills every QUIC attempt; the classic recvmsg path
++# works. (A platform expression is unreliable here: is_android is not
++# defined in net/BUILD.gn's scope on this toolchain, so
++# `is_cobalt && is_starboard && !is_android` still evaluated true —
++# caught by the build's effective-GN-args assertion.)
++enable_multi_packets_per_call_quic_optimizations = false
  
  config("net_test_config") {
 diff --git a/cobalt/build/configs/android-arm64/args.gn b/cobalt/build/configs/android-arm64/args.gn

@@ -13,6 +13,7 @@ changes fail in CI, not on the TV.
 | `tv-browse-lockups.json` | `/youtubei/v1/browse` response lockups (home feed pool) | `tests/features/ai-slop.test.ts` |
 | `tv-browse-surface.json` | `tvSurfaceContentRenderer` from a browse response | `tests/transforms/innertube-response.test.ts` |
 | `tv-player-formats.json` | Reduced `adaptiveFormats` (ranking fields only) from desktop watch `ytInitialPlayerResponse` | `tests/transforms/innertube-player.test.ts` |
+| `tv-guide.json` | `/youtubei/v1/guide` response from youtube.com/tv (guest session), tracking params stripped | `tests/transforms/guide.test.ts` |
 | `android-manifest.bin` | pre-existing manifest fixture | `tests/scripts/set-apk-version.test.ts` |
 
 ## Refreshing
@@ -27,8 +28,9 @@ for the transport capture is sufficient for transport shapes.
 Pending captures:
 - `playerOverlayRenderer` with `timelyActionRenderers` — desktop SABR
   watch payloads don't carry it; needs a Cobalt TV-side capture.
-- Guide payload (`guideRenderer`) — desktop `/guide` response is not
-  JSON-addressable the same way; TV-side capture preferred.
+- Guide payload (`guideRenderer`) — captured (`tv-guide.json`, guest
+  session). Signed-in guides (channel rows with thumbnails) not yet
+  captured.
 - Cobalt player response (`streamingData` formats for SbPlayer) —
   desktop leanback uses SABR/binary; TV-side capture preferred.
   (`tv-player-formats.json` covers the desktop payload's field shapes —
