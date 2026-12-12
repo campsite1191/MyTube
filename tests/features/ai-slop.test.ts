@@ -1173,13 +1173,13 @@ describe('identity fetch for identity-less tiles', () => {
     await seedLists(CHANNEL_ID);
     globals['window'] = fakeYtcfgWindow();
     let playerFetches = 0;
-    let resolveFirst: ((response: Response) => void) | null = null;
+    const firstFetch: { resolve: ((response: Response) => void) | null } = { resolve: null };
     globals['fetch'] = async (input: unknown) => {
       if (String(input).includes('/youtubei/v1/player')) {
         playerFetches++;
         if (playerFetches === 1) {
           return new Promise<Response>((resolve) => {
-            resolveFirst = resolve;
+            firstFetch.resolve = resolve;
           });
         }
         return new Response(playerBody(CHANNEL_ID), { status: 200 });
@@ -1192,7 +1192,7 @@ describe('identity fetch for identity-less tiles', () => {
     // Reseed (same UC list) bumps the generation: the stale fetch must not cache.
     resetAiSlopListsForTests();
     await seedLists(CHANNEL_ID);
-    resolveFirst?.(new Response(playerBody(CHANNEL_ID), { status: 200 }));
+    firstFetch.resolve?.(new Response(playerBody(CHANNEL_ID), { status: 200 }));
     await new Promise((r) => setTimeout(r, 20));
 
     const overlays: Array<Record<string, unknown>> = [];

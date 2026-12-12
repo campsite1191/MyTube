@@ -503,12 +503,12 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
   const videoId = validVideoIdOf(target);
   if (!severity) {
     for (const channelId of identity.channelIds) {
-      severity = fetchedSeverityByKey.get(`c:${channelId}`);
+      severity = fetchedSeverityByKey.get(`c:${channelId}`) ?? null;
       if (severity) break;
     }
   }
   if (!severity && videoId) {
-    severity = fetchedSeverityByKey.get(`v:${videoId}`);
+    severity = fetchedSeverityByKey.get(`v:${videoId}`) ?? null;
   }
 
   const tile = isRecord(target['tileRenderer']) ? target['tileRenderer'] : null;
