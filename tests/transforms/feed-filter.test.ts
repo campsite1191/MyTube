@@ -120,6 +120,51 @@ describe('paid offers and deep badge scanning', () => {
     assert.equal(shouldHideFeedItem(promoLockup), false);
   });
 
+  test('does not walk badge or paid-offer subtrees for shelf containers', () => {
+    let badgeChildReads = 0;
+    let paidReads = 0;
+    const makeBadgeNode = (): Record<string, unknown> => {
+      const node: Record<string, unknown> = {};
+      Object.defineProperty(node, 'metadataBadgeRenderer', {
+        enumerable: true,
+        get() {
+          badgeChildReads++;
+          return { style: 'BADGE_STYLE_TYPE_MEMBERS_ONLY', label: 'Members only' };
+        },
+      });
+      return node;
+    };
+    const makeShelf = (): Record<string, unknown> => {
+      const onTap: Record<string, unknown> = {};
+      Object.defineProperty(onTap, 'ypcGetOffersEndpoint', {
+        enumerable: true,
+        get() {
+          paidReads++;
+          return {};
+        },
+      });
+      return {
+        shelfRenderer: {
+          title: { simpleText: 'My shelf' },
+          content: { horizontalListRenderer: { items: [{ tileRenderer: { badges: [makeBadgeNode()] } }] } },
+        },
+        lockupViewModel: { rendererContext: { commandContext: { onTap } } },
+      };
+    };
+
+    // Shelf verdict ignores badge/paid signals, so neither subtree is read.
+    assert.equal(shouldHideFeedItem(makeShelf() as FeedItem), false);
+    assert.equal(badgeChildReads, 0);
+    assert.equal(paidReads, 0);
+
+    // Control: the same badge subtree on a non-shelf item IS read and hides it.
+    const nonShelf: FeedItem = {
+      tileRenderer: { contentId: 'm1', header: { tileHeaderRenderer: { badges: [makeBadgeNode()] } } },
+    } as FeedItem;
+    assert.equal(shouldHideFeedItem(nonShelf), true);
+    assert.ok(badgeChildReads > 0);
+  });
+
   test('does not hide an entire shelf container because of nested child badges', () => {
     const shelf: FeedItem = {
       shelfRenderer: {

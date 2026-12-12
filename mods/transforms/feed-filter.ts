@@ -180,23 +180,28 @@ interface FeedItemSignals {
  * reused, not re-implemented, so the exported predicates below stay thin
  * wrappers over this one walk. A subtree reached by two paths is visited
  * twice at most; all signals are booleans, so the extra visit is idempotent.
+ * Callers that cannot use a signal pass `{ badge: false }` / `{ paid: false }`
+ * to skip that hunt entirely (shelf containers only need survey/title).
  */
-function collectFeedItemSignals(target: FeedItem): FeedItemSignals {
+function collectFeedItemSignals(target: FeedItem, options: { badge?: boolean; paid?: boolean } = {}): FeedItemSignals {
   const signals: FeedItemSignals = { survey: false, hiddenShelf: false, paidOffer: false, blockedBadge: false };
   // Direct media cards are never hidden shelves, so the shelf-title signal
   // is gated on the target shape, as isHiddenShelf did.
   const isMediaCard = isDirectMediaCard(target);
 
   // Paid offer: direct path checks, exactly as hasPaidOfferEndpoint did.
-  if (target.tileRenderer?.onSelectCommand?.ypcGetOffersEndpoint) {
-    signals.paidOffer = true;
-  }
-  const onTap: unknown = target.lockupViewModel?.rendererContext?.commandContext?.onTap;
-  if (
-    isRecord(onTap) &&
-    (onTap['ypcGetOffersEndpoint'] || walkCommands(onTap, (cmd) => Boolean(cmd['ypcGetOffersEndpoint'])))
-  ) {
-    signals.paidOffer = true;
+  // Skipped when the caller cannot use the result (shelf containers).
+  if (options.paid ?? true) {
+    if (target.tileRenderer?.onSelectCommand?.ypcGetOffersEndpoint) {
+      signals.paidOffer = true;
+    }
+    const onTap: unknown = target.lockupViewModel?.rendererContext?.commandContext?.onTap;
+    if (
+      isRecord(onTap) &&
+      (onTap['ypcGetOffersEndpoint'] || walkCommands(onTap, (cmd) => Boolean(cmd['ypcGetOffersEndpoint'])))
+    ) {
+      signals.paidOffer = true;
+    }
   }
 
   const visit = (
@@ -301,7 +306,7 @@ function collectFeedItemSignals(target: FeedItem): FeedItemSignals {
     }
   };
 
-  visit(target, 0, false, true, true);
+  visit(target, 0, false, true, options.badge ?? true);
   return signals;
 }
 
@@ -431,11 +436,14 @@ export function shouldHideFeedItem(item: FeedItem | null | undefined): boolean {
     // direct reads, and it keeps mix cards out of the expensive signal scan.
     if (isMixItem(target)) return true;
 
-    const signals = collectFeedItemSignals(target);
-
     // A shelf container is never hidden wholesale for one bad badge — its
-    // entries are filtered individually by the shelf processing instead.
-    if (isShelfContainer(target)) {
+    // entries are filtered individually by the shelf processing instead —
+    // so its verdict only needs the survey/title signals. Skip the badge
+    // hunt and paid-offer checks entirely for shelves.
+    const shelfContainer = isShelfContainer(target);
+    const signals = collectFeedItemSignals(target, shelfContainer ? { badge: false, paid: false } : undefined);
+
+    if (shelfContainer) {
       return signals.survey || signals.hiddenShelf;
     }
 

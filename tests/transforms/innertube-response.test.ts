@@ -221,14 +221,16 @@ describe('innertube-response synchronous transforms', () => {
 
     // Thumbnail reads succeed through the filter stage, then throw during
     // the per-item thumbnail upgrade (the identity walk skips thumbnail
-    // keys, so only the enrichment pass trips on it).
+    // keys, so only the enrichment pass trips on it). The counter threshold
+    // counts reads from the filter stage onward; shelf containers no longer
+    // descend into items with the badge walk, so fewer reads precede it.
     let thumbReads = 0;
     const badItem = makeItem('bbbb12345');
     const realThumb = { thumbnails: [{ url: 'https://i.ytimg.com/vi/bbbb12345/hqdefault.jpg', width: 480 }] };
     Object.defineProperty(badItem.tileRenderer.header.tileHeaderRenderer, 'thumbnail', {
       get() {
         thumbReads++;
-        if (thumbReads >= 4) throw new Error('thumb getter boom');
+        if (thumbReads >= 2) throw new Error('thumb getter boom');
         return realThumb;
       },
     });
