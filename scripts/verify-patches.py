@@ -182,6 +182,10 @@ def verify_patches(cobalt_ref: str) -> None:
         require("toolchain_supports_rust_thin_lto = false" in args_gn, 'expected: "toolchain_supports_rust_thin_lto = false" in args_gn')
         require("default_min_sdk_version = 31" in args_gn, 'expected: "default_min_sdk_version = 31" in args_gn')
         require("android_ndk_api_level = 29" in args_gn, 'expected: "android_ndk_api_level = 29" in args_gn')
+        require(
+            "enable_multi_packets_per_call_quic_optimizations = false" in args_gn,
+            'expected: "enable_multi_packets_per_call_quic_optimizations = false" in args_gn (args.gn overrides the net/BUILD.gn default)',
+        )
         require("hisense" not in args_gn.lower(), 'expected: "hisense" not in args_gn.lower()')
         require("tv cpu" not in args_gn.lower(), 'expected: "tv cpu" not in args_gn.lower()')
 
@@ -191,6 +195,10 @@ def verify_patches(cobalt_ref: str) -> None:
         require("default_min_sdk_version = 31" in args64_gn, 'expected: "default_min_sdk_version = 31" in args64_gn')
         require('default_target_sdk_version = "31"' in args64_gn, 'expected: \'default_target_sdk_version = "31"\' in args64_gn')
         require("android_ndk_api_level = 29" in args64_gn, 'expected: "android_ndk_api_level = 29" in args64_gn')
+        require(
+            "enable_multi_packets_per_call_quic_optimizations = false" in args64_gn,
+            'expected: "enable_multi_packets_per_call_quic_optimizations = false" in args64_gn',
+        )
         require("hisense" not in args64_gn.lower(), 'expected: "hisense" not in args64_gn.lower()')
 
         common_gn = read_text(tmpdir, "cobalt/build/configs/common.gn")

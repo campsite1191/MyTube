@@ -68,6 +68,7 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(argsGn, 'default_min_sdk_version = 31'), true);
     assert.equal(hasAddedLineContaining(argsGn, 'default_target_sdk_version = "31"'), true);
     assert.equal(hasAddedLineContaining(argsGn, 'android_ndk_api_level = 29'), true);
+    assert.equal(hasAddedLineContaining(argsGn, 'enable_multi_packets_per_call_quic_optimizations = false'), true);
   });
 
   test('[CP-01-05b] mirrors the SDK 31 / sysroot 29 floor for android-arm64 (emulator + 64-bit TVs)', () => {
@@ -75,6 +76,7 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(args64, 'default_min_sdk_version = 31'), true);
     assert.equal(hasAddedLineContaining(args64, 'default_target_sdk_version = "31"'), true);
     assert.equal(hasAddedLineContaining(args64, 'android_ndk_api_level = 29'), true);
+    assert.equal(hasAddedLineContaining(args64, 'enable_multi_packets_per_call_quic_optimizations = false'), true);
     assert.equal(
       args64.added.some((line) => /\btv\b/i.test(line)),
       false,

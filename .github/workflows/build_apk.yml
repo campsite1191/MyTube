@@ -431,7 +431,7 @@ jobs:
           ARGS=$(gn args "${OUT_DIR}" --list)
           assert_arg() {
             if ! grep -Eq "^$1 = $2$" <<<"${ARGS}"; then
-              echo "::error::expected effective GN arg $1 = $2"
+              echo "::error::expected effective GN arg $1 = $2; actual: $(grep -E "^$1 = " <<<"${ARGS}" || echo '(not set)')"
               exit 1
             fi
           }
