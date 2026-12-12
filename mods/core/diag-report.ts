@@ -72,7 +72,7 @@ export function diagReport(kind: string, data: unknown): void {
 
 const CAPTURE_LINE_CHARS = 110;
 const CAPTURE_LINES_PER_CHUNK = 10;
-const CAPTURE_ROTATE_MS = 3500;
+const CAPTURE_ROTATE_MS = 6000;
 
 interface ActiveCapture {
   kind: string;
