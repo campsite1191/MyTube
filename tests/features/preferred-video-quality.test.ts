@@ -385,14 +385,39 @@ describe('seedPreferredAudioStorage', () => {
 });
 
 describe('applyPreferredQualityToPlayer', () => {
-  test('applies selected quality range, skips redundant switches, and catches player exceptions cleanly', () => {
+  test('applies selected quality range, pins at target only before playback starts, and catches player exceptions cleanly', () => {
     const { player, appliedRanges } = createMockMedia();
     assert.equal(applyPreferredQualityToPlayer(player), true);
     assert.deepEqual(appliedRanges, [['hd2160', 'hd2160']]);
 
-    // Second call sees currentQuality === 'hd2160' and skips setPlaybackQualityRange.
+    // Second call sees currentQuality === 'hd2160' with unknown playback
+    // state and skips setPlaybackQualityRange.
     assert.equal(applyPreferredQualityToPlayer(player), true);
     assert.deepEqual(appliedRanges, [['hd2160', 'hd2160']]);
+
+    // Already at target while still buffering (will play, not yet playing):
+    // pin anyway so later ABR drift cannot move away from the target.
+    const bufferingMock = createMockMedia({
+      currentQuality: 'hd2160',
+      playerState: { isOrWillBePlaying: true, isPlaying: false },
+    });
+    assert.equal(applyPreferredQualityToPlayer(bufferingMock.player), true);
+    assert.deepEqual(bufferingMock.appliedRanges, [['hd2160', 'hd2160']]);
+
+    // Already at target and actually playing: skip the redundant range set,
+    // which would reload the MSE source and seek to 0.
+    const playingMock = createMockMedia({
+      currentQuality: 'hd2160',
+      playerState: { isOrWillBePlaying: true, isPlaying: true },
+    });
+    assert.equal(applyPreferredQualityToPlayer(playingMock.player), true);
+    assert.deepEqual(playingMock.appliedRanges, []);
+
+    // No state getter at all: treated as unknown state, skip like before.
+    const noStateMock = createMockMedia({ currentQuality: 'hd2160' });
+    delete noStateMock.player.getPlayerStateObject;
+    assert.equal(applyPreferredQualityToPlayer(noStateMock.player), true);
+    assert.deepEqual(noStateMock.appliedRanges, []);
 
     const throwingMock = createMockMedia({ throwOnSet: true });
     assert.equal(applyPreferredQualityToPlayer(throwingMock.player), false);
@@ -552,6 +577,67 @@ describe('attachPreferredQualityController', () => {
     delete noStatePlayer.getPlayerStateObject;
     assert.doesNotThrow(() => attachPreferredQualityController(noStatePlayer));
     assert.deepEqual(noStateMock.appliedRanges, []);
+
+    // A quality entry whose getter throws during the initial synchronous
+    // check: attach's catch logs it, the finally still arms the listener,
+    // and a later healthy state change locks.
+    const mock3 = createMockMedia({ playerState: { isPlaying: true } });
+    let badEntry = true;
+    const badEntryPlayer: QualityControllablePlayer = {
+      ...mock3.player,
+      getAvailableQualityData: () => {
+        if (!badEntry) {
+          return [
+            { quality: 'hd2160', qualityLabel: '2160p' },
+            { quality: 'hd1080', qualityLabel: '1080p' },
+          ];
+        }
+        return [
+          {
+            get quality() {
+              throw new Error('entry rebuilding');
+            },
+            qualityLabel: '2160p',
+          },
+        ] as unknown as YtQualityData[];
+      },
+    };
+    assert.doesNotThrow(() => attachPreferredQualityController(badEntryPlayer));
+    assert.equal(mock3.playerListenerCount(), 1);
+    badEntry = false;
+    mock3.setState({ isPlaying: true });
+    assert.deepEqual(mock3.appliedRanges, [['hd2160', 'hd2160']]);
+  });
+
+  test('getAvailableQualityData throwing on a later state change stays armed and does not escape the handler', () => {
+    const mock = createMockMedia({ playerState: { isOrWillBePlaying: false, isPlaying: false } });
+    let failMode: 'throw' | 'null' | null = null;
+    const player: QualityControllablePlayer = {
+      ...mock.player,
+      getAvailableQualityData: () => {
+        if (failMode === 'throw') throw new Error('player rebuilding');
+        if (failMode === 'null') return null;
+        return mock.player.getAvailableQualityData?.();
+      },
+    };
+    const controller = attachPreferredQualityController(player);
+    assert.equal(mock.playerListenerCount(), 1);
+
+    failMode = 'throw';
+    assert.doesNotThrow(() => mock.setState({ isPlaying: true }));
+    assert.deepEqual(mock.appliedRanges, []);
+    assert.equal(mock.playerListenerCount(), 1);
+
+    // A null (not just throwing) quality list also stays armed.
+    failMode = 'null';
+    assert.doesNotThrow(() => mock.setState({ isPlaying: true }));
+    assert.deepEqual(mock.appliedRanges, []);
+    assert.equal(mock.playerListenerCount(), 1);
+
+    failMode = null;
+    mock.setState({ isPlaying: true });
+    assert.deepEqual(mock.appliedRanges, [['hd2160', 'hd2160']]);
+    controller.dispose();
   });
 
   test('disposes listener cleanly when Watch session AbortSignal aborts before lock', () => {

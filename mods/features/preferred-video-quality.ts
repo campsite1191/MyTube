@@ -200,8 +200,11 @@ export function selectPlaybackQuality(availableQualities: readonly YtQualityData
 /**
  * Locks the player to the selected quality via `setPlaybackQualityRange(min, max)` with
  * min == max. Returns false when the player can't be ranged or the call throws; true
- * also when the target is already active (skipping the call avoids YouTube's unconditional
- * MSE reload on a redundant range set).
+ * also when the target is already active and playback has started (skipping the call
+ * avoids YouTube's unconditional MSE reload/seek-to-0 on a redundant range set). When
+ * the target is already active but playback is still buffering (will play, not yet
+ * playing), the range is applied anyway: the reload is harmless before the first
+ * frame, and the pin stops later ABR drift.
  */
 export function applyPreferredQualityToPlayer(
   player: QualityControllablePlayer,
@@ -211,9 +214,14 @@ export function applyPreferredQualityToPlayer(
 
   try {
     const targetQuality = selectPlaybackQuality(availableQualities ?? player.getAvailableQualityData?.());
-    // Skipping setPlaybackQualityRange when already active avoids YouTube's unconditional MSE reload.
     if (player.getPlaybackQuality?.() === targetQuality) {
-      return true;
+      const state = player.getPlayerStateObject?.();
+      // Already at target: only pin during the buffering window (will play,
+      // not yet playing). Unknown/paused state keeps the old skip, and once
+      // actually playing the redundant range set would reload and seek to 0.
+      if (!state?.isOrWillBePlaying || state?.isPlaying) {
+        return true;
+      }
     }
     player.setPlaybackQualityRange(targetQuality, targetQuality);
     return true;
@@ -276,7 +284,8 @@ export function attachPreferredQualityController(
     // selector would fall back to a blind hd2160); stay armed and retry.
     if (!player.getAvailableQualityData) return;
 
-    const availableQualities = player.getAvailableQualityData();
+    const availableQualities = safePlayerCall(player.getAvailableQualityData);
+    if (availableQualities === undefined) return;
     const concreteQualities = (availableQualities ?? []).filter(
       (entry) => Boolean(entry?.quality) && parseResolutionHeight(entry.qualityLabel) > 0
     );
