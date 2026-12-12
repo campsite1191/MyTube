@@ -188,14 +188,20 @@ function processShelvesSync(shelves: FeedItem[], shouldAddPreviews = true): void
   // The shelf is swapped for an ad-slot placeholder so the filter below removes it.
   let skipNextShelf = false;
   for (let i = 0; i < shelves.length; i++) {
-    const entry = shelves[i];
-    if (!isRecord(entry)) continue;
-    if (skipNextShelf && isUntitledShelfRenderer(entry)) {
+    try {
+      const entry = shelves[i];
+      if (!isRecord(entry)) continue;
+      if (skipNextShelf && isUntitledShelfRenderer(entry)) {
+        skipNextShelf = false;
+        shelves[i] = { adSlotRenderer: {} };
+        continue;
+      }
+      skipNextShelf = isStandaloneHiddenHeader(entry);
+    } catch (error) {
+      // One poison entry must not abort shelf processing for the rest.
       skipNextShelf = false;
-      shelves[i] = { adSlotRenderer: {} };
-      continue;
+      console.error('[InnertubeResponse] Shelf header check failed:', error);
     }
-    skipNextShelf = isStandaloneHiddenHeader(entry);
   }
 
   filterShelvesInPlaceSync(shelves);
@@ -205,27 +211,33 @@ function processShelvesSync(shelves: FeedItem[], shouldAddPreviews = true): void
 
   for (const entry of shelves) {
     if (!isRecord(entry)) continue;
-    const itemCountBefore = countRowItems(entry);
+    try {
+      const itemCountBefore = countRowItems(entry);
 
-    if (entry.shelfRenderer || entry['itemSectionRenderer'] || entry['richSectionRenderer']) {
-      processContentNodeSync(entry, shouldAddPreviews);
-    } else if (entry['sectionListRenderer'] || entry['richGridRenderer']) {
-      processBrowseContentSync(entry, shouldAddPreviews);
-    } else if (ITEM_LIST_KEYS.some((k) => entry[k])) {
-      processContentNodeSync(entry, shouldAddPreviews);
-    } else if (
-      entry.tileRenderer ||
-      entry.lockupViewModel ||
-      entry.shortsLockupViewModel ||
-      entry.richItemRenderer?.content
-    ) {
-      directItems.push((entry.richItemRenderer?.content ?? entry) as FeedItem);
-    }
+      if (entry.shelfRenderer || entry['itemSectionRenderer'] || entry['richSectionRenderer']) {
+        processContentNodeSync(entry, shouldAddPreviews);
+      } else if (entry['sectionListRenderer'] || entry['richGridRenderer']) {
+        processBrowseContentSync(entry, shouldAddPreviews);
+      } else if (ITEM_LIST_KEYS.some((k) => entry[k])) {
+        processContentNodeSync(entry, shouldAddPreviews);
+      } else if (
+        entry.tileRenderer ||
+        entry.lockupViewModel ||
+        entry.shortsLockupViewModel ||
+        entry.richItemRenderer?.content
+      ) {
+        directItems.push((entry.richItemRenderer?.content ?? entry) as FeedItem);
+      }
 
-    // A row whose entries were all filtered out would stay as a blank strip
-    // the D-pad can land on: the row is dropped with its last entry.
-    if (itemCountBefore > 0 && countRowItems(entry) === 0) {
-      emptiedRows.add(entry);
+      // A row whose entries were all filtered out would stay as a blank strip
+      // the D-pad can land on: the row is dropped with its last entry.
+      if (itemCountBefore > 0 && countRowItems(entry) === 0) {
+        emptiedRows.add(entry);
+      }
+    } catch (error) {
+      // Keep the entry as-is: a throwing getter must not abort processing
+      // for later entries, nor count this row as emptied.
+      console.error('[InnertubeResponse] Shelf entry processing failed:', error);
     }
   }
 

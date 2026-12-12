@@ -1180,3 +1180,66 @@ describe('innertube-response synchronous transforms', () => {
     assert.doesNotMatch(JSON.stringify(payload), /"adSlotRenderer"/);
   });
 });
+
+describe('innertube-response poison shelf entries', () => {
+  test('a shelf entry whose fields throw is kept as-is and later shelves still process', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'document']);
+    globals['window'] = { location: { hash: '#/', search: '' } };
+
+    const poison: Record<string, unknown> = {};
+    Object.defineProperty(poison, 'shelfRenderer', {
+      enumerable: true,
+      get() {
+        throw new Error('poison');
+      },
+    });
+    const goodItems: unknown[] = [
+      { adSlotRenderer: {} },
+      {
+        tileRenderer: {
+          contentId: 'good1',
+          onSelectCommand: { watchEndpoint: { videoId: 'good1' } },
+          metadata: { tileMetadataRenderer: { title: { simpleText: 't' } } },
+        },
+      },
+    ];
+    const payload = {
+      contents: {
+        tvBrowseRenderer: {
+          content: {
+            tvSurfaceContentRenderer: {
+              content: {
+                sectionListRenderer: {
+                  contents: [
+                    // Standalone hidden header first, so the header pass reads
+                    // the poison entry next (untitled-shelf check).
+                    {
+                      shelfHeaderRenderer: {},
+                      shelfRenderer: { title: { runs: [{ text: 'Top channels you watch' }] } },
+                    },
+                    poison,
+                    { shelfRenderer: { content: { horizontalListRenderer: { items: goodItems } } } },
+                  ],
+                },
+              },
+            },
+          },
+        },
+      },
+    };
+
+    assert.doesNotThrow(() => transformInnertubeResponseSync(payload));
+    const contents = payload.contents.tvBrowseRenderer.content.tvSurfaceContentRenderer.content.sectionListRenderer
+      .contents as Array<Record<string, unknown>>;
+    // Poison entry retained (not dropped as emptied); the good shelf behind
+    // it was still filtered (ad removed).
+    assert.equal(contents.length, 2);
+    assert.strictEqual(contents[0], poison);
+    const goodShelf = contents[1];
+    assert.ok(goodShelf);
+    const goodShelfItems = (goodShelf['shelfRenderer'] as { content: { horizontalListRenderer: { items: unknown[] } } })
+      .content.horizontalListRenderer.items;
+    assert.equal(goodShelfItems.length, 1);
+  });
+});

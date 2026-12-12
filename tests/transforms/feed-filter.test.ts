@@ -29,6 +29,26 @@ describe('ads, sign-in nudges, and surveys', () => {
     assert.equal(shouldHideFeedItem(wrappedNudge), true);
   });
 
+  test('keeps items whose fields throw instead of aborting the list', () => {
+    const poison: Record<string, unknown> = { tileRenderer: { contentId: 'poison' } };
+    Object.defineProperty(poison, 'metadata', {
+      enumerable: true,
+      get() {
+        throw new Error('poison');
+      },
+    });
+    assert.equal(shouldHideFeedItem(poison as FeedItem), false);
+
+    const filtered = filterFeedItemsSync([
+      { adSlotRenderer: {} } as FeedItem,
+      poison as FeedItem,
+      { tileRenderer: { contentId: 'ok' } } as FeedItem,
+    ]);
+    assert.equal(filtered.length, 2);
+    assert.strictEqual(filtered[0], poison as FeedItem);
+    assert.equal((filtered[1] as unknown as { tileRenderer: { contentId: string } }).tileRenderer.contentId, 'ok');
+  });
+
   test('detects survey renderers, prompt titles, and keeps ordinary items', () => {
     assert.equal(isSurveyItem({ surveyRenderer: {} }), true);
     assert.equal(isSurveyItem({ SURVEYRENDERER: {} }), true);

@@ -365,6 +365,42 @@ describe('severity matching', () => {
     });
   });
 
+  test('a throwing getter on one item does not abort badging the rest of the batch', async () => {
+    await seedLists(CHANNEL_ID);
+    const overlays: Array<Record<string, unknown>> = [];
+    const good: FeedItem = {
+      lockupViewModel: {
+        contentId: 'vid000000099',
+        contentImage: { thumbnailViewModel: { overlays } },
+        metadata: {
+          lockupMetadataViewModel: {
+            metadata: {
+              contentMetadataViewModel: {
+                metadataRows: [{ metadataParts: [{ text: { content: 'channel' } }] }],
+              },
+            },
+          },
+        },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: CHANNEL_ID } } } },
+        },
+      },
+    } as unknown as FeedItem;
+
+    const poison = {
+      lockupViewModel: { contentType: 'LOCKUP_CONTENT_TYPE_CHANNEL', contentId: 'poisonchan' },
+    } as unknown as FeedItem;
+    Object.defineProperty(poison, 'poison', {
+      enumerable: true,
+      get() {
+        throw new Error('poison');
+      },
+    });
+
+    assert.doesNotThrow(() => applyAiSlopBadgesToItems([poison, good]));
+    assert.equal(overlays.length, 1);
+  });
+
   test('badges lockups with the bottom-overlay pill only, leaving metadata untouched', async () => {
     const overlays: Array<Record<string, unknown>> = [];
     const parts: Array<Record<string, unknown>> = [{ text: { content: 'channel' } }];

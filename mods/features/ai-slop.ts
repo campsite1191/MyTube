@@ -309,6 +309,15 @@ export function resetAiSlopListsForTests(): void {
 /** Items already badged, so a re-processed object never gets duplicate badges. */
 let markedItems = new WeakMap<object, AiSlopSeverity>();
 
+let badgeFailureLogged = false;
+
+/** A throwing getter on one item must not abort badging for the rest of the batch. */
+function warnBadgeFailure(error: unknown): void {
+  if (badgeFailureLogged) return;
+  badgeFailureLogged = true;
+  console.error('[AiSlop] Badge pass failed for an item (further failures suppressed):', error);
+}
+
 /**
  * Severities learned from per-video metadata fetches for identity-less tiles,
  * keyed by video id. Bounded by markIdentityAttempted's cap clear (every
@@ -530,15 +539,25 @@ export function applyAiSlopBadgesToItems(items: FeedItem[]): void {
   if (!Array.isArray(items)) return;
   // First pass: channel lockups teach id↔handle pairs, so UC-only video
   // tiles later in the same batch can match regardless of payload order.
+  // Both passes isolate per item: a throwing getter on one item (the
+  // identity walk reads arbitrary keys) skips only that item.
   for (const item of items) {
-    const target = unwrapFeedItem(item);
-    const lockup = isRecord(target?.['lockupViewModel']) ? target['lockupViewModel'] : null;
-    const contentType = lockup?.['contentType'];
-    if (typeof contentType === 'string' && contentType.includes('CHANNEL')) {
-      extractChannelIdentity(item);
+    try {
+      const target = unwrapFeedItem(item);
+      const lockup = isRecord(target?.['lockupViewModel']) ? target['lockupViewModel'] : null;
+      const contentType = lockup?.['contentType'];
+      if (typeof contentType === 'string' && contentType.includes('CHANNEL')) {
+        extractChannelIdentity(item);
+      }
+    } catch (error) {
+      warnBadgeFailure(error);
     }
   }
   for (const item of items) {
-    applyAiSlopBadge(item);
+    try {
+      applyAiSlopBadge(item);
+    } catch (error) {
+      warnBadgeFailure(error);
+    }
   }
 }

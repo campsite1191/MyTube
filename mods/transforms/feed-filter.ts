@@ -13,6 +13,15 @@ import { compactInPlace, isDirectMediaCard, unwrapFeedItem } from '../utils/feed
 import { readFormattedText, walkCommands } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
+let feedFilterFailureLogged = false;
+
+/** A throwing getter must never abort filtering for the rest of the list. */
+function warnFeedFilterFailure(error: unknown): void {
+  if (feedFilterFailureLogged) return;
+  feedFilterFailureLogged = true;
+  console.error('[FeedFilter] Hide-check failed for an item (further failures suppressed):', error);
+}
+
 const BADGE_KEY_RE = /badge/i;
 const SURVEY_KEY_RE = /survey|questionnaire/i;
 // Shelves whose only purpose is discovery/promotion ("Top channels you
@@ -409,27 +418,34 @@ function isShelfContainer(item: FeedItem): boolean {
  * survey key) are plain property reads.
  */
 export function shouldHideFeedItem(item: FeedItem | null | undefined): boolean {
-  if (!isRecord(item)) return false;
-  const target = unwrapFeedItem(item);
+  try {
+    if (!isRecord(item)) return false;
+    const target = unwrapFeedItem(item);
 
-  if (item.adSlotRenderer || target.adSlotRenderer) return true;
-  if (item.feedNudgeRenderer || target.feedNudgeRenderer) return true;
-  // A survey key on the wrapper itself: the walk below only sees the
-  // unwrapped target, so the wrapper's own keys need this direct check.
-  if (Object.keys(item).some((key) => SURVEY_KEY_RE.test(key))) return true;
-  // Mixes are matched by id before the general walk: the check is a few
-  // direct reads, and it keeps mix cards out of the expensive signal scan.
-  if (isMixItem(target)) return true;
+    if (item.adSlotRenderer || target.adSlotRenderer) return true;
+    if (item.feedNudgeRenderer || target.feedNudgeRenderer) return true;
+    // A survey key on the wrapper itself: the walk below only sees the
+    // unwrapped target, so the wrapper's own keys need this direct check.
+    if (Object.keys(item).some((key) => SURVEY_KEY_RE.test(key))) return true;
+    // Mixes are matched by id before the general walk: the check is a few
+    // direct reads, and it keeps mix cards out of the expensive signal scan.
+    if (isMixItem(target)) return true;
 
-  const signals = collectFeedItemSignals(target);
+    const signals = collectFeedItemSignals(target);
 
-  // A shelf container is never hidden wholesale for one bad badge — its
-  // entries are filtered individually by the shelf processing instead.
-  if (isShelfContainer(target)) {
-    return signals.survey || signals.hiddenShelf;
+    // A shelf container is never hidden wholesale for one bad badge — its
+    // entries are filtered individually by the shelf processing instead.
+    if (isShelfContainer(target)) {
+      return signals.survey || signals.hiddenShelf;
+    }
+
+    return signals.survey || signals.hiddenShelf || signals.paidOffer || signals.blockedBadge;
+  } catch (error) {
+    // Fail-safe: an item we cannot inspect is kept, never hidden, and must
+    // not abort filtering for the rest of the list.
+    warnFeedFilterFailure(error);
+    return false;
   }
-
-  return signals.survey || signals.hiddenShelf || signals.paidOffer || signals.blockedBadge;
 }
 
 /**
