@@ -182,4 +182,63 @@ describe('installHdStoryboard', () => {
     delete globals['window'];
     assert.doesNotThrow(() => installHdStoryboard());
   });
+
+  test('never throws into host assignments when config objects are frozen or getters throw', () => {
+    const win: Record<string, unknown> = {};
+    installHdStoryboard(win);
+
+    // Frozen EXPERIMENT_FLAGS: the ytcfg assignment itself still succeeds;
+    // only the flag patch is skipped.
+    const frozenFlags = Object.freeze({ web_l3_storyboard: false });
+    assert.doesNotThrow(() => {
+      win['ytcfg'] = { data_: { EXPERIMENT_FLAGS: frozenFlags }, set: () => {} };
+    });
+    assert.equal(frozenFlags.web_l3_storyboard, false);
+    assert.ok(win['ytcfg'] !== undefined);
+
+    // Throwing data_ getter: assignment still succeeds.
+    const throwingYtcfg: Record<string, unknown> = {};
+    Object.defineProperty(throwingYtcfg, 'data_', {
+      configurable: true,
+      get() {
+        throw new Error('not ready');
+      },
+    });
+    throwingYtcfg['set'] = () => {};
+    assert.doesNotThrow(() => {
+      win['ytcfg'] = throwingYtcfg;
+    });
+    assert.strictEqual(win['ytcfg'], throwingYtcfg);
+
+    // Frozen set() argument: the original set still runs with the caller's values.
+    const received: unknown[] = [];
+    const frozenArg = Object.freeze({ EXPERIMENT_FLAGS: Object.freeze({ web_l3_storyboard: false }) });
+    win['ytcfg'] = {
+      data_: {},
+      set(arg: unknown) {
+        received.push(arg);
+      },
+    };
+    assert.doesNotThrow(() => (win['ytcfg'] as { set: (a: unknown) => void }).set(frozenArg));
+    assert.deepEqual(received, [frozenArg]);
+
+    // Frozen tectonic switches: the assignment completes, the switch is untouched.
+    const tectonic: Record<string, unknown> = {};
+    assert.doesNotThrow(() => {
+      win['tectonicConfig'] = tectonic;
+    });
+    const frozenSwitches = Object.freeze({ enableHdStoryboardThumbnails: false });
+    assert.doesNotThrow(() => {
+      tectonic['featureSwitches'] = frozenSwitches;
+    });
+    assert.equal(frozenSwitches.enableHdStoryboardThumbnails, false);
+    assert.strictEqual(tectonic['featureSwitches'], frozenSwitches);
+
+    // Already-present frozen ytcfg at install time: the initial onAssign
+    // failure (cannot replace `set` on a frozen object) is swallowed too.
+    const win2: Record<string, unknown> = {
+      ytcfg: Object.freeze({ data_: {}, set: () => {} }),
+    };
+    assert.doesNotThrow(() => installHdStoryboard(win2));
+  });
 });

@@ -14,6 +14,18 @@ type AnyFn = (...args: unknown[]) => unknown;
 
 /** Setters already wrapped, keyed by the original function so a second install never double-wraps. */
 const wrappedSetFns = new WeakSet<AnyFn>();
+let patchFailureLogged = false;
+
+/**
+ * Patching is best-effort cosmetics: a frozen config object or a throwing getter
+ * must never make our trap/wrapper throw into YouTube's own assignment or `set()`
+ * call. Log the first failure and stay silent after that.
+ */
+function warnPatchFailure(error: unknown): void {
+  if (patchFailureLogged) return;
+  patchFailureLogged = true;
+  console.warn('[HdStoryboard] Failed to patch config (further failures suppressed):', error);
+}
 // Manual flag (not createInstaller): installs are parameterized by target
 // window (tests pass fakes that must bypass the once-guard) and the property
 // traps are irreversible by design, so there is no teardown to register.
@@ -40,13 +52,13 @@ function patchYtConfigData(configData: unknown): void {
 
 /** Re-patches `data_` (and `d()`) — the app may replace the config object underneath us. */
 function refreshYtcfgConfig(ytcfgObj: AnyRecord): void {
-  patchYtConfigData(ytcfgObj['data_']);
-  if (typeof ytcfgObj['d'] === 'function') {
-    try {
+  try {
+    patchYtConfigData(ytcfgObj['data_']);
+    if (typeof ytcfgObj['d'] === 'function') {
       patchYtConfigData((ytcfgObj['d'] as () => unknown)());
-    } catch {
-      // Ignore pre-init config reader errors.
     }
+  } catch (error) {
+    warnPatchFailure(error);
   }
 }
 
@@ -65,16 +77,21 @@ function wrapYtcfg(ytcfgObj: unknown): unknown {
   if (typeof ytcfgObj['set'] === 'function' && !wrappedSetFns.has(ytcfgObj['set'] as AnyFn)) {
     const origSet = ytcfgObj['set'] as AnyFn;
     const wrappedSet: AnyFn = function (this: unknown, ...args: unknown[]): unknown {
-      if (args.length === 1 && isRecord(args[0])) {
-        if (isRecord(args[0]['EXPERIMENT_FLAGS'])) {
-          patchExperimentFlags(args[0]['EXPERIMENT_FLAGS']);
+      try {
+        if (args.length === 1 && isRecord(args[0])) {
+          if (isRecord(args[0]['EXPERIMENT_FLAGS'])) {
+            patchExperimentFlags(args[0]['EXPERIMENT_FLAGS']);
+          }
+          if (Object.hasOwn(args[0], 'web_l3_storyboard')) args[0]['web_l3_storyboard'] = true;
+        } else if (args[0] === 'EXPERIMENT_FLAGS' && isRecord(args[1])) {
+          patchExperimentFlags(args[1]);
+        } else if (args[0] === 'web_l3_storyboard') {
+          // Direct two-arg set of the flag itself: force it back on.
+          args[1] = true;
         }
-        if (Object.hasOwn(args[0], 'web_l3_storyboard')) args[0]['web_l3_storyboard'] = true;
-      } else if (args[0] === 'EXPERIMENT_FLAGS' && isRecord(args[1])) {
-        patchExperimentFlags(args[1]);
-      } else if (args[0] === 'web_l3_storyboard') {
-        // Direct two-arg set of the flag itself: force it back on.
-        args[1] = true;
+      } catch (error) {
+        // Frozen caller objects: skip patching, never break the host `set()` call.
+        warnPatchFailure(error);
       }
 
       const result = origSet.apply(this, args);
@@ -99,7 +116,11 @@ function wrapYtcfg(ytcfgObj: unknown): unknown {
 function installPropertyTrap(target: AnyRecord, prop: string, onAssign: (value: unknown) => void): void {
   const existing = target[prop];
   if (existing !== undefined) {
-    onAssign(existing);
+    try {
+      onAssign(existing);
+    } catch (error) {
+      warnPatchFailure(error);
+    }
   }
 
   const desc = Object.getOwnPropertyDescriptor(target, prop);
@@ -119,7 +140,11 @@ function installPropertyTrap(target: AnyRecord, prop: string, onAssign: (value: 
       } else {
         currentValue = nextValue;
       }
-      onAssign(nextValue);
+      try {
+        onAssign(nextValue);
+      } catch (error) {
+        warnPatchFailure(error);
+      }
     },
   });
 }
