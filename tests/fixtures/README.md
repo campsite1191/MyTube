@@ -34,4 +34,7 @@ Pending captures:
   (`tv-player-formats.json` covers the desktop payload's field shapes —
   `fps`/`height` presence — but not the Cobalt format set.)
 - Shorts reel overlay payload (enrichable form) — desktop capture only
-  yielded the style stub; TV-side capture preferred.
+  yielded the style stub; TV-side capture preferred. (A desktop watch
+  capture diverges from the TV shape the transform reads:
+  `playerOverlay.reelPlayerOverlayViewModel.actionBar` instead of
+  `buttonBar.reelActionBarViewModel`, and no header `reelTitleText`.)

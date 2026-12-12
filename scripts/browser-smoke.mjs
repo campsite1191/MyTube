@@ -22,10 +22,9 @@
  * origins (patch 06), so forwarding the TV's debugging socket and driving
  * the Cobalt page over CDP (`adb forward` + Runtime.evaluate) should allow
  * live diagnosis on the real runtime. The port listener was unvalidated on
- * gold r79 (release builds get no --remote-allow-origins); verify against a
- * qa build first. Desktop Chrome leanback differs enough (MSE vs SbPlayer,
- * empty quality lists) that Cobalt-only behaviours cannot be reproduced
- * here — see RUNBOOK.md.
+ * release builds (no --remote-allow-origins); verify against a qa build
+ * first. Desktop Chrome leanback differs enough (MSE vs SbPlayer, empty
+ * quality lists) that Cobalt-only behaviours cannot be reproduced here.
  */
 import fs from 'node:fs';
 import os from 'node:os';

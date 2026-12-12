@@ -24,5 +24,6 @@ jobs:
         with:
           path: ~/.cache/ccache
           key: ccache-${{ env.PLATFORM }}-keepalive-${{ github.run_id }}
+          fail-on-cache-miss: true
           restore-keys: |
             ccache-${{ env.PLATFORM }}-

@@ -195,6 +195,7 @@ jobs:
             npm run build:js
           fi
           npm run lint:coverage
+          npm run lint:bundle-size
           ls -lh mods/dist/userscript.js
 
       - name: Replace assets/userscript.js (Stored)

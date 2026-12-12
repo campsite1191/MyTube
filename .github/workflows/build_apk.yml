@@ -364,6 +364,7 @@ jobs:
               npm run build:js
             fi
             npm run lint:coverage
+            npm run lint:bundle-size
           )
           ls -lh "$GITHUB_WORKSPACE/builder/mods/dist/userscript.js"
           cp "$GITHUB_WORKSPACE/builder/mods/dist/userscript.js" src/cobalt/android/apk/app/src/app/assets/userscript.js
