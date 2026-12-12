@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 import { abortPendingDeArrowRequests } from '../../mods/features/dearrow.ts';
 import {
@@ -279,6 +281,26 @@ describe('shorts-overlay', () => {
     assert.equal(formatShortsUploadedAt('1 day ago', 'Published on Nov 20, 2026'), '1 day ago');
     assert.equal(formatShortsUploadedAt('', 'Published on Nov 20, 2026'), 'Nov 20, 2026');
     assert.equal(formatShortsUploadedAt('', ''), null);
+  });
+
+  test('enriches a captured real TV reel overlay fixture (tv-shorts-reel-overlay.json)', () => {
+    // Captured on-device via a temporary diag build (see fixtures README):
+    // the exact TV reelPlayerOverlayRenderer shape the transform reads —
+    // buttonBar.reelActionBarViewModel + header reelTitleText. The desktop
+    // web shape (playerOverlayViewModel.actionBar, no reelTitleText)
+    // diverges, which is why this capture had to happen on the TV.
+    const root = path.resolve(import.meta.dirname, '..', '..');
+    const fixture = JSON.parse(
+      fs.readFileSync(path.join(root, 'tests', 'fixtures', 'tv-shorts-reel-overlay.json'), 'utf8')
+    ) as Array<Record<string, unknown>>;
+    const overlay = fixture[0];
+    assert.ok(overlay);
+    const payload = { overlay: { reelPlayerOverlayRenderer: JSON.parse(JSON.stringify(overlay)) as unknown } };
+    assert.equal(enrichShortsPlayerOverlay(payload), true);
+    const runs = readReelTitleRuns(payload);
+    assert.match(runs[0]?.text ?? '', /^Isko phone dekhne ka chaska/);
+    const likeVm = readLikeButtonViewModel(payload);
+    assert.ok(likeVm.onTap);
   });
 
   test('extractShortsMetadataFromReel and enrichShortsPlayerOverlay append metadata idempotently', () => {

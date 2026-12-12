@@ -14,6 +14,9 @@ changes fail in CI, not on the TV.
 | `tv-browse-surface.json` | `tvSurfaceContentRenderer` from a browse response | `tests/transforms/innertube-response.test.ts` |
 | `tv-player-formats.json` | Reduced `adaptiveFormats` (ranking fields only) from desktop watch `ytInitialPlayerResponse` | `tests/transforms/innertube-player.test.ts` |
 | `tv-guide.json` | `/youtubei/v1/guide` response from youtube.com/tv (guest session), tracking params stripped | `tests/transforms/guide.test.ts` |
+| `tv-cobalt-formats.json` | Cobalt TV `/player` response adaptiveFormats (reduced fields), captured on-device via temporary diag build | `tests/transforms/innertube-player.test.ts` |
+| `tv-shorts-reel-overlay.json` | Cobalt TV `reelPlayerOverlayRenderer` (sanitized), captured on-device via temporary diag build | `tests/transforms/shorts-overlay.test.ts` |
+| `tv-timely-actions.json` | Cobalt TV `timelyActionRenderers` (sanitized), captured on-device via temporary diag build | `tests/transforms/player-overlays.test.ts` |
 | `android-manifest.bin` | pre-existing manifest fixture | `tests/scripts/set-apk-version.test.ts` |
 
 ## Refreshing
@@ -26,17 +29,5 @@ sessions return richer search/browse payloads; the guest session used
 for the transport capture is sufficient for transport shapes.
 
 Pending captures:
-- `playerOverlayRenderer` with `timelyActionRenderers` — desktop SABR
-  watch payloads don't carry it; needs a Cobalt TV-side capture.
-- Guide payload (`guideRenderer`) — captured (`tv-guide.json`, guest
-  session). Signed-in guides (channel rows with thumbnails) not yet
-  captured.
-- Cobalt player response (`streamingData` formats for SbPlayer) —
-  desktop leanback uses SABR/binary; TV-side capture preferred.
-  (`tv-player-formats.json` covers the desktop payload's field shapes —
-  `fps`/`height` presence — but not the Cobalt format set.)
-- Shorts reel overlay payload (enrichable form) — desktop capture only
-  yielded the style stub; TV-side capture preferred. (A desktop watch
-  capture diverges from the TV shape the transform reads:
-  `playerOverlay.reelPlayerOverlayViewModel.actionBar` instead of
-  `buttonBar.reelActionBarViewModel`, and no header `reelTitleText`.)
+- Signed-in guide payload (channel rows with thumbnails) — the guest
+  guide is captured in `tv-guide.json`.

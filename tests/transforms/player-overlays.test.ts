@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { getActiveSponsorBlockSegments, installSponsorBlock } from '../../mods/features/sponsorblock.ts';
@@ -369,5 +371,26 @@ describe('player-overlays transforms', () => {
       .playerOverlayRenderer.timelyActionRenderers;
     assert.equal(timely.length, 1);
     assert.match(JSON.stringify(timely[0]), /Skip intro/);
+  });
+  test('preserves captured real timely actions (tv-timely-actions.json)', () => {
+    // Real timelyActionRenderers captured on-device via a temporary diag
+    // build: an UP_NEXT end-card entry. The transform strips only
+    // SHOPPING/NFL_WATERMARK types, so the captured entry survives intact.
+    const root = path.resolve(import.meta.dirname, '..', '..');
+    const fixture = JSON.parse(
+      fs.readFileSync(path.join(root, 'tests', 'fixtures', 'tv-timely-actions.json'), 'utf8')
+    ) as unknown[];
+    const payload = {
+      playerOverlays: {
+        playerOverlayRenderer: {
+          timelyActionRenderers: JSON.parse(JSON.stringify(fixture)) as unknown[],
+        },
+      },
+    };
+    transformPlayerOverlays(payload);
+    const entries = payload.playerOverlays.playerOverlayRenderer.timelyActionRenderers;
+    assert.equal(entries.length, 1);
+    const inner = (entries[0] as { timelyActionRenderer: { type: string } }).timelyActionRenderer;
+    assert.equal(inner.type, 'TIMELY_ACTION_TYPE_UP_NEXT');
   });
 });

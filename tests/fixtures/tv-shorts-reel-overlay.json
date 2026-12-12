@@ -1,0 +1,843 @@
+[
+ {
+  "reelPlayerHeaderSupportedRenderers": {
+   "reelPlayerHeaderRenderer": {
+    "reelTitleText": {
+     "runs": [
+      {
+       "text": "Isko phone dekhne ka chaska lag rha hai\ud83d\ude02 "
+      },
+      {
+       "text": "#cutebaby",
+       "loggingDirectives": {}
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "#shorts",
+       "loggingDirectives": {}
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "#explore",
+       "loggingDirectives": {}
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "#babygirl",
+       "loggingDirectives": {}
+      },
+      {
+       "text": " "
+      },
+      {
+       "text": "#youtubeshorts",
+       "loggingDirectives": {}
+      }
+     ]
+    },
+    "timestampText": {
+     "simpleText": "3 weeks ago"
+    },
+    "channelNavigationEndpoint": {
+     "browseEndpoint": {
+      "browseId": "UCazvkYxRpSyi0kj5aLciQ0g",
+      "canonicalBaseUrl": "/@VamikaDairies-1110"
+     }
+    },
+    "channelTitleText": {
+     "runs": [
+      {
+       "text": "@VamikaDairies-1110",
+       "navigationEndpoint": {
+        "browseEndpoint": {
+         "browseId": "UCazvkYxRpSyi0kj5aLciQ0g",
+         "canonicalBaseUrl": "/@VamikaDairies-1110"
+        }
+       }
+      }
+     ]
+    },
+    "channelThumbnail": {
+     "thumbnails": [
+      {
+       "url": "https://yt3.ggpht.com/NEqBa9RFeCnSIBzfQedILCngouC8PHatoh2dUjXGl38IKJMg1cNfMQXfM7bL_jYp3UiGMj8xhw=s48-c-k-c0x00ffffff-no-rj",
+       "width": 48,
+       "height": 48
+      },
+      {
+       "url": "https://yt3.ggpht.com/NEqBa9RFeCnSIBzfQedILCngouC8PHatoh2dUjXGl38IKJMg1cNfMQXfM7bL_jYp3UiGMj8xhw=s88-c-k-c0x00ffffff-no-rj",
+       "width": 88,
+       "height": 88
+      },
+      {
+       "url": "https://yt3.ggpht.com/NEqBa9RFeCnSIBzfQedILCngouC8PHatoh2dUjXGl38IKJMg1cNfMQXfM7bL_jYp3UiGMj8xhw=s176-c-k-c0x00ffffff-no-rj",
+       "width": 176,
+       "height": 176
+      }
+     ]
+    },
+    "accessibility": {
+     "accessibilityData": {
+      "label": "Isko phone dekhne ka chaska lag rha hai\ud83d\ude02 #cutebaby #shorts #explore #babygirl #youtubeshorts @VamikaDairies-1110 3 weeks ago"
+     }
+    },
+    "reelTitleOnClickCommand": {
+     "showEngagementPanelEndpoint": {
+      "forcePortrait": false,
+      "identifier": {
+       "surface": "ENGAGEMENT_PANEL_SURFACE_SHORTS",
+       "tag": "video-description-ep-identifier"
+      }
+     }
+    }
+   }
+  },
+  "videoReporting": {
+   "menuRenderer": {
+    "items": [
+     {
+      "menuServiceItemRenderer": {
+       "text": {
+        "simpleText": "Sexual content"
+       },
+       "icon": {
+        "iconType": "FLAG"
+       },
+       "serviceEndpoint": {
+        "flagEndpoint": {
+         "flagAction": "EAciDQoLa3A4bXNBVXUwV1kyC2twOG1zQVV1MFdZkAEsmAEB"
+        }
+       }
+      }
+     },
+     {
+      "menuServiceItemRenderer": {
+       "text": {
+        "simpleText": "Violent or repulsive content"
+       },
+       "icon": {
+        "iconType": "FLAG"
+       },
+       "serviceEndpoint": {
+        "flagEndpoint": {
+         "flagAction": "EAciDQoLa3A4bXNBVXUwV1kyC2twOG1zQVV1MFdZkAE2mAEB"
+        }
+       }
+      }
+     },
+     {
+      "menuServiceItemRenderer": {
+       "text": {
+        "simpleText": "Hateful or abusive content"
+       },
+       "icon": {
+        "iconType": "FLAG"
+       },
+       "serviceEndpoint": {
+        "flagEndpoint": {
+         "flagAction": "EAciDQoLa3A4bXNBVXUwV1kyC2twOG1zQVV1MFdZkAEUmAEB"
+        }
+       }
+      }
+     },
+     {
+      "menuServiceItemRenderer": {
+       "text": {
+        "simpleText": "Harassment or bullying"
+       },
+       "icon": {
+        "iconType": "FLAG"
+       },
+       "serviceEndpoint": {
+        "flagEndpoint": {
+         "flagAction": "EAciDQoLa3A4bXNBVXUwV1kyC2twOG1zQVV1MFdZkAERmAEB"
+        }
+       }
+      }
+     },
+     {
+      "menuServiceItemRenderer": {
+       "text": {
+        "simpleText": "Harmful or dangerous acts"
+       },
+       "icon": {
+        "iconType": "FLAG"
+       },
+       "serviceEndpoint": {
+        "flagEndpoint": {
+         "flagAction": "EAciDQoLa3A4bXNBVXUwV1kyC2twOG1zQVV1MFdZkAENmAEB"
+        }
+       }
+      }
+     },
+     {
+      "menuServiceItemRenderer": {
+       "text": {
+        "simpleText": "Misinformation"
+       },
+       "icon": {
+        "iconType": "FLAG"
+       },
+       "serviceEndpoint": {
+        "flagEndpoint": {
+         "flagAction": "EAciDQoLa3A4bXNBVXUwV1kyC2twOG1zQVV1MFdZkAFBmAEB"
+        }
+       }
+      }
+     },
+     {
+      "menuServiceItemRenderer": {
+       "text": {
+        "simpleText": "Child abuse"
+       },
+       "icon": {
+        "iconType": "FLAG"
+       },
+       "serviceEndpoint": {
+        "flagEndpoint": {
+         "flagAction": "EAciDQoLa3A4bXNBVXUwV1kyC2twOG1zQVV1MFdZkAEMmAEB"
+        }
+       }
+      }
+     },
+     {
+      "menuServiceItemRenderer": {
+       "text": {
+        "simpleText": "Legal issue"
+       },
+       "icon": {
+        "iconType": "FLAG"
+       },
+       "serviceEndpoint": {
+        "openPopupAction": {
+         "popup": {
+          "overlaySectionRenderer": {
+           "dismissalCommand": {
+            "signalAction": {
+             "signal": "POPUP_BACK"
+            }
+           },
+           "overlay": {
+            "overlayTwoPanelRenderer": {
+             "actionPanel": {
+              "overlayPanelRenderer": {
+               "header": {
+                "overlayPanelHeaderRenderer": {
+                 "title": {
+                  "runs": [
+                   {
+                    "text": "Report video that infringes your rights"
+                   }
+                  ]
+                 },
+                 "subtitle": {
+                  "runs": [
+                   {
+                    "text": "To report this content, visit the link below on mobile or desktop."
+                   }
+                  ]
+                 },
+                 "content": [
+                  {
+                   "overlayMessageRenderer": {
+                    "subtitle": {
+                     "runs": [
+                      {
+                       "text": "youtu.be/kp8msAUu0WY"
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 ]
+                }
+               }
+              }
+             },
+             "backButton": {
+              "buttonRenderer": {
+               "accessibilityData": {
+                "accessibilityData": {
+                 "label": "Back"
+                }
+               },
+               "command": {
+                "signalAction": {
+                 "signal": "POPUP_BACK"
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         },
+         "popupType": "FULLSCREEN_OVERLAY"
+        }
+       }
+      }
+     },
+     {
+      "menuServiceItemRenderer": {
+       "text": {
+        "simpleText": "Promotes terrorism"
+       },
+       "icon": {
+        "iconType": "FLAG"
+       },
+       "serviceEndpoint": {
+        "flagEndpoint": {
+         "flagAction": "EAciDQoLa3A4bXNBVXUwV1kyC2twOG1zQVV1MFdZkAE1mAEB"
+        }
+       }
+      }
+     },
+     {
+      "menuServiceItemRenderer": {
+       "text": {
+        "simpleText": "Spam or misleading"
+       },
+       "icon": {
+        "iconType": "FLAG"
+       },
+       "serviceEndpoint": {
+        "flagEndpoint": {
+         "flagAction": "EAciDQoLa3A4bXNBVXUwV1kyC2twOG1zQVV1MFdZkAExmAEB"
+        }
+       }
+      }
+     }
+    ]
+   }
+  },
+  "subscribeButtonRenderer": {
+   "subscribeButtonRenderer": {
+    "buttonText": {
+     "runs": [
+      {
+       "text": "Subscribe"
+      }
+     ]
+    },
+    "subscribed": false,
+    "enabled": true,
+    "type": "FREE",
+    "channelId": "UCazvkYxRpSyi0kj5aLciQ0g",
+    "showPreferences": false,
+    "subscribedButtonText": {
+     "runs": [
+      {
+       "text": "Subscribed"
+      }
+     ]
+    },
+    "unsubscribedButtonText": {
+     "runs": [
+      {
+       "text": "Subscribe"
+      }
+     ]
+    },
+    "unsubscribeButtonText": {
+     "runs": [
+      {
+       "text": "Unsubscribe"
+      }
+     ]
+    },
+    "serviceEndpoints": [
+     {
+      "authDeterminedCommand": {
+       "authenticatedCommand": {
+        "subscribeEndpoint": {
+         "channelIds": [
+          "UCazvkYxRpSyi0kj5aLciQ0g"
+         ],
+         "params": "EgIIDBgA"
+        }
+       },
+       "unauthenticatedCommand": {
+        "authRequiredCommand": {
+         "identityActionContext": {
+          "eventTrigger": "ACCOUNT_EVENT_TRIGGER_SUBSCRIBE",
+          "nextEndpoint": {
+           "commandExecutorCommand": {
+            "commands": [
+             {
+              "signalAction": {
+               "signal": "CLOSE_POPUP"
+              }
+             },
+             {
+              "subscribeEndpoint": {
+               "channelIds": [
+                "UCazvkYxRpSyi0kj5aLciQ0g"
+               ],
+               "params": "EgIIDBgA"
+              }
+             }
+            ]
+           }
+          }
+         }
+        }
+       }
+      }
+     },
+     {
+      "unsubscribeEndpoint": {
+       "channelIds": [
+        "UCazvkYxRpSyi0kj5aLciQ0g"
+       ],
+       "params": "CgIIDBgA"
+      }
+     }
+    ],
+    "subscribedEntityKey": "EhhVQ2F6dmtZeFJwU3lpMGtqNWFMY2lRMGcgMygB",
+    "subscribeStateIcons": {
+     "subscribedIcon": {
+      "iconType": "NOTIFICATIONS"
+     },
+     "unsubscribedIcon": {
+      "iconType": "ADD"
+     }
+    }
+   }
+  },
+  "style": "REEL_PLAYER_OVERLAY_STYLE_SHORTS",
+  "pivotButton": {
+   "pivotButtonRenderer": {
+    "thumbnail": {
+     "thumbnails": [
+      {
+       "url": "https://yt3.ggpht.com/NEqBa9RFeCnSIBzfQedILCngouC8PHatoh2dUjXGl38IKJMg1cNfMQXfM7bL_jYp3UiGMj8xhw=s48-c-k-c0x00ffffff-no-rj",
+       "width": 48,
+       "height": 48
+      },
+      {
+       "url": "https://yt3.ggpht.com/NEqBa9RFeCnSIBzfQedILCngouC8PHatoh2dUjXGl38IKJMg1cNfMQXfM7bL_jYp3UiGMj8xhw=s88-c-k-c0x00ffffff-no-rj",
+       "width": 88,
+       "height": 88
+      },
+      {
+       "url": "https://yt3.ggpht.com/NEqBa9RFeCnSIBzfQedILCngouC8PHatoh2dUjXGl38IKJMg1cNfMQXfM7bL_jYp3UiGMj8xhw=s176-c-k-c0x00ffffff-no-rj",
+       "width": 176,
+       "height": 176
+      }
+     ]
+    },
+    "onClickCommand": {
+     "browseEndpoint": {
+      "browseId": "FEsfv_audio_pivot",
+      "params": "8gVDCjYSJwoLa3A4bXNBVXUwV1kSC2twOG1zQVV1MFdZGgtrcDhtc0FVdTBXWRoLa3A4bXNBVXUwV1koqauLp8qMz7vkAQ%3D%3D"
+     }
+    },
+    "contentDescription": {
+     "simpleText": "See more videos using this sound"
+    },
+    "soundAttributionTitle": {
+     "simpleText": "Original Sound"
+    },
+    "waveformAnimationStyle": "WAVEFORM_ANIMATION_STYLE_DEFAULT",
+    "backgroundAnimationStyle": "BACKGROUND_ANIMATION_STYLE_DEFAULT"
+   }
+  },
+  "badge": {
+   "metadataBadgeRenderer": {
+    "style": "BADGE_STYLE_TYPE_SHORTS_PLAYER",
+    "label": "Auto-dubbed",
+    "accessibilityData": {
+     "label": "Auto-dubbed"
+    }
+   }
+  },
+  "moreButton": {
+   "reelMoreButtonRenderer": {
+    "icon": {
+     "iconType": "MORE_VERT"
+    },
+    "onClickCommand": {
+     "openPopupAction": {
+      "popup": {
+       "overlaySectionRenderer": {
+        "dismissalCommand": {
+         "signalAction": {
+          "signal": "POPUP_BACK"
+         }
+        },
+        "overlay": {
+         "overlayTwoPanelRenderer": {
+          "actionPanel": {
+           "overlayPanelRenderer": {
+            "header": {
+             "overlayPanelHeaderRenderer": {
+              "title": {
+               "simpleText": "More"
+              }
+             }
+            },
+            "content": {
+             "overlayPanelItemListRenderer": {
+              "items": [
+               {
+                "compactLinkRenderer": {
+                 "icon": {
+                  "iconType": "BOOKMARK_BORDER"
+                 },
+                 "title": {
+                  "simpleText": "Save to playlist"
+                 },
+                 "secondaryIcon": {
+                  "iconType": "CHEVRON_RIGHT"
+                 },
+                 "serviceEndpoint": {
+                  "authDeterminedCommand": {
+                   "authenticatedCommand": {
+                    "openClientOverlayAction": {
+                     "type": "CLIENT_OVERLAY_TYPE_ADD_TO_PLAYLIST",
+                     "context": "kp8msAUu0WY"
+                    }
+                   },
+                   "unauthenticatedCommand": {
+                    "authRequiredCommand": {
+                     "identityActionContext": {
+                      "eventTrigger": "ACCOUNT_EVENT_TRIGGER_SAVE_VIDEO",
+                      "nextEndpoint": {
+                       "commandExecutorCommand": {
+                        "commands": [
+                         {
+                          "signalAction": {
+                           "signal": "CLOSE_POPUP"
+                          }
+                         },
+                         {
+                          "openClientOverlayAction": {
+                           "type": "CLIENT_OVERLAY_TYPE_ADD_TO_PLAYLIST",
+                           "context": "kp8msAUu0WY"
+                          }
+                         }
+                        ]
+                       }
+                      }
+                     }
+                    }
+                   }
+                  }
+                 }
+                }
+               },
+               {
+                "compactLinkRenderer": {
+                 "icon": {
+                  "iconType": "CAPTIONS"
+                 },
+                 "title": {
+                  "simpleText": "Captions"
+                 },
+                 "secondaryIcon": {
+                  "iconType": "CHEVRON_RIGHT"
+                 },
+                 "serviceEndpoint": {
+                  "openClientOverlayAction": {
+                   "type": "CLIENT_OVERLAY_TYPE_CAPTIONS_LANGUAGE"
+                  }
+                 }
+                }
+               },
+               {
+                "compactLinkRenderer": {
+                 "icon": {
+                  "iconType": "AUDIOTRACK"
+                 },
+                 "title": {
+                  "simpleText": "Audio Track"
+                 },
+                 "secondaryIcon": {
+                  "iconType": "CHEVRON_RIGHT"
+                 },
+                 "serviceEndpoint": {
+                  "openClientOverlayAction": {
+                   "type": "CLIENT_OVERLAY_TYPE_AUDIO_OPTIONS"
+                  }
+                 }
+                }
+               },
+               {
+                "compactLinkRenderer": {
+                 "icon": {
+                  "iconType": "FLAG"
+                 },
+                 "title": {
+                  "simpleText": "Report"
+                 },
+                 "secondaryIcon": {
+                  "iconType": "CHEVRON_RIGHT"
+                 },
+                 "serviceEndpoint": {
+                  "openClientOverlayAction": {
+                   "type": "CLIENT_OVERLAY_TYPE_VIDEO_REPORTING"
+                  }
+                 }
+                }
+               },
+               {
+                "compactLinkRenderer": {
+                 "icon": {
+                  "iconType": "FEEDBACK"
+                 },
+                 "title": {
+                  "simpleText": "Feedback"
+                 },
+                 "secondaryIcon": {
+                  "iconType": "CHEVRON_RIGHT"
+                 },
+                 "serviceEndpoint": {
+                  "openClientOverlayAction": {
+                   "type": "CLIENT_OVERLAY_TYPE_SEND_FEEDBACK_SECONDARY",
+                   "context": "1"
+                  }
+                 }
+                }
+               },
+               {
+                "compactLinkRenderer": {
+                 "icon": {
+                  "iconType": "BUG_REPORT"
+                 },
+                 "title": {
+                  "simpleText": "Stats for nerds"
+                 },
+                 "serviceEndpoint": {
+                  "signalAction": {
+                   "signal": "TOGGLE_VIDEO_INFO"
+                  }
+                 }
+                }
+               }
+              ]
+             }
+            }
+           }
+          },
+          "backButton": {
+           "buttonRenderer": {
+            "accessibilityData": {
+             "accessibilityData": {
+              "label": "Back"
+             }
+            },
+            "command": {
+             "signalAction": {
+              "signal": "POPUP_BACK"
+             }
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "popupType": "MODAL"
+     }
+    },
+    "description": {
+     "simpleText": "More"
+    }
+   }
+  },
+  "buttonBar": {
+   "reelActionBarViewModel": {
+    "buttonViewModels": [
+     {
+      "reelActionBarButtonViewModel": {
+       "buttonViewModel": {
+        "likeButtonViewModel": {
+         "toggleButtonViewModel": {
+          "toggleButtonViewModel": {
+           "defaultButtonViewModel": {
+            "buttonViewModel": {
+             "iconName": "EMPTY_HEART",
+             "title": "32K",
+             "onTap": {
+              "innertubeCommand": {
+               "authDeterminedCommand": {
+                "authenticatedCommand": {
+                 "likeEndpoint": {
+                  "status": "LIKE",
+                  "target": {
+                   "videoId": "kp8msAUu0WY"
+                  },
+                  "likeParams": "Cg0KC2twOG1zQVV1MFdZIAAoATIMCMrV9NgGEJ_es4kBOAQ%3D"
+                 }
+                },
+                "unauthenticatedCommand": {
+                 "authRequiredCommand": {
+                  "identityActionContext": {
+                   "eventTrigger": "ACCOUNT_EVENT_TRIGGER_LIKE_DISLIKE",
+                   "nextEndpoint": {
+                    "commandExecutorCommand": {
+                     "commands": [
+                      {
+                       "signalAction": {
+                        "signal": "CLOSE_POPUP"
+                       }
+                      },
+                      {
+                       "likeEndpoint": {
+                        "status": "LIKE",
+                        "target": {
+                         "videoId": "kp8msAUu0WY"
+                        },
+                        "likeParams": "Cg0KC2twOG1zQVV1MFdZIAAoATIMCMrV9NgGEJ_es4kBOAQ%3D"
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "accessibilityText": "like this video along with 32 thousand other people",
+             "style": "BUTTON_VIEW_MODEL_STYLE_UNKNOWN",
+             "type": "BUTTON_VIEW_MODEL_TYPE_UNKNOWN",
+             "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+             "state": "BUTTON_VIEW_MODEL_STATE_UNKNOWN",
+             "accessibilityId": "id.reel_like_button",
+             "useYoutubeLoggingDirectives": true,
+             "shouldLogGestures": true,
+             "targetId": "",
+             "tooltip": "",
+             "loggingDirectives": {
+              "attentionLogging": "ATTENTION_LOGGING_BASIC"
+             }
+            }
+           },
+           "toggledButtonViewModel": {
+            "buttonViewModel": {
+             "iconName": "FULL_HEART",
+             "title": "32K",
+             "onTap": {
+              "innertubeCommand": {
+               "authDeterminedCommand": {
+                "authenticatedCommand": {
+                 "likeEndpoint": {
+                  "status": "LIKE",
+                  "target": {
+                   "videoId": "kp8msAUu0WY"
+                  },
+                  "likeParams": "Cg0KC2twOG1zQVV1MFdZIAAoATIMCMrV9NgGEJ_es4kBOAQ%3D"
+                 }
+                },
+                "unauthenticatedCommand": {
+                 "authRequiredCommand": {
+                  "identityActionContext": {
+                   "eventTrigger": "ACCOUNT_EVENT_TRIGGER_LIKE_DISLIKE",
+                   "nextEndpoint": {
+                    "commandExecutorCommand": {
+                     "commands": [
+                      {
+                       "signalAction": {
+                        "signal": "CLOSE_POPUP"
+                       }
+                      },
+                      {
+                       "likeEndpoint": {
+                        "status": "LIKE",
+                        "target": {
+                         "videoId": "kp8msAUu0WY"
+                        },
+                        "likeParams": "Cg0KC2twOG1zQVV1MFdZIAAoATIMCMrV9NgGEJ_es4kBOAQ%3D"
+                       }
+                      }
+                     ]
+                    }
+                   }
+                  }
+                 }
+                }
+               }
+              }
+             },
+             "accessibilityText": "32,891 likes",
+             "style": "BUTTON_VIEW_MODEL_STYLE_UNKNOWN",
+             "type": "BUTTON_VIEW_MODEL_TYPE_UNKNOWN",
+             "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+             "state": "BUTTON_VIEW_MODEL_STATE_UNKNOWN",
+             "accessibilityId": "id.reel_like_toggled_button",
+             "useYoutubeLoggingDirectives": true,
+             "shouldLogGestures": true,
+             "targetId": "",
+             "tooltip": "",
+             "loggingDirectives": {
+              "attentionLogging": "ATTENTION_LOGGING_BASIC"
+             }
+            }
+           },
+           "isToggled": false,
+           "isTogglingDisabled": true
+          }
+         },
+         "likeStatusEntityKey": "EgtrcDhtc0FVdTBXWSA-KAE%3D",
+         "likeStatusEntity": {
+          "key": "EgtrcDhtc0FVdTBXWSA-KAE%3D",
+          "likeStatus": "INDIFFERENT"
+         }
+        }
+       },
+       "shouldHideInLandscape": false
+      }
+     },
+     {
+      "reelActionBarButtonViewModel": {
+       "buttonViewModel": {
+        "buttonViewModel": {
+         "iconName": "COMMENT",
+         "title": "221",
+         "onTap": {
+          "innertubeCommand": {
+           "showEngagementPanelEndpoint": {
+            "identifier": {
+             "surface": "ENGAGEMENT_PANEL_SURFACE_SHORTS",
+             "tag": "shorts-comments-panel"
+            }
+           }
+          }
+         },
+         "accessibilityText": "View 221 comments",
+         "style": "BUTTON_VIEW_MODEL_STYLE_UNKNOWN",
+         "type": "BUTTON_VIEW_MODEL_TYPE_UNKNOWN",
+         "buttonSize": "BUTTON_VIEW_MODEL_SIZE_DEFAULT",
+         "state": "BUTTON_VIEW_MODEL_STATE_UNKNOWN",
+         "useYoutubeLoggingDirectives": true,
+         "shouldLogGestures": false,
+         "targetId": "",
+         "tooltip": "",
+         "loggingDirectives": {
+          "attentionLogging": "ATTENTION_LOGGING_BASIC"
+         }
+        }
+       },
+       "shouldHideInLandscape": false
+      }
+     }
+    ],
+    "rendererContext": {
+     "loggingContext": {
+      "loggingDirectives": {
+       "attentionLogging": "ATTENTION_LOGGING_BASIC"
+      }
+     }
+    }
+   }
+  }
+ }
+]

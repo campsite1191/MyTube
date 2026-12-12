@@ -1,0 +1,166 @@
+[
+ {
+  "timelyActionRenderer": {
+   "actionButtons": [
+    {
+     "itemSectionRenderer": {
+      "contents": [
+       {
+        "lockupViewModel": {
+         "contentImage": {
+          "thumbnailViewModel": {
+           "image": {
+            "sources": [
+             {
+              "url": "https://i.ytimg.com/vi/0BjlBnfHcHM/hq720.jpg",
+              "width": 640,
+              "height": 360
+             }
+            ]
+           },
+           "overlays": [
+            {
+             "thumbnailBottomOverlayViewModel": {
+              "badges": [
+               {
+                "thumbnailBadgeViewModel": {
+                 "text": "21:07",
+                 "badgeStyle": "THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT",
+                 "rendererContext": {
+                  "accessibilityContext": {
+                   "label": "21 minutes, 7 seconds"
+                  }
+                 }
+                }
+               }
+              ]
+             }
+            }
+           ],
+           "styling": {
+            "objectFit": "THUMBNAIL_OBJECT_FIT_COVER",
+            "effects": {
+             "focusAppearance": "FOCUS_APPEARANCE_RING",
+             "hoverAppearance": "HOVER_APPEARANCE_RING"
+            }
+           }
+          }
+         },
+         "metadata": {
+          "lockupMetadataViewModel": {
+           "title": {
+            "content": "Beat Ronaldo, Win $1,000,000"
+           },
+           "metadata": {
+            "contentMetadataViewModel": {
+             "metadataRows": [
+              {
+               "metadataParts": [
+                {
+                 "text": {
+                  "content": "MrBeast"
+                 }
+                }
+               ]
+              }
+             ],
+             "delimiter": " \u2022 "
+            }
+           },
+           "metadataStyling": {
+            "metadataAlignment": "LOCKUP_METADATA_ALIGNMENT_CENTER",
+            "titleStyling": {
+             "fontSize": {
+              "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_ACTION_S_HEAVY"
+             },
+             "fontColor": {
+              "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+             },
+             "textWrap": "LOCKUP_METADATA_TEXT_WRAP_NONE"
+            },
+            "contentMetadataStyling": {
+             "fontSize": {
+              "ytSysTypographyTypestackReference": "YT_SYS_TYPOGRAPHY_TYPESTACK_REFERENCE_BODY_S_DEFAULT"
+             },
+             "fontColor": {
+              "ytSysColorBaselineReference": "YT_SYS_COLOR_BASELINE_REFERENCE_TEXT_SECONDARY"
+             },
+             "textWrap": "LOCKUP_METADATA_TEXT_WRAP_NONE"
+            }
+           }
+          }
+         },
+         "contentId": "0BjlBnfHcHM",
+         "contentType": "LOCKUP_CONTENT_TYPE_VIDEO",
+         "styling": {
+          "layout": "LOCKUP_LAYOUT_VERTICAL",
+          "contentImageAspectRatio": "LOCKUP_CONTENT_IMAGE_ASPECT_RATIO_WIDESCREEN"
+         },
+         "rendererContext": {
+          "loggingContext": {
+           "loggingDirectives": {}
+          },
+          "commandContext": {
+           "onTap": {
+            "innertubeCommand": {
+             "watchEndpoint": {
+              "videoId": "0BjlBnfHcHM",
+              "params": "8gUCCgDSBiIKBgoCZW4QBBIYGgYKAmVuEAEiBgoCZW4QASoGCgJlbhAB",
+              "playerParams": "ugUEEgJlbg%3D%3D",
+              "ustreamerConfig": "GgIIAioGCgQSAmVu",
+              "watchEndpointSupportedOnesieConfig": {
+               "html5PlaybackOnesieConfig": {
+                "commonConfig": {
+                 "url": "https://rr1---sn-2onx5c-5p.googlevideo.com/initplayback"
+                }
+               }
+              }
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "buttonRenderer": {
+         "isDisabled": false,
+         "icon": {
+          "iconType": "CLOSE"
+         },
+         "accessibilityData": {
+          "accessibilityData": {
+           "label": "Close"
+          }
+         },
+         "command": {
+          "signalAction": {
+           "signal": "HIDE_TIMELY_ACTION"
+          }
+         }
+        }
+       }
+      ],
+      "header": {
+       "upNextCountdownViewModel": {
+        "beforeCountdownText": {
+         "content": "Next in"
+        },
+        "postPlayCountdownSecs": 0,
+        "countdownCompletedText": {
+         "content": "Up next"
+        }
+       }
+      }
+     }
+    }
+   ],
+   "triggerTimeMs": 1342279,
+   "timeoutMs": 5721,
+   "type": "TIMELY_ACTION_TYPE_UP_NEXT",
+   "alwaysShowOnCueRangeEnter": true,
+   "hideOnCueRangeExit": true,
+   "allowNavigatingToPlayerControls": true
+  }
+ }
+]
