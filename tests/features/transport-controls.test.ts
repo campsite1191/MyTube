@@ -399,22 +399,7 @@ describe('transport-controls', () => {
     assert.equal(nestedSkip.removed, true, 'nested skip button in added subtree removed');
     assert.equal(wrapper.removed, false, 'wrapper itself stays');
 
-    // The deferred DOM probe reports what remains + observer counters.
-    const deadline = Date.now() + 3000;
-    while (!diagBodies.some((b) => b.includes('"skipdom"')) && Date.now() < deadline) {
-      await new Promise((r) => setTimeout(r, 25));
-    }
-    const probeBody = diagBodies.find((b) => b.includes('"skipdom"')) ?? '';
-    assert.match(probeBody, /"shadowHosts":\["YT-SHADOW-HOST","YT-SHADOW-HOST","YT-SHADOW-HOST","YT-SHADOW-HOST"\]/);
-    assert.match(probeBody, /"removals":[1-9]/);
-
     restore();
-
-    // A probe firing after document teardown must bail out quietly.
-    const restoreAgain = installTransportControlsStyles();
-    restoreAgain();
-    delete globals['document'];
-    await new Promise((r) => setTimeout(r, 1700));
     assert.equal(disconnected, true, 'uninstall disconnects the observer');
   });
 
@@ -456,7 +441,7 @@ describe('transport-controls', () => {
     }
   });
 
-  test('temporary skipdom probe reports light/shadow skip buttons and survives a throwing document', async (t) => {
+  test('temporary skipdom probe reports container kids, labelled buttons, and shadow hosts', async (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['document', 'fetch', 'getComputedStyle']);
     const bodies: string[] = [];
@@ -470,35 +455,79 @@ describe('transport-controls', () => {
       shadowRoot: { querySelector: () => ({}) },
       getAttribute: () => null,
     });
-    const skipEl = {
-      tagName: 'YTLR-BUTTON-RENDERER',
-      getAttribute: (k: string) => (k === 'idomkey' ? 'skipNext' : null),
+    const kidEl = {
+      tagName: 'DIV',
+      getAttribute: (k: string) => (k === 'class' ? 'kidcls' : k === 'aria-label' ? 'Next' : null),
+      innerHTML: '<svg>SKIP_NEXT icon</svg>',
+    };
+    const nextEl = {
+      tagName: 'YT-BUTTON-CONTAINER',
+      getAttribute: (k: string) => (k === 'aria-label' ? 'Next' : null),
+      parentElement: { tagName: 'DIV', getAttribute: () => 'transport-controls' },
+    };
+    const container = {
+      children: [
+        kidEl,
+        {
+          tagName: 'DIV',
+          getAttribute: () => null,
+          innerHTML: undefined,
+        },
+      ],
+      querySelectorAll: () => [shadowHost(), shadowHost(), shadowHost(), shadowHost(), { tagName: 'DIV' }],
     };
     globals['document'] = {
+      querySelector: () => container,
       querySelectorAll: (sel: string) =>
-        sel === '*' ? [shadowHost(), shadowHost(), shadowHost(), shadowHost(), { tagName: 'DIV' }] : [skipEl],
+        sel.includes('aria-label')
+          ? [
+              nextEl,
+              { tagName: 'SPAN', getAttribute: () => null },
+              {
+                tagName: 'SPAN',
+                getAttribute: () => null,
+                parentElement: { tagName: 'DIV', getAttribute: () => null },
+              },
+            ]
+          : [],
     };
 
     transformTransportControls({
       transportControls: { transportControlsRenderer: { promotedActions: [] } },
     });
     const deadline = Date.now() + 4000;
-    while (!bodies.some((b) => b.includes('"skipdom"')) && Date.now() < deadline) {
+    while (!bodies.some((b) => b.includes('"skipdom2"')) && Date.now() < deadline) {
       await new Promise((r) => setTimeout(r, 25));
     }
-    const probeBody = bodies.find((b) => b.includes('"skipdom"')) ?? '';
-    assert.match(probeBody, /"skipNext"/);
+    const probeBody = bodies.find((b) => b.includes('"skipdom2"')) ?? '';
+    assert.match(probeBody, /SKIP_NEXT icon/);
+    assert.match(probeBody, /"aria":"Next"/);
     assert.match(probeBody, /"YT-SHADOW-HOST","YT-SHADOW-HOST","YT-SHADOW-HOST","YT-SHADOW-HOST"/);
 
-    // A document whose querySelectorAll throws must be swallowed by the probe.
+    // A document whose querySelector throws must be swallowed by the probe.
     globals['document'] = {
-      querySelectorAll: () => {
+      querySelector: () => {
         throw new Error('boom');
       },
+      querySelectorAll: () => [],
     };
     transformTransportControls({
       transportControls: { transportControlsRenderer: { promotedActions: [] } },
     });
     await new Promise((r) => setTimeout(r, 2800));
+
+    // No container: kids report null and the scan falls back to document.
+    globals['document'] = {
+      querySelector: () => null,
+      querySelectorAll: () => [],
+    };
+    transformTransportControls({
+      transportControls: { transportControlsRenderer: { promotedActions: [] } },
+    });
+    const deadline2 = Date.now() + 4000;
+    while (!bodies.some((b) => b.includes('"skipdom2"') && b.includes('"kids":null')) && Date.now() < deadline2) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    assert.match(bodies.find((b) => b.includes('"kids":null')) ?? '', /"kids":null/);
   });
 });

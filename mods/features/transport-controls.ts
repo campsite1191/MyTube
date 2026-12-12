@@ -203,28 +203,43 @@ export function transformTransportControls(r: Record<string, unknown>): void {
   const renderers = getTransportControlsRenderers(r);
 
   // TEMPORARY diagnostic (remove once the surviving Next button's DOM shape
-  // is identified): 2.5s after a watch payload, report whether skip
-  // buttons exist in the light DOM or inside shadow roots, plus observer
-  // removal counters — the button survives payload deletion + CSS hide +
-  // the MutationObserver on TV.
+  // is identified): 2.5s after a watch payload, dump the rendered transport
+  // container's children, Next/Previous-labelled elements, and shadow hosts
+  // containing skip buttons, plus observer counters — the button survives
+  // payload deletion + CSS hide + the MutationObserver on TV.
   setTimeout(() => {
     try {
       if (typeof document === 'undefined') return;
-      const found = Array.from(document.querySelectorAll(SKIP_BUTTON_SELECTOR)).map((el) => ({
-        tag: el.tagName,
-        key: el.getAttribute('idomkey'),
-        display: getComputedStyle(el).display,
-      }));
+      const container = document.querySelector('[idomkey="transport-controls"]');
+      const kids = container
+        ? Array.from(container.children).map((el) => ({
+            tag: el.tagName,
+            key: el.getAttribute('idomkey'),
+            aria: el.getAttribute('aria-label'),
+            cls: (el.getAttribute('class') ?? '').slice(0, 40),
+            html: (el.innerHTML ?? '').slice(0, 160),
+          }))
+        : null;
+      const labelled = Array.from(document.querySelectorAll('[aria-label="Next"],[aria-label="Previous"]')).map(
+        (el) => ({
+          tag: el.tagName,
+          aria: el.getAttribute('aria-label'),
+          parent: el.parentElement?.tagName ?? null,
+          parentKey: el.parentElement?.getAttribute('idomkey') ?? null,
+        })
+      );
       const shadowHosts: string[] = [];
-      for (const el of Array.from(document.querySelectorAll('*')).slice(0, 500)) {
+      const scanRoot: ParentNode = container ?? document;
+      for (const el of Array.from(scanRoot.querySelectorAll('*'))) {
         const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
         if (sr?.querySelector(SKIP_BUTTON_SELECTOR)) {
           shadowHosts.push(el.tagName);
           if (shadowHosts.length >= 4) break;
         }
       }
-      diagReport('skipdom', {
-        found,
+      diagReport('skipdom2', {
+        kids,
+        labelled,
         shadowHosts,
         removals: skipRemovalStats.removals,
         batches: skipRemovalStats.batches,
