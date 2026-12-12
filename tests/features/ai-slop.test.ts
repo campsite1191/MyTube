@@ -798,6 +798,26 @@ describe('badge injection', () => {
     const searchLockups = readFixture('tv-search-lockups.json');
     const browseLockups = readFixture('tv-browse-lockups.json');
 
+    // Before the channel lockup is processed, a UC-only tile for fantasyAi
+    // cannot match yet (handle-only blocklist, nothing learned).
+    const earlyOverlays: Array<Record<string, unknown>> = [];
+    const earlyTile: FeedItem = {
+      lockupViewModel: {
+        contentType: 'LOCKUP_CONTENT_TYPE_VIDEO',
+        contentId: 'vid000000011',
+        contentImage: { thumbnailViewModel: { overlays: earlyOverlays } },
+        rendererContext: {
+          commandContext: {
+            onTap: {
+              innertubeCommand: { browseEndpoint: { browseId: 'UC1DbwWLN227jLinflItAusg' } },
+            },
+          },
+        },
+      },
+    };
+    assert.equal(applyAiSlopBadge(earlyTile), null);
+    assert.equal(earlyOverlays.length, 0);
+
     const channelLockup = searchLockups.find((l) => l.lockupViewModel?.contentType === 'LOCKUP_CONTENT_TYPE_CHANNEL');
     assert.ok(channelLockup, 'search fixture contains the fantasyAi channel lockup');
     const channelIdentity = extractChannelIdentity(channelLockup);

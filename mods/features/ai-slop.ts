@@ -17,6 +17,7 @@
  * home tiles carry only the id while the watch page's related shelf carries
  * both: the pair is learned there and the home feed matches through it.
  */
+import { diagReport } from '../core/diag-report.ts';
 import { onNavigation } from '../core/lifecycle.ts';
 import { LIST_REQUEST_TIMEOUT_MS, withRequestTimeout } from '../core/request-timeout.ts';
 import type { FeedItem } from '../types/innertube.ts';
@@ -191,7 +192,11 @@ export function extractChannelIdentity(item: FeedItem | null | undefined): Chann
   };
 
   visit(target, 0);
-  if (pairChannelId && pairHandle) rememberChannelHandle(pairChannelId, pairHandle);
+  if (pairChannelId && pairHandle) {
+    rememberChannelHandle(pairChannelId, pairHandle);
+    // TEMPORARY diagnostic (remove once badge delivery is confirmed on TV).
+    diagReport('aislop-pair', { pairChannelId, pairHandle });
+  }
   return { handles: [...handles], channelIds: [...channelIds] };
 }
 
@@ -365,6 +370,23 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
       injected = appendTileOverlayBadge(tile, label) || appendTileMetadataBadge(tile, label);
     } else if (lockup) {
       injected = appendLockupOverlayBadge(lockup, label);
+    }
+  }
+
+  // TEMPORARY diagnostic (remove once badge delivery is confirmed on TV):
+  // channel lockups (pair learning) + any tile carrying the fantasyAi id.
+  if (lockup) {
+    const lockupType = lockup['contentType'];
+    const isChannel = typeof lockupType === 'string' && lockupType.includes('CHANNEL');
+    if (isChannel || severity || identity.channelIds.includes('UC1DbwWLN227jLinflItAusg')) {
+      diagReport('aislop', {
+        contentId: lockup['contentId'],
+        contentType: lockupType,
+        identity,
+        learned: identity.channelIds.map((id) => channelHandleById.get(id) ?? null),
+        severity,
+        injected,
+      });
     }
   }
 
