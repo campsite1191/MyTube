@@ -8,6 +8,7 @@
  * enforced by `tests/integration/repo-invariants.test.ts`. Self-contained:
  * it shares no helpers with the player-bar info half.
  */
+import { diagReport } from '../core/diag-report.ts';
 import { createInstaller } from '../core/installer.ts';
 import { getActiveWatchVideoId } from '../core/lifecycle.ts';
 import { injectCss } from '../core/styles.ts';
@@ -34,10 +35,13 @@ const SKIP_BUTTON_SELECTOR = '[idomkey="skipPrevious"], [idomkey="skipNext"]';
  * Payload deletion is not enough on TV: Kabuki also synthesizes the button
  * client-side, and its inline styles beat the stylesheet hide below.
  */
-function removeSkipButtons(rootNode: ParentNode): void {
+function removeSkipButtons(rootNode: ParentNode): number {
+  let removed = 0;
   rootNode.querySelectorAll(SKIP_BUTTON_SELECTOR).forEach((el) => {
     el.remove();
+    removed++;
   });
+  return removed;
 }
 
 /**
@@ -62,8 +66,11 @@ export const installTransportControlsStyles = createInstaller(
     if (typeof MutationObserver === 'undefined') return;
     const root = document.documentElement;
     if (!root) return;
-    removeSkipButtons(document);
+    // TEMPORARY diagnostic counters (remove with the probe below).
+    let removals = removeSkipButtons(document);
+    let mutationBatches = 0;
     const observer = new MutationObserver((records) => {
+      mutationBatches++;
       for (const record of records) {
         for (const node of record.addedNodes) {
           if (node.nodeType !== 1) continue;
@@ -71,13 +78,35 @@ export const installTransportControlsStyles = createInstaller(
           const key = el.getAttribute?.('idomkey');
           if (key === 'skipNext' || key === 'skipPrevious') {
             el.remove();
+            removals++;
           } else {
-            removeSkipButtons(el);
+            removals += removeSkipButtons(el);
           }
         }
       }
     });
     observer.observe(root, { childList: true, subtree: true });
+    // TEMPORARY diagnostic (remove once the surviving Next button's DOM
+    // shape is identified): the button still renders on TV despite payload
+    // deletion, CSS hide, and this observer — report what actually exists
+    // in the DOM, including inside shadow roots the observer cannot see.
+    setTimeout(() => {
+      if (typeof document === 'undefined') return;
+      const found = Array.from(document.querySelectorAll(SKIP_BUTTON_SELECTOR)).map((el) => ({
+        tag: el.tagName,
+        key: el.getAttribute('idomkey'),
+        display: getComputedStyle(el).display,
+      }));
+      const shadowHosts: string[] = [];
+      for (const el of Array.from(document.querySelectorAll('*')).slice(0, 500)) {
+        const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
+        if (sr?.querySelector(SKIP_BUTTON_SELECTOR)) {
+          shadowHosts.push(el.tagName);
+          if (shadowHosts.length >= 4) break;
+        }
+      }
+      diagReport('skipdom', { found, shadowHosts, removals, mutationBatches });
+    }, 1500);
     return () => observer.disconnect();
   },
   () => typeof document !== 'undefined'

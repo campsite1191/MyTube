@@ -313,7 +313,13 @@ describe('transport-controls', () => {
 
   test('installTransportControlsStyles removes rendered skip buttons via observer', async (t) => {
     const globals = globalThis as Record<string, unknown>;
-    preserveGlobals(t, ['document', 'MutationObserver', 'CSSStyleSheet']);
+    preserveGlobals(t, ['document', 'MutationObserver', 'CSSStyleSheet', 'fetch', 'getComputedStyle']);
+    const diagBodies: string[] = [];
+    globals['fetch'] = async (_url: unknown, init?: { body?: string }) => {
+      diagBodies.push(init?.body ?? '');
+      return new Response('ok');
+    };
+    globals['getComputedStyle'] = () => ({ display: 'block' });
 
     globals['CSSStyleSheet'] = class {
       cssText = '';
@@ -371,7 +377,16 @@ describe('transport-controls', () => {
     globals['document'] = {
       adoptedStyleSheets: [],
       documentElement: { tagName: 'HTML' },
-      querySelectorAll: () => [preExisting],
+      querySelectorAll: () => [
+        preExisting,
+        ...Array.from({ length: 4 }, () => ({
+          tagName: 'YT-SHADOW-HOST',
+          shadowRoot: { querySelector: () => ({}) },
+          getAttribute: (k: string) => (k === 'idomkey' ? 'skipNext' : null),
+          remove: () => {},
+          textContent: '',
+        })),
+      ],
     };
 
     const restore = installTransportControlsStyles();
@@ -384,7 +399,22 @@ describe('transport-controls', () => {
     assert.equal(nestedSkip.removed, true, 'nested skip button in added subtree removed');
     assert.equal(wrapper.removed, false, 'wrapper itself stays');
 
+    // The deferred DOM probe reports what remains + observer counters.
+    const deadline = Date.now() + 3000;
+    while (!diagBodies.some((b) => b.includes('"skipdom"')) && Date.now() < deadline) {
+      await new Promise((r) => setTimeout(r, 25));
+    }
+    const probeBody = diagBodies.find((b) => b.includes('"skipdom"')) ?? '';
+    assert.match(probeBody, /"shadowHosts":\["YT-SHADOW-HOST","YT-SHADOW-HOST","YT-SHADOW-HOST","YT-SHADOW-HOST"\]/);
+    assert.match(probeBody, /"removals":[1-9]/);
+
     restore();
+
+    // A probe firing after document teardown must bail out quietly.
+    const restoreAgain = installTransportControlsStyles();
+    restoreAgain();
+    delete globals['document'];
+    await new Promise((r) => setTimeout(r, 1700));
     assert.equal(disconnected, true, 'uninstall disconnects the observer');
   });
 
