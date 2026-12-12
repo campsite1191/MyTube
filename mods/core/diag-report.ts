@@ -128,8 +128,37 @@ function advanceCapture(): void {
   }
 }
 
+let diagWs: WebSocket | null = null;
+
+/**
+ * Best-effort WebSocket exfiltration to the laptop capture listener: when
+ * the platform allows ws:// to a private address from the secure TV page
+ * context, captures arrive exact instead of via OCR. Any failure (mixed
+ * content, PNA, no listener) silently falls back to overlay-only.
+ */
+function wsSendCapture(kind: string, text: string): void {
+  try {
+    if (!diagWs) {
+      diagWs = new WebSocket('ws://192.168.1.132:8797');
+      diagWs.onopen = () => {
+        diagWs?.send(JSON.stringify({ kind, text }));
+      };
+      diagWs.onerror = () => {
+        diagWs = null;
+      };
+      return;
+    }
+    if (diagWs.readyState === 1) {
+      diagWs.send(JSON.stringify({ kind, text }));
+    }
+  } catch {
+    diagWs = null;
+  }
+}
+
 /** Queues a text capture for chunked overlay rotation; never throws. */
 export function diagCapture(kind: string, text: string): void {
+  wsSendCapture(kind, text);
   const lines: string[] = [];
   for (let i = 0; i < text.length; i += CAPTURE_LINE_CHARS) {
     lines.push(text.slice(i, i + CAPTURE_LINE_CHARS));

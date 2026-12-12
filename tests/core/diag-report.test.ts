@@ -83,7 +83,7 @@ describe('diagReport', () => {
 describe('diagCapture chunked overlay rotation', () => {
   const installCaptureFakes = (t: { after: (fn: () => void) => void }) => {
     const globals = globalThis as Record<string, unknown>;
-    preserveGlobals(t, ['document', 'setInterval', 'clearInterval', 'fetch']);
+    preserveGlobals(t, ['document', 'setInterval', 'clearInterval', 'fetch', 'WebSocket']);
     const el = { id: '', style: { cssText: '' }, textContent: '' };
     globals['document'] = {
       getElementById: (id: string) => (el.id === id ? el : null),
@@ -95,6 +95,10 @@ describe('diagCapture chunked overlay rotation', () => {
       },
     };
     globals['fetch'] = async () => new Response('ok');
+    globals['WebSocket'] = class {
+      readyState = 0;
+      send(): void {}
+    };
     const intervalCbs: Array<() => void> = [];
     globals['setInterval'] = ((cb: () => void) => {
       intervalCbs.push(cb);
@@ -142,6 +146,75 @@ describe('diagCapture chunked overlay rotation', () => {
     for (let i = 0; i < text.length; i++) sum = (sum + text.charCodeAt(i) * (i + 1)) % 997;
     return sum;
   };
+
+  test('websocket capture channel opens once, sends when open, and resets on error', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'document', 'setInterval', 'clearInterval', 'fetch', 'WebSocket']);
+    const el = { id: '', style: { cssText: '' }, textContent: '' };
+    globals['document'] = {
+      getElementById: (id: string) => (el.id === id ? el : null),
+      createElement: () => el,
+      documentElement: {
+        appendChild: (child: { id: string }) => {
+          el.id = child.id;
+        },
+      },
+    };
+    globals['fetch'] = async () => new Response('ok');
+    const intervalCbs: Array<() => void> = [];
+    globals['setInterval'] = ((cb: () => void) => {
+      intervalCbs.push(cb);
+      return intervalCbs.length;
+    }) as unknown as typeof setInterval;
+    globals['clearInterval'] = (() => {}) as unknown as typeof clearInterval;
+
+    class FakeWs {
+      static instances: FakeWs[] = [];
+      static failConstructor = false;
+      readyState = 0;
+      sent: string[] = [];
+      onopen: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      constructor() {
+        if (FakeWs.failConstructor) throw new Error('ws blocked');
+        FakeWs.instances.push(this);
+      }
+      send(data: string): void {
+        this.sent.push(data);
+      }
+    }
+    globals['WebSocket'] = FakeWs;
+
+    diagCapture('ws1', 'hello');
+    assert.equal(FakeWs.instances.length, 1);
+    const ws = FakeWs.instances[0] as FakeWs;
+    // Still connecting on the next capture: no send attempted.
+    diagCapture('ws2', 'queued-behind');
+    assert.equal(ws.sent.length, 0);
+    // Open flushes the first capture; the queued rotation drains normally.
+    ws.readyState = 1;
+    ws.onopen?.();
+    assert.equal(ws.sent.length, 1);
+    assert.match(ws.sent[0] ?? '', /"kind":"ws1"/);
+    diagCapture('ws3', 'after-open');
+    assert.equal(ws.sent.length, 2);
+    // Error resets the channel; the next capture dials a fresh socket.
+    ws.onerror?.();
+    diagCapture('ws4', 'redial');
+    assert.equal(FakeWs.instances.length, 2);
+    // A stale onopen after error must not throw (optional-send guard).
+    assert.doesNotThrow(() => ws.onopen?.());
+    // Constructor failure is swallowed.
+    const ws2 = FakeWs.instances[1] as FakeWs;
+    ws2.onerror?.();
+    FakeWs.failConstructor = true;
+    assert.doesNotThrow(() => diagCapture('ws5', 'boom'));
+    FakeWs.failConstructor = false;
+    // Drain the rotation queue so later tests start clean.
+    for (let i = 0; i < 30 && !el.textContent.startsWith('CAPDONE'); i++) {
+      for (const cb of [...intervalCbs]) cb();
+    }
+  });
 
   test('rotates chunks, queues a second capture, and stops cleanly', (t) => {
     const { el, intervalCbs, step } = installCaptureFakes(t);

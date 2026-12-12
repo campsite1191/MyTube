@@ -739,6 +739,33 @@ describe('filterStreamingFormats audit edges', () => {
     }
   });
 
+  test('real captured Cobalt TV formats carry fps/height and rank by tier+bitrate', () => {
+    // tv-cobalt-formats.json: reduced adaptiveFormats from the Cobalt TV
+    // /player response for the MrBeast smoke video, captured on-device via
+    // a temporary diag build. Pins the field presence the probe relies on
+    // (`fps`, never `frameRate`) on the TV client specifically.
+    const root = path.resolve(import.meta.dirname, '..', '..');
+    const fixture = JSON.parse(
+      fs.readFileSync(path.join(root, 'tests', 'fixtures', 'tv-cobalt-formats.json'), 'utf8')
+    ) as { videoId: string; adaptiveFormats: StreamingFormatEntry[] };
+    assert.equal(fixture.videoId, '_c2e1NcI3Sc');
+    const videoFormats = fixture.adaptiveFormats.filter((f) => f.mimeType?.startsWith('video/'));
+    assert.ok(videoFormats.length > 0);
+    for (const format of videoFormats) {
+      assert.equal(typeof format.height, 'number', `itag ${format.itag} height`);
+      assert.equal(typeof format['fps'], 'number', `itag ${format.itag} fps`);
+    }
+    const filtered = filterStreamingFormats(fixture.adaptiveFormats);
+    assert.equal(filtered.length, fixture.adaptiveFormats.length);
+    const at2160 = filtered.filter((f) => f.height === 2160);
+    assert.ok(at2160.length >= 2, 'multiple 2160p candidates');
+    // Tier-1 (VP9/AV1) at 2160p is bitrate-ordered: VP9 18.0M before AV1 15.7M.
+    assert.deepEqual(
+      at2160.slice(0, 2).map((f) => f.itag),
+      [313, 401]
+    );
+  });
+
   test('clears stale audioIsDefault on named tracks when the winning track has no id', () => {
     const namedDescriptive: StreamingFormatEntry = {
       itag: 142,
