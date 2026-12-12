@@ -364,7 +364,7 @@ describe('severity matching', () => {
     });
   });
 
-  test('prepends a metadata text badge part to lockups while keeping the overlay badge', async () => {
+  test('badges lockups with the bottom-overlay pill only, leaving metadata untouched', async () => {
     const overlays: Array<Record<string, unknown>> = [];
     const parts: Array<Record<string, unknown>> = [{ text: { content: 'channel' } }];
     const lockup: FeedItem = {
@@ -388,9 +388,9 @@ describe('severity matching', () => {
     await seedLists(CHANNEL_ID);
     assert.equal(applyAiSlopBadge(lockup), 'block');
     assert.equal(overlays.length, 1);
-    // Badge is the FIRST metadata part (badge-first, like YouTube's 4K badge).
-    assert.deepEqual(parts[0], { text: { content: 'AI' } });
-    assert.deepEqual(parts[1], { text: { content: 'channel' } });
+    // The pill is the only badge (verified on TV, r117); metadata text
+    // parts are left exactly as delivered.
+    assert.deepEqual(parts, [{ text: { content: 'channel' } }]);
 
     // No usable metadata rows: overlay badge alone still badges.
     const overlays2: Array<Record<string, unknown>> = [];
@@ -462,7 +462,8 @@ describe('severity matching', () => {
       },
     ]);
 
-    // Non-array badges: pill injection declines, metadata badge still applies.
+    // Non-array badges: no usable pill slot, so the lockup stays unbadged
+    // and its metadata is not modified either.
     const parts: Array<Record<string, unknown>> = [{ text: { content: 'channel' } }];
     const badBadges: FeedItem = {
       lockupViewModel: {
@@ -482,8 +483,8 @@ describe('severity matching', () => {
         },
       },
     } as unknown as FeedItem;
-    assert.equal(applyAiSlopBadge(badBadges), 'block');
-    assert.deepEqual(parts[0], { text: { content: 'AI' } });
+    assert.equal(applyAiSlopBadge(badBadges), null);
+    assert.deepEqual(parts, [{ text: { content: 'channel' } }]);
   });
 
   test('bounds the learned channel-handle map by clearing it at the cap', async () => {

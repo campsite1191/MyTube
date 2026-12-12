@@ -335,9 +335,9 @@ const LOCKUP_BADGE_STYLE = 'THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT';
  * exact `thumbnailBottomOverlayViewModel` shape captured from TV payloads
  * (see tests/fixtures/tv-search-lockups.json). The earlier
  * `thumbnailOverlayBadgeView` shape does not exist in real lockups and
- * never rendered on TV; whether Kabuki renders bottom-overlay badges on
- * SHORT lockups (whose captured overlays are absent) is verified
- * on-device — the metadata text badge below is the guaranteed fallback.
+ * never rendered on TV. Verified on-device (r117): the pill renders
+ * on SHORT, VIDEO, and CHANNEL lockups alike — the single badge,
+ * 4K-style, first in the bottom-overlay badges.
  */
 function appendLockupOverlayBadge(lockup: Record<string, unknown>, label: string): boolean {
   const thumbnail = readRecordPath(lockup, 'contentImage', 'thumbnailViewModel');
@@ -366,26 +366,6 @@ function appendLockupOverlayBadge(lockup: Record<string, unknown>, label: string
 }
 
 /**
- * Prepends the badge as the FIRST lockup metadata text part ("AI • …"),
- * ahead of the channel name — badge-first like YouTube's own 4K badge.
- * Metadata text always renders, so this is the guaranteed-visible
- * fallback alongside the bottom-overlay pill badge above (whose
- * rendering on SHORT lockups is verified separately on-device).
- */
-function appendLockupMetadataBadge(lockup: Record<string, unknown>, label: string): boolean {
-  const meta = readRecordPath(lockup, 'metadata', 'lockupMetadataViewModel', 'metadata', 'contentMetadataViewModel');
-  const rows = isRecord(meta) ? meta['metadataRows'] : undefined;
-  if (!Array.isArray(rows)) return false;
-  for (const row of rows) {
-    const parts = isRecord(row) ? row['metadataParts'] : undefined;
-    if (!Array.isArray(parts)) continue;
-    parts.unshift({ text: { content: label } });
-    return true;
-  }
-  return false;
-}
-
-/**
  * Badges one feed item when its channel is listed. Returns the severity the
  * item is marked with, or null when it is unlisted or has no badge slot.
  */
@@ -411,8 +391,6 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
       injected = appendTileOverlayBadge(tile, label) || appendTileMetadataBadge(tile, label);
     } else if (lockup) {
       injected = appendLockupOverlayBadge(lockup, label);
-      // Metadata text badge regardless of overlay outcome (see helper).
-      injected = appendLockupMetadataBadge(lockup, label) || injected;
     }
   }
 
