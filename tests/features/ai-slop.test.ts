@@ -362,7 +362,7 @@ describe('severity matching', () => {
     });
   });
 
-  test('appends a metadata text badge part to lockups while keeping the overlay badge', async () => {
+  test('prepends a metadata text badge part to lockups while keeping the overlay badge', async () => {
     const overlays: Array<Record<string, unknown>> = [];
     const parts: Array<Record<string, unknown>> = [{ text: { content: 'channel' } }];
     const lockup: FeedItem = {
@@ -386,7 +386,9 @@ describe('severity matching', () => {
     await seedLists(CHANNEL_ID);
     assert.equal(applyAiSlopBadge(lockup), 'block');
     assert.equal(overlays.length, 1);
-    assert.deepEqual(parts[parts.length - 1], { text: { content: 'AI' } });
+    // Badge is the FIRST metadata part (badge-first, like YouTube's 4K badge).
+    assert.deepEqual(parts[0], { text: { content: 'AI' } });
+    assert.deepEqual(parts[1], { text: { content: 'channel' } });
 
     // No usable metadata rows: overlay badge alone still badges.
     const overlays2: Array<Record<string, unknown>> = [];

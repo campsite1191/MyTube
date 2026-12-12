@@ -340,10 +340,12 @@ function appendLockupOverlayBadge(lockup: Record<string, unknown>, label: string
 }
 
 /**
- * Appends the badge as a lockup metadata text part ("… • AI"). TV Kabuki
- * does not render thumbnail-overlay badges on SHORT lockups (verified
- * on-device: injected:true yet no pill visible), while metadata text
- * always renders — belt and suspenders alongside the overlay badge.
+ * Prepends the badge as the FIRST lockup metadata text part ("AI • …"),
+ * ahead of the channel name — badge-first like YouTube's own 4K badge.
+ * TV Kabuki does not render thumbnail-overlay badges on SHORT lockups
+ * (verified on-device: injected:true yet no pill visible), while
+ * metadata text always renders — belt and suspenders alongside the
+ * overlay badge.
  */
 function appendLockupMetadataBadge(lockup: Record<string, unknown>, label: string): boolean {
   const meta = readRecordPath(lockup, 'metadata', 'lockupMetadataViewModel', 'metadata', 'contentMetadataViewModel');
@@ -352,7 +354,7 @@ function appendLockupMetadataBadge(lockup: Record<string, unknown>, label: strin
   for (const row of rows) {
     const parts = isRecord(row) ? row['metadataParts'] : undefined;
     if (!Array.isArray(parts)) continue;
-    parts.push({ text: { content: label } });
+    parts.unshift({ text: { content: label } });
     return true;
   }
   return false;
