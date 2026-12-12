@@ -41,7 +41,7 @@ function makeElement(options: { matches?: boolean; width?: number; height?: numb
   return element;
 }
 
-function makeDocument(options: { host?: FakeHost | null; roots?: FakeElement[] } = {}): {
+function makeDocument(options: { host?: FakeHost | null; roots?: FakeElement[]; shortsPage?: boolean } = {}): {
   doc: Document;
   listeners: Map<string, Set<EventListener>>;
   removeCalls: string[];
@@ -49,6 +49,15 @@ function makeDocument(options: { host?: FakeHost | null; roots?: FakeElement[] }
   const listeners = new Map<string, Set<EventListener>>();
   const removeCalls: string[] = [];
   const doc = {
+    ...(options.shortsPage
+      ? {
+          body: {
+            classList: {
+              contains: (name: string): boolean => name === 'WEB_PAGE_TYPE_SHORTS',
+            },
+          },
+        }
+      : {}),
     querySelector: () => options.host ?? null,
     querySelectorAll: () => (options.roots ?? []) as unknown as NodeListOf<HTMLElement>,
     addEventListener: (type: string, fn: EventListener) => {
@@ -224,7 +233,7 @@ describe('vote-focus-guard on Shorts', () => {
   function installBars(t: { after: (fn: () => void) => void }, bars: FakeShortsBar[]): ReturnType<typeof makeDocument> {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['document']);
-    const documentMock = makeDocument({ roots: bars as unknown as FakeElement[] });
+    const documentMock = makeDocument({ roots: bars as unknown as FakeElement[], shortsPage: true });
     globals['document'] = documentMock.doc;
     return documentMock;
   }

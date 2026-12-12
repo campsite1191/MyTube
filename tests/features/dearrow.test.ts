@@ -95,6 +95,17 @@ describe('DeArrow branding helpers', () => {
       ]),
       { title: 'Locked Higher', votes: 2, locked: true }
     );
+    // Malformed addon entries (cast JSON) are skipped, never win or throw.
+    assert.deepEqual(
+      selectWinningBrandingEntry([
+        null,
+        { title: 'String votes', votes: '99' },
+        { title: 'NaN votes', votes: Number.NaN },
+        { title: 'Infinite votes', votes: Number.POSITIVE_INFINITY },
+        { title: 'Valid', votes: 1 },
+      ] as unknown as Array<{ title: string; votes: number }>),
+      { title: 'Valid', votes: 1 }
+    );
   });
 
   test('applyDeArrowBrandingToItem updates titles, prepends thumbnail once, honors original entries, and preserves fallbacks', () => {
@@ -141,6 +152,21 @@ describe('DeArrow branding helpers', () => {
     });
     const emptyFromMissing = resolveDeArrowBranding({});
     assert.deepEqual(emptyFromOriginal, emptyFromMissing);
+    assert.deepEqual(resolveDeArrowBranding(null as unknown as DeArrowBrandingResponse), {
+      title: null,
+      timestamp: null,
+    });
+    assert.deepEqual(
+      resolveDeArrowBranding({
+        titles: [{ title: 42, votes: 10 }],
+        thumbnails: [],
+      } as unknown as DeArrowBrandingResponse),
+      { title: null, timestamp: null }
+    );
+    assert.deepEqual(resolveDeArrowBranding({ titles: [{ title: '', votes: 10 }] }), {
+      title: null,
+      timestamp: null,
+    });
     assert.deepEqual(
       resolveDeArrowBranding({
         titles: [{ title: 'Kept', votes: 3 }],

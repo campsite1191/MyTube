@@ -34,18 +34,16 @@ import {
   keepTransportSelectionOffVotes,
   SHORTS_DISLIKE_SELECTOR,
   SHORTS_LIKE_SELECTOR,
+  TRANSPORT_CONTROLS_DOM_SELECTOR,
+  VOTE_CONTAINER_SELECTOR,
 } from './vote-focus-guard.ts';
 
 const LIKE_BUTTON_SELECTOR =
   'ytlr-watch-default yt-button-container[idomkey="like-button"], ytlr-watch-default [idomkey="like-button"]';
 const DISLIKE_BUTTON_SELECTOR =
   'ytlr-watch-default yt-button-container[idomkey="dislike-button"], ytlr-watch-default [idomkey="dislike-button"]';
-const VOTE_CONTAINER_SELECTOR =
-  'ytlr-watch-default ytlr-like-button-renderer, ytlr-watch-default [idomkey="like-dislike-container"]';
 const FOCUSABLE_CHILD_SELECTOR =
   '[hybridnavfocusable]:not([hybridnavfocusable="false"]), [tabindex]:not([tabindex="-1"])';
-const TRANSPORT_CONTROLS_DOM_SELECTOR =
-  'ytlr-watch-default [idomkey="transport-controls"], ytlr-watch-default ytlr-player-actions-container';
 const LIKE_RENDERER_SELECTOR = 'ytlr-watch-default ytlr-like-button-renderer';
 
 type LikeRendererHost = Element & { __instance?: { props?: unknown } };

@@ -145,6 +145,23 @@ describe('whenYttvReady watcher paths', () => {
     });
     assert.equal(fastCalled, 1);
 
+    // A throwing immediate callback is isolated and logged, not propagated.
+    const prevError = console.error;
+    const logged: unknown[][] = [];
+    console.error = (...args: unknown[]) => {
+      logged.push(args);
+    };
+    try {
+      assert.doesNotThrow(() =>
+        whenYttvReady(() => {
+          throw new Error('immediate callback boom');
+        })
+      );
+    } finally {
+      console.error = prevError;
+    }
+    assert.ok(logged.some((args) => String(args[0]).includes('[YttvBridge] Ready callback failed:')));
+
     // 2. DOMContentLoaded / timer trigger + throwing callback + deduplicated waiters.
     let nextTimerId = 1;
     const scheduledTimers = new Map<number, () => void>();

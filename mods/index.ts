@@ -104,6 +104,8 @@ const DEFERRED_INSTALLS: BootstrapInstall[] = [
  * disable one misbehaving feature on-device without a rebuild. Add them
  * only when TV-side diagnosis actually needs them.
  */
+let bundleErrorListenersWin: object | null = null;
+
 export function bootstrapMods(
   syncInstalls: BootstrapInstall[] = SYNC_INSTALLS,
   deferredInstalls: BootstrapInstall[] = DEFERRED_INSTALLS
@@ -116,12 +118,15 @@ export function bootstrapMods(
   // prefix so `adb logcat | grep MyTube` finds every failure a feature did
   // not catch itself, with the original error/stack preserved. Registered
   // before any install runs so even bootstrap-time throws are covered.
-  win.addEventListener?.('error', (event: ErrorEvent) => {
-    console.error(`[MyTube] uncaught error: ${event.message}`, event.error ?? `${event.filename}:${event.lineno}`);
-  });
-  win.addEventListener?.('unhandledrejection', (event: PromiseRejectionEvent) => {
-    console.error('[MyTube] unhandled rejection:', event.reason);
-  });
+  if (bundleErrorListenersWin !== win) {
+    bundleErrorListenersWin = win;
+    win.addEventListener?.('error', (event: ErrorEvent) => {
+      console.error(`[MyTube] uncaught error: ${event.message}`, event.error ?? `${event.filename}:${event.lineno}`);
+    });
+    win.addEventListener?.('unhandledrejection', (event: PromiseRejectionEvent) => {
+      console.error('[MyTube] unhandled rejection:', event.reason);
+    });
+  }
 
   for (const install of syncInstalls) {
     runInstall(install);

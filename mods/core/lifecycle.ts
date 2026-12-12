@@ -222,7 +222,7 @@ const navigationHandlers = new Set<NavigationHandler>();
 
 /** Invokes every navigation handler, isolating failures so one cannot break the router or the others. */
 function notifyNavigationHandlers(): void {
-  for (const handler of navigationHandlers) {
+  for (const handler of [...navigationHandlers]) {
     try {
       handler();
     } catch (error) {
@@ -251,7 +251,7 @@ function handleRouteChange(): void {
   activeWatchVideoId = nextVideoId;
   activeWatchAbort = new AbortController();
   const { signal } = activeWatchAbort;
-  for (const handler of watchSessionHandlers) {
+  for (const handler of [...watchSessionHandlers]) {
     if (signal.aborted) break;
     try {
       handler(nextVideoId, signal);
@@ -277,7 +277,7 @@ function handleShortsRouteChange(): void {
   activeShortsVideoId = nextVideoId;
   activeShortsAbort = new AbortController();
   const { signal } = activeShortsAbort;
-  for (const handler of shortsSessionHandlers) {
+  for (const handler of [...shortsSessionHandlers]) {
     if (signal.aborted) break;
     try {
       handler(nextVideoId, signal);
@@ -303,24 +303,32 @@ function installNavigationRouter(): void {
   const hist = targetWindow.history;
   const origPushState = typeof hist?.pushState === 'function' ? hist.pushState : null;
   const origReplaceState = typeof hist?.replaceState === 'function' ? hist.replaceState : null;
-  if (hist && origPushState) {
-    hist.pushState = function (this: History, ...args: Parameters<History['pushState']>): void {
-      origPushState.apply(this, args);
-      handleRouteChange();
-    };
-  }
-  if (hist && origReplaceState) {
-    hist.replaceState = function (this: History, ...args: Parameters<History['replaceState']>): void {
-      origReplaceState.apply(this, args);
-      handleRouteChange();
-    };
-  }
+  const wrappedPushState: History['pushState'] | null = origPushState
+    ? function (this: History, ...args: Parameters<History['pushState']>): void {
+        origPushState.apply(this, args);
+        handleRouteChange();
+      }
+    : null;
+  const wrappedReplaceState: History['replaceState'] | null = origReplaceState
+    ? function (this: History, ...args: Parameters<History['replaceState']>): void {
+        origReplaceState.apply(this, args);
+        handleRouteChange();
+      }
+    : null;
+  if (hist && wrappedPushState) hist.pushState = wrappedPushState;
+  if (hist && wrappedReplaceState) hist.replaceState = wrappedReplaceState;
 
   restoreNavigationRouter = () => {
     targetWindow.removeEventListener?.('hashchange', handleRouteChange);
     targetWindow.removeEventListener?.('popstate', handleRouteChange);
-    if (hist && origPushState) hist.pushState = origPushState;
-    if (hist && origReplaceState) hist.replaceState = origReplaceState;
+    // Only undo wrappers this install still owns: a foreign patch layered
+    // on top of ours must keep running untouched (interceptor pattern).
+    if (hist && origPushState && wrappedPushState && hist.pushState === wrappedPushState) {
+      hist.pushState = origPushState;
+    }
+    if (hist && origReplaceState && wrappedReplaceState && hist.replaceState === wrappedReplaceState) {
+      hist.replaceState = origReplaceState;
+    }
     restoreNavigationRouter = null;
   };
 }

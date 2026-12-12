@@ -519,7 +519,11 @@ export const installSponsorBlock = createInstaller(
         pendingSegmentListeners.delete(videoId);
         if (segments.length > 0) {
           for (const callback of listeners) {
-            callback(segments, true);
+            try {
+              callback(segments, true);
+            } catch (error) {
+              console.error('[SponsorBlock] Segment listener failed:', error);
+            }
           }
         }
       });

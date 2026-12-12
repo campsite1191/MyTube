@@ -316,7 +316,10 @@ function appendTileMetadataBadge(tile: Record<string, unknown>, label: string): 
   for (const line of lines) {
     const lineItems = readRecordPath(line, 'lineRenderer')?.['items'];
     if (!Array.isArray(lineItems)) continue;
-    lineItems.push({ badgeRenderer: { badgeStyle: BADGE_STYLE, label } });
+    // Real tile line items wrap text as {lineItemRenderer:{text:{simpleText}}}
+    // (see tests/fixtures/tv-browse-surface.json); mirror that wrapper and
+    // put the badge FIRST, ahead of the channel name.
+    lineItems.unshift({ lineItemRenderer: { text: { simpleText: label } } });
     return true;
   }
   return false;
@@ -388,7 +391,13 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
   if (severity) {
     const label = BADGE_LABELS[severity];
     if (tile) {
-      injected = appendTileOverlayBadge(tile, label) || appendTileMetadataBadge(tile, label);
+      // Unlike lockups (where the bottom-overlay pill is TV-verified), the
+      // legacy tile overlay-badge shape is unproven on Kabuki TV tiles, so
+      // also place the metadata text badge — injected:true has burned us
+      // before. Drop the metadata part once tile overlay rendering is
+      // confirmed on-device.
+      injected = appendTileOverlayBadge(tile, label);
+      injected = appendTileMetadataBadge(tile, label) || injected;
     } else if (lockup) {
       injected = appendLockupOverlayBadge(lockup, label);
     }

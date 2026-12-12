@@ -16,7 +16,7 @@ import {
 import { readFormattedText } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
 
-export { installTransportControlsStyles, transformTransportControls } from '../features/transport-controls.ts';
+export { transformTransportControls } from '../features/transport-controls.ts';
 export { injectChapters } from './chapters.ts';
 
 /**

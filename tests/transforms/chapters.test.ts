@@ -112,12 +112,17 @@ describe('chapters', () => {
       getElementsByTagName: (tag: string) => (tag === 'video' ? [{ duration: 90 }] : []),
     };
 
+    // The DOM fallback only applies while vidDom is the active watch video.
+    const prevWindow = globals['window'];
+    globals['window'] = { location: { hash: '#/watch?v=vidDom', search: '' } };
     const fromDom = buildChaptersMarkerEntity({
       videoDetails: {
         videoId: 'vidDom',
         shortDescription: '0:00 Start\n0:30 End',
       },
     });
+    if (prevWindow === undefined) delete globals['window'];
+    else globals['window'] = prevWindow;
     assert.ok(fromDom);
     const domMarkers = (
       fromDom.payload.macroMarkersListEntity['markersList'] as {

@@ -39,9 +39,10 @@ describe('innertube-calls deadlines', () => {
       return timers.length;
     }) as unknown as typeof setTimeout;
 
-    // A deadline that already passed resolves null instead of waiting.
+    // A deadline that already passed resolves null instead of waiting; the
+    // already-aborted signal short-circuits before subscribing at all.
     assert.deepEqual(await getFeedbackPanelTokens('p', 'params'), []);
-    assert.equal(unsubscribed, 1);
+    assert.equal(unsubscribed, 0);
 
     // A deadline that fires while the call waits resolves null too.
     fireImmediately = false;
@@ -201,6 +202,50 @@ describe('innertube-calls error and fallback paths', () => {
     assert.deepEqual(await getFeedbackPanelTokens('p', 'params'), []);
     assert.ok(errors.length >= 2);
     assert.equal(findFeedbackToken(null), null);
+
+    // A fetch that throws synchronously when the request starts lands in
+    // the start-failure path instead of escaping the tile tap.
+    shouldRejectIdentity = false;
+    serviceMap.set('CurrentIdentityService', {
+      get: async () => ({ id: 'id-1' }),
+    });
+    const errorCountBefore = errors.length;
+    const kabukiClient = serviceMap.get('KabukiInnerTubeClient') as { fetch: unknown };
+    const origFetchMock = kabukiClient.fetch;
+    kabukiClient.fetch = () => {
+      throw new Error('fetch start failed');
+    };
+    requestNextAndNavigateChannel({ tileRenderer: { contentId: 'vidThrow' } });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.ok(
+      errors
+        .slice(errorCountBefore)
+        .some((args) => String(args).includes('[InnertubeCalls] Failed to start channel navigation request:')),
+      'sync fetch throw is logged as a start failure'
+    );
+    kabukiClient.fetch = origFetchMock;
+    const errorCountBeforeSecond = errors.length;
+
+    // A synchronous emit cancels during subscribe; the post-subscribe
+    // release then unsubscribes, and a throwing unsubscribe is swallowed.
+    kabukiClient.fetch = () => ({
+      subscribe: (onNext: (res: unknown) => void) => {
+        onNext({});
+        return {
+          unsubscribe: () => {
+            throw new Error('unsubscribe failed');
+          },
+        };
+      },
+    });
+    requestNextAndNavigateChannel({ tileRenderer: { contentId: 'vidSync' } });
+    await new Promise((r) => setTimeout(r, 0));
+    assert.equal(
+      errors.slice(errorCountBeforeSecond).some((args) => String(args).includes('Failed to start channel navigation')),
+      false,
+      'throwing unsubscribe on the sync-cancel path stays silent'
+    );
+    kabukiClient.fetch = origFetchMock;
 
     // Superseding or hashchange-cancelled channel navigation unsubscribes and drops late responses.
     let unsubscribed = 0;

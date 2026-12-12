@@ -25,7 +25,7 @@ export let suppressOverlayEnrichmentCount = 0;
  * counter unbalanced when the parse throws.
  */
 export function adjustOverlayEnrichmentSuppression(delta: 1 | -1): void {
-  suppressOverlayEnrichmentCount += delta;
+  suppressOverlayEnrichmentCount = Math.max(0, suppressOverlayEnrichmentCount + delta);
 }
 
 /**
@@ -38,7 +38,7 @@ export function adjustOverlayEnrichmentSuppression(delta: 1 | -1): void {
  */
 async function suppressOverlayEnrichment<T>(work: () => Promise<T> | T): Promise<T> {
   using guard = asDisposable(() => {
-    suppressOverlayEnrichmentCount -= 1;
+    suppressOverlayEnrichmentCount = Math.max(0, suppressOverlayEnrichmentCount - 1);
   });
   // A `using` binding is still a local: noUnusedLocals wants it referenced.
   void guard;
@@ -203,56 +203,56 @@ export function fetchShortsMetadata(videoId: string, controller: AbortController
 
   const { signal } = controller;
   const request = shortsMetaLimit(async (): Promise<string | null> => {
+    if (signal.aborted) return null;
+
+    let label: string | null = null;
     try {
-      if (signal.aborted) return null;
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-YouTube-Client-Name': ytcfg.clientName,
+        'X-YouTube-Client-Version': ytcfg.clientVersion,
+      };
+      if (ytcfg.visitorData) headers['X-Goog-Visitor-Id'] = ytcfg.visitorData;
 
-      let label: string | null = null;
-      try {
-        const headers: Record<string, string> = {
-          'Content-Type': 'application/json',
-          'X-YouTube-Client-Name': ytcfg.clientName,
-          'X-YouTube-Client-Version': ytcfg.clientVersion,
-        };
-        if (ytcfg.visitorData) headers['X-Goog-Visitor-Id'] = ytcfg.visitorData;
-
-        const response = await fetch('/youtubei/v1/reel/reel_item_watch?prettyPrint=false', {
-          method: 'POST',
-          credentials: 'same-origin',
-          headers,
-          body: JSON.stringify({
-            context: ytcfg.context,
-            playerRequest: { videoId },
-            disablePlayerResponse: true,
-          }),
-          // A deadline: one stalled call would otherwise block the serial
-          // queue behind it and leave every later shelf card blank.
-          signal: withRequestTimeout(signal),
-        });
-        if (response.ok) {
-          let json: unknown;
-          if (typeof response.text === 'function') {
-            const rawText = await response.text();
-            json = await parseJsonUnderSuppression(() => JSON.parse(rawText));
-          } else {
-            json = await parseJsonUnderSuppression(() => response.json());
-          }
-          const resolved = extractShortsMetadataFromReel(json) ?? '';
-          label = resolved;
+      const response = await fetch('/youtubei/v1/reel/reel_item_watch?prettyPrint=false', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers,
+        body: JSON.stringify({
+          context: ytcfg.context,
+          playerRequest: { videoId },
+          disablePlayerResponse: true,
+        }),
+        // A deadline: one stalled call would otherwise block the serial
+        // queue behind it and leave every later shelf card blank.
+        signal: withRequestTimeout(signal),
+      });
+      if (response.ok) {
+        let json: unknown;
+        if (typeof response.text === 'function') {
+          const rawText = await response.text();
+          json = await parseJsonUnderSuppression(() => JSON.parse(rawText));
+        } else {
+          json = await parseJsonUnderSuppression(() => response.json());
         }
-      } catch {
-        // Ignore aborted navigations, network failures, or JSON parse errors.
+        const resolved = extractShortsMetadataFromReel(json) ?? '';
+        label = resolved;
       }
-      return label;
-    } finally {
-      // Runs on every exit path, including the already-aborted early return
-      // above: without it the in-flight entry leaked and the video could
-      // never be fetched again.
-      if (inFlightShortsMeta.get(videoId) === request) {
-        inFlightShortsMeta.delete(videoId);
-      }
+    } catch {
+      // Ignore aborted navigations, network failures, or JSON parse errors.
     }
+    return label;
   });
 
   inFlightShortsMeta.set(videoId, request);
+  // Identity-checked delete in a chained finally (the dearrow pattern):
+  // runs on every exit path without the async body referencing `request`
+  // before assignment, which the previous in-body finally relied on
+  // p-limit's microtask deferral for.
+  void request.finally(() => {
+    if (inFlightShortsMeta.get(videoId) === request) {
+      inFlightShortsMeta.delete(videoId);
+    }
+  });
   return request;
 }

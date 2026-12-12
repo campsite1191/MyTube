@@ -98,11 +98,11 @@ describe('shorts-tile-dom', () => {
       return flushes.length;
     };
     let observed: { attributes: boolean; attributeFilter: string[]; subtree: boolean } | null = null;
-    let onMutation: () => void = () => {};
+    let onMutation: (records: Array<{ target: unknown }>) => void = () => {};
     let disconnects = 0;
     let observerCount = 0;
     globals['MutationObserver'] = class {
-      constructor(cb: () => void) {
+      constructor(cb: (records: Array<{ target: unknown }>) => void) {
         onMutation = cb;
         observerCount += 1;
       }
@@ -116,35 +116,35 @@ describe('shorts-tile-dom', () => {
     const line = { textContent: '' };
     const tile = { querySelector: (sel: string) => (sel.includes('yt-formatted-string') ? line : null) };
     const thumb = {
-      style: { backgroundImage: 'url("https://i.ytimg.com/vi/tileDomLate01/oar2.jpg")' },
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/lateDom0001/oar2.jpg")' },
       closest: (sel: string) => (sel === SHORT_CARD_SELECTOR ? tile : null),
     };
     let mounted = false;
     // A document without a root element watches nothing.
     globals['document'] = {};
-    updateMountedTileDom('tileDomLate01', '2.1M views • 3 days ago');
+    updateMountedTileDom('lateDom0001', '2.1M views • 3 days ago');
     assert.equal(observerCount, 0);
 
     globals['document'] = {
       documentElement: {},
-      querySelectorAll: (sel: string) => (mounted && sel.includes('/tileDomLate01/') ? [thumb] : []),
+      querySelectorAll: (sel: string) => (mounted && sel.includes('/lateDom0001/') ? [thumb] : []),
     };
 
     // The tile is not mounted yet: the label stays pending and the styles are watched.
-    updateMountedTileDom('tileDomLate01', '2.1M views • 3 days ago');
+    updateMountedTileDom('lateDom0001', '2.1M views • 3 days ago');
     assert.deepEqual(observed, { attributes: true, attributeFilter: ['style'], subtree: true });
     flushes.shift()?.();
     assert.equal(line.textContent, '');
 
     // A thumbnail style change flushes again; the tile is mounted by then.
     mounted = true;
-    onMutation();
+    onMutation([{ target: thumb }]);
     assert.equal(flushes.length, 1);
     flushes.shift()?.();
     assert.equal(line.textContent, '2.1M views • 3 days ago');
 
     // A style change with nothing pending schedules nothing.
-    onMutation();
+    onMutation([{ target: thumb }]);
     assert.equal(flushes.length, 0);
 
     // Navigation stops the watch.
@@ -156,10 +156,10 @@ describe('shorts-tile-dom', () => {
     const fakeDoc = globals['document'] as Record<string, unknown>;
     delete fakeDoc['documentElement'];
     fakeDoc['body'] = {};
-    updateMountedTileDom('tileDomLate01', '2.1M views • 3 days ago');
+    updateMountedTileDom('lateDom0001', '2.1M views • 3 days ago');
     assert.equal(observerCount, 2);
     delete fakeDoc['body'];
-    updateMountedTileDom('tileDomLate01', '2.1M views • 3 days ago');
+    updateMountedTileDom('lateDom0001', '2.1M views • 3 days ago');
     assert.equal(observerCount, 2);
   });
 
@@ -220,9 +220,9 @@ describe('shorts-tile-dom', () => {
       timers.push(cb);
       return timers.length;
     }) as unknown as typeof setTimeout;
-    let onMutation: () => void = () => {};
+    let onMutation: (records: Array<{ target: unknown }>) => void = () => {};
     globals['MutationObserver'] = class {
-      constructor(cb: () => void) {
+      constructor(cb: (records: Array<{ target: unknown }>) => void) {
         onMutation = cb;
       }
       observe(): void {}
@@ -231,16 +231,16 @@ describe('shorts-tile-dom', () => {
     const line = { textContent: '' };
     const tile = { querySelector: (sel: string) => (sel.includes('yt-formatted-string') ? line : null) };
     const thumb = {
-      style: { backgroundImage: 'url("https://i.ytimg.com/vi/tileDomRetry01/oar2.jpg")' },
+      style: { backgroundImage: 'url("https://i.ytimg.com/vi/retryDom001/oar2.jpg")' },
       closest: (sel: string) => (sel === SHORT_CARD_SELECTOR ? tile : null),
     };
     let mounted = false;
     globals['document'] = {
       documentElement: {},
-      querySelectorAll: (sel: string) => (mounted && sel.includes('/tileDomRetry01/') ? [thumb] : []),
+      querySelectorAll: (sel: string) => (mounted && sel.includes('/retryDom001/') ? [thumb] : []),
     };
 
-    updateMountedTileDom('tileDomRetry01', '3.3M views • 6 days ago');
+    updateMountedTileDom('retryDom001', '3.3M views • 6 days ago');
     flushes.shift()?.();
     // The tile is not mounted for the whole retry budget: the label stays.
     for (let attempt = 0; attempt < 4; attempt += 1) {
@@ -251,13 +251,13 @@ describe('shorts-tile-dom', () => {
 
     // The thumbnail loads later: the watched style change flushes the label.
     mounted = true;
-    onMutation();
+    onMutation([{ target: thumb }]);
     flushes.shift()?.();
     assert.equal(line.textContent, '3.3M views • 6 days ago');
 
     // A label that lands resets the budget: the next miss starts retrying again.
     mounted = false;
-    updateMountedTileDom('tileDomRetry02', '4.4M views • 7 days ago');
+    updateMountedTileDom('retryDom002', '4.4M views • 7 days ago');
     flushes.shift()?.();
     assert.equal(timers.length, 1);
   });

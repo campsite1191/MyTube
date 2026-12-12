@@ -68,6 +68,10 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
   let cancelled = false;
   let subscription: { unsubscribe?: () => void } | undefined;
   let unsubscribeNavigation: (() => void) | null = null;
+  let wakeIdentity: (() => void) | null = null;
+  const cancelledWait = new Promise<void>((resolve) => {
+    wakeIdentity = resolve;
+  });
   // A stalled response would keep the navigation listener and the
   // subscription alive for the rest of the session.
   const deadline = setTimeout(() => cancel(), INNERTUBE_CALL_TIMEOUT_MS);
@@ -82,6 +86,7 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
     } catch {
       // A throwing unsubscribe must not leave the cancel half done.
     }
+    wakeIdentity?.();
     if (activeChannelNavCancel === cancel) activeChannelNavCancel = null;
   };
   activeChannelNavCancel = cancel;
@@ -91,9 +96,12 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
   unsubscribeNavigation = onNavigation(cancel);
 
   // Resolved through `Promise.resolve` so a synchronous throw from the
-  // identity lookup lands in the rejection path instead of escaping.
+  // identity lookup lands in the rejection path instead of escaping. The
+  // cancelledWait race keeps a hung identity lookup from leaving this chain
+  // pending for the rest of the session (cancel() wakes it; `cancelled`
+  // then short-circuits the handler below).
   void Promise.resolve()
-    .then(() => identityService.get())
+    .then(() => Promise.race([identityService.get(), cancelledWait.then(() => undefined)]))
     .then((identity) => {
       if (cancelled) return;
       // The request body mirrors what the TV client sends for a watch page:
@@ -124,50 +132,67 @@ export function requestNextAndNavigateChannel(params: NextNavParams): void {
         },
       };
 
-      subscription = client.fetch(request).subscribe(
-        (response: unknown) => {
-          // Cancel before dispatching: the subscription is done either way,
-          // and cancelling first guarantees a late navigation cannot
-          // re-trigger this handler for a video the user has left.
-          const wasCancelled = cancelled;
-          cancel();
-          if (wasCancelled) return;
+      try {
+        subscription = client.fetch(request).subscribe(
+          (response: unknown) => {
+            // Cancel before dispatching: the subscription is done either way,
+            // and cancelling first guarantees a late navigation cannot
+            // re-trigger this handler for a video the user has left.
+            const wasCancelled = cancelled;
+            cancel();
+            if (wasCancelled) return;
 
-          const innerResults = readRecordPath(
-            response,
-            'contents',
-            'singleColumnWatchNextResults',
-            'results',
-            'results'
-          );
-          const items = Array.isArray(innerResults?.['contents']) ? innerResults['contents'] : undefined;
-          if (!items) return;
-
-          for (const section of items) {
-            const sectionRenderer = readRecordPath(section, 'itemSectionRenderer');
-            const sectionContents = Array.isArray(sectionRenderer?.['contents'])
-              ? sectionRenderer['contents']
-              : undefined;
-            const metadataEntry = sectionContents?.find(
-              (item) => isRecord(item) && isRecord(item['videoMetadataRenderer'])
+            const innerResults = readRecordPath(
+              response,
+              'contents',
+              'singleColumnWatchNextResults',
+              'results',
+              'results'
             );
-            const ownerRenderer = readRecordPath(metadataEntry, 'videoMetadataRenderer', 'owner', 'videoOwnerRenderer');
-            if (ownerRenderer?.['navigationEndpoint']) {
-              dispatchYttvCommand(ownerRenderer['navigationEndpoint']);
-              return;
+            const items = Array.isArray(innerResults?.['contents']) ? innerResults['contents'] : undefined;
+            if (!items) return;
+
+            for (const section of items) {
+              const sectionRenderer = readRecordPath(section, 'itemSectionRenderer');
+              const sectionContents = Array.isArray(sectionRenderer?.['contents'])
+                ? sectionRenderer['contents']
+                : undefined;
+              const metadataEntry = sectionContents?.find(
+                (item) => isRecord(item) && isRecord(item['videoMetadataRenderer'])
+              );
+              const ownerRenderer = readRecordPath(
+                metadataEntry,
+                'videoMetadataRenderer',
+                'owner',
+                'videoOwnerRenderer'
+              );
+              if (ownerRenderer?.['navigationEndpoint']) {
+                dispatchYttvCommand(ownerRenderer['navigationEndpoint']);
+                return;
+              }
             }
-          }
-        },
-        (err) => {
-          cancel();
-          console.error('[InnertubeCalls] Failed to resolve channel navigation:', err);
-        },
-        // A stream that completes without a response is done either way.
-        () => cancel()
-      );
+          },
+          (err) => {
+            cancel();
+            console.error('[InnertubeCalls] Failed to resolve channel navigation:', err);
+          },
+          // A stream that completes without a response is done either way.
+          () => cancel()
+        );
+      } catch (err) {
+        cancel();
+        console.error('[InnertubeCalls] Failed to start channel navigation request:', err);
+        return;
+      }
       // A synchronous emit already cancelled the request: the subscription
       // was assigned after that, so it has to be released here.
-      if (cancelled) subscription?.unsubscribe?.();
+      if (cancelled) {
+        try {
+          subscription?.unsubscribe?.();
+        } catch {
+          // Already cancelled above; a throwing unsubscribe is unactionable.
+        }
+      }
     })
     .catch((err) => {
       cancel();
@@ -213,28 +238,32 @@ async function fetchInnertube(path: string, payload: Record<string, unknown>): P
   const cancel = new AbortController();
   const stopNavigation = onNavigation(() => cancel.abort());
   // The deadline covers the identity lookup too: a hanging identity service
-  // must not leave the call pending for good.
+  // must not leave the call pending for good. Both awaits race this same
+  // abort promise; without the race the timer would abort nobody and the
+  // finally cleanup (timer, navigation subscription) would never run.
   const timer = setTimeout(() => cancel.abort(), INNERTUBE_CALL_TIMEOUT_MS);
+  let handleAbort: (() => void) | null = null;
+  const whenAborted = new Promise<unknown>((resolveCancelled) => {
+    if (cancel.signal.aborted) {
+      resolveCancelled(null);
+      return;
+    }
+    handleAbort = () => resolveCancelled(null);
+    cancel.signal.addEventListener('abort', handleAbort, { once: true });
+  });
   let subscription: { unsubscribe?: () => void } | undefined;
   try {
-    const identity = await resolveOptionalIdentity();
+    const identity = await Promise.race([resolveOptionalIdentity(), whenAborted]);
+    if (cancel.signal.aborted) return null;
     const { promise, resolve, reject } = Promise.withResolvers<unknown>();
     subscription = client
       .fetch({ ...(identity !== undefined ? { identity } : {}), path, payload })
       .subscribe(resolve, reject, () => resolve(null));
-    return await Promise.race([
-      promise,
-      new Promise<unknown>((resolveCancelled) => {
-        if (cancel.signal.aborted) {
-          resolveCancelled(null);
-          return;
-        }
-        cancel.signal.addEventListener('abort', () => resolveCancelled(null), { once: true });
-      }),
-    ]);
+    return await Promise.race([promise, whenAborted]);
   } finally {
     clearTimeout(timer);
     stopNavigation();
+    if (handleAbort) cancel.signal.removeEventListener('abort', handleAbort);
     try {
       subscription?.unsubscribe?.();
     } catch {

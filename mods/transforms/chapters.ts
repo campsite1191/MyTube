@@ -300,7 +300,7 @@ function resolveVideoDurationMs(
 
   if (typeof document !== 'undefined') {
     const activeWatchId = getActiveWatchVideoId();
-    if (!activeWatchId || activeWatchId === videoId) {
+    if (activeWatchId && activeWatchId === videoId) {
       const videoEl = document.getElementsByTagName('video')[0];
       if (videoEl && Number.isFinite(videoEl.duration) && videoEl.duration > 0) {
         return videoEl.duration * 1000;

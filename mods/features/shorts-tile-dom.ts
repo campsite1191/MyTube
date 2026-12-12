@@ -12,6 +12,8 @@
  * labels are dropped on navigation (see `abortPendingTileDomLabels`).
  */
 
+import { VIDEO_ID_RE } from '../utils/innertube-ast.ts';
+
 /** Card elements a Shorts shelf tile can be: tile, lockup, or mobile lockup. */
 export const SHORT_CARD_SELECTOR = 'ytlr-tile-renderer, yt-lockup-view-model, ytm-shorts-lockup-view-model';
 
@@ -74,12 +76,26 @@ let tileStyleObserver: MutationObserver | null = null;
  * its thumbnails when it scrolls into view, past the 1 s retry budget, which is
  * why its cards stayed blank until a tile was focused.
  */
+function disconnectTileStyleObserver(): void {
+  tileStyleObserver?.disconnect();
+  tileStyleObserver = null;
+}
+
 function observeTileStyles(): void {
   if (tileStyleObserver || typeof document === 'undefined' || typeof MutationObserver === 'undefined') return;
   const root = document.documentElement ?? document.body;
   if (!root) return;
-  tileStyleObserver = new MutationObserver(() => {
-    if (pendingTileDomLabels.size > 0) scheduleTileDomFlush();
+  tileStyleObserver = new MutationObserver((records) => {
+    if (pendingTileDomLabels.size === 0) return;
+    // Only style changes belonging to a pending tile may schedule a flush:
+    // unrelated style churn elsewhere on the page must not trigger a
+    // full-document scan per frame while misses are retained.
+    const pendingIds = [...pendingTileDomLabels.keys()];
+    const relevant = records.some((record) => {
+      const styleText = getTileStyleText(record.target as HTMLElement);
+      return styleText !== '' && pendingIds.some((videoId) => styleText.includes(`/${videoId}/`));
+    });
+    if (relevant) scheduleTileDomFlush();
   });
   tileStyleObserver.observe(root, { attributes: true, attributeFilter: ['style'], subtree: true });
 }
@@ -92,9 +108,12 @@ function flushPendingTileDom(fromRetryTimer = false): void {
   if (fromRetryTimer) tileDomRetryScheduled = false;
   if (pendingTileDomLabels.size === 0) {
     tileDomFlushAttempts = 0;
+    disconnectTileStyleObserver();
     return;
   }
-  const updates = [...pendingTileDomLabels.entries()];
+  // Validate at the flush site (as dearrow does): an id that survived to
+  // here unvalidated would also break out of the combined selector below.
+  const updates = [...pendingTileDomLabels.entries()].filter(([videoId]) => VIDEO_ID_RE.test(videoId));
   pendingTileDomLabels.clear();
   if (typeof document === 'undefined' || typeof document.querySelectorAll !== 'function') return;
 
@@ -133,6 +152,7 @@ function flushPendingTileDom(fromRetryTimer = false): void {
   const missed = updates.filter(([videoId]) => !applied.has(videoId));
   if (missed.length === 0) {
     tileDomFlushAttempts = 0;
+    disconnectTileStyleObserver();
     return;
   }
   // Every missed label stays queued: a tile whose thumbnail loads later — the
@@ -194,6 +214,5 @@ export function abortPendingTileDomLabels(): void {
   tileDomFlushScheduled = false;
   tileDomRetryScheduled = false;
   tileDomFlushAttempts = 0;
-  tileStyleObserver?.disconnect();
-  tileStyleObserver = null;
+  disconnectTileStyleObserver();
 }

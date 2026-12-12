@@ -16,11 +16,11 @@
  */
 import { NOOP, observeDom } from '../core/lifecycle.ts';
 
-const TRANSPORT_CONTROLS_DOM_SELECTOR =
+export const TRANSPORT_CONTROLS_DOM_SELECTOR =
   'ytlr-watch-default [idomkey="transport-controls"], ytlr-watch-default ytlr-player-actions-container';
 const VOTE_RENDERER_SELECTOR =
   'ytlr-like-button-renderer, [idomkey="like-dislike-container"], [idomkey="like-button"], [idomkey="dislike-button"]';
-const VOTE_CONTAINER_SELECTOR =
+export const VOTE_CONTAINER_SELECTOR =
   'ytlr-watch-default ytlr-like-button-renderer, ytlr-watch-default [idomkey="like-dislike-container"]';
 /** The Shorts action bar and its buttons; the vote ones are display-only. */
 const SHORTS_ACTION_BAR_SELECTOR = 'ytlr-reel-action-bar-view-model';
@@ -303,7 +303,11 @@ export function installVoteFocusGuard(): () => void {
   lastDirection = 1;
   const onFocusIn = (): void => {
     keepTransportSelectionOffVotes();
-    keepShortsSelectionOffVotes();
+    // The Shorts bar only exists on Shorts pages; scanning for it on every
+    // D-pad move elsewhere (home, watch) is wasted document work.
+    if (doc.body?.classList?.contains('WEB_PAGE_TYPE_SHORTS')) {
+      keepShortsSelectionOffVotes();
+    }
     clearStaleVoteFocus();
   };
   const onKeyDown = (event: Event): void => {

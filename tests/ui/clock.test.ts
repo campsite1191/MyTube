@@ -46,8 +46,12 @@ describe('clock helpers', () => {
     const makeEl = (): FakeElement => makeFakeElement();
     const fakeBody = makeEl();
     let isLiveStream = false;
+    let throwOnGetVideoData = false;
     const fakePlayer = {
-      getVideoData: () => ({ isLive: isLiveStream }),
+      getVideoData: () => {
+        if (throwOnGetVideoData) throw new Error('player rebuilding');
+        return { isLive: isLiveStream };
+      },
     };
     const fakeVideo = {
       duration: 120,
@@ -131,6 +135,18 @@ describe('clock helpers', () => {
     fakeLocation.hash = '#/';
     for (const cb of windowListeners.get('hashchange') ?? []) cb();
     assert.equal(endEl?.textContent, '');
+
+    // A throwing getVideoData (player element mid-rebuild) must not kill the
+    // render: the live check falls back to not-live and rendering continues.
+    throwOnGetVideoData = true;
+    fakeLocation.hash = '#/watch?v=throwingVid';
+    assert.doesNotThrow(() => {
+      for (const cb of windowListeners.get('hashchange') ?? []) cb();
+    });
+    throwOnGetVideoData = false;
+
+    fakeLocation.hash = '#/';
+    for (const cb of windowListeners.get('hashchange') ?? []) cb();
     uninstallClock();
   });
 

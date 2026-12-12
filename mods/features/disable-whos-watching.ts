@@ -71,12 +71,20 @@ export function suppressWhosWatching(): void {
       if (isRecord(parsed)) recurringActions = parsed;
     }
   } catch {
-    return;
+    // Corrupt entry: fall through and reseed a fresh one below instead of
+    // leaving the unreadable value in place forever.
   }
 
   const now = Date.now();
   if (!recurringActions) {
     recurringActions = { data: { data: {} }, creation: now, expiration: now + ONE_YEAR_MS };
+  } else {
+    // Renew an expired/missing envelope expiry (only lastFired was pushed
+    // before, so an aged entry could be discarded by YouTube's reader).
+    const expiration = recurringActions['expiration'];
+    if (typeof expiration !== 'number' || expiration <= now) {
+      recurringActions['expiration'] = now + ONE_YEAR_MS;
+    }
   }
 
   const innerData = getOrCreateInnerData(recurringActions);

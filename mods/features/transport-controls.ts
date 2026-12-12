@@ -8,8 +8,7 @@
  * cycles for a button that is harmless and sometimes useful.
  *
  * Split out of `features/player-bar-info.ts` (which keeps the remaining-time /
- * quality / duration label work) so both files stay under the 500-line cap
- * enforced by `tests/integration/repo-invariants.test.ts`. Self-contained:
+ * quality / duration label work) so neither half grows unwieldy. Self-contained:
  * it shares no helpers with the player-bar info half.
  */
 import { createInstaller } from '../core/installer.ts';

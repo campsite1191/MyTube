@@ -151,6 +151,9 @@ export const initClock = createInstaller(
     host.appendChild(clock);
 
     let inWatchSession = false;
+    // Set at teardown start (deferred last, so it runs first): a session-end
+    // renderAndSchedule during unsubscribe must not arm a fresh tick.
+    let tornDown = false;
 
     /**
      * The `<video>` YouTube is playing right now. The element is replaced on
@@ -161,13 +164,17 @@ export const initClock = createInstaller(
     const currentVideo = (): HTMLVideoElement | null => targetDoc.querySelector?.<HTMLVideoElement>('video') ?? null;
 
     const isLiveStreamActive = (): boolean => {
-      const player = targetDoc.querySelector?.<YtPlayerElement>(PLAYER_SELECTOR);
-      return Boolean(player?.getVideoData?.()?.isLive);
+      try {
+        const player = targetDoc.querySelector?.<YtPlayerElement>(PLAYER_SELECTOR);
+        return Boolean(player?.getVideoData?.()?.isLive);
+      } catch {
+        return false;
+      }
     };
 
     const renderAndSchedule = (): void => {
       clearScheduledTick();
-      if (!clock.isConnected) return;
+      if (tornDown || !clock.isConnected) return;
 
       const now = new Date();
       const nextClock = formatClockTime(now);
@@ -248,6 +255,9 @@ export const initClock = createInstaller(
     stack.defer(unsub);
     stack.defer(() => installAbort.abort());
     stack.defer(() => clearScheduledTick());
+    stack.defer(() => {
+      tornDown = true;
+    });
 
     return () => stack.dispose();
   },

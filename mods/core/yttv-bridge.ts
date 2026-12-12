@@ -152,7 +152,11 @@ function watchForLateYttv(): void {
  */
 export function whenYttvReady(callback: () => void): () => void {
   if (isYttvPopulated()) {
-    callback();
+    try {
+      callback();
+    } catch (err) {
+      console.error('[YttvBridge] Ready callback failed:', err);
+    }
     return NOOP;
   }
   if (typeof window === 'undefined' || typeof document === 'undefined') return NOOP;

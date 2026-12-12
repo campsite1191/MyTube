@@ -132,6 +132,80 @@ describe('innertube-response emptied rows', () => {
 });
 
 describe('innertube-response synchronous transforms', () => {
+  test('isolates a feed item whose getter throws during enrichment and retries it later', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['console']);
+    const errors: unknown[][] = [];
+    globals['console'] = {
+      error: (...args: unknown[]) => {
+        errors.push(args);
+      },
+      warn: () => {},
+      log: () => {},
+      info: () => {},
+      debug: () => {},
+    };
+
+    const makeItem = (id: string) => ({
+      tileRenderer: {
+        contentId: id,
+        style: 'TILE_STYLE_YTLR_DEFAULT',
+        onSelectCommand: { watchEndpoint: { videoId: id } },
+        header: {
+          tileHeaderRenderer: {
+            thumbnail: { thumbnails: [{ url: `https://i.ytimg.com/vi/${id}/hqdefault.jpg`, width: 480 }] },
+          },
+        },
+      },
+    });
+    const makePayload = (items: unknown[]) => ({
+      contents: {
+        tvBrowseRenderer: {
+          content: {
+            tvSurfaceContentRenderer: {
+              content: {
+                sectionListRenderer: {
+                  contents: [{ shelfRenderer: { content: { horizontalListRenderer: { items } } } }],
+                },
+              },
+            },
+          },
+        },
+      },
+    });
+
+    // Thumbnail reads succeed through the filter stage, then throw during
+    // the per-item thumbnail upgrade (the identity walk skips thumbnail
+    // keys, so only the enrichment pass trips on it).
+    let thumbReads = 0;
+    const badItem = makeItem('bbbb12345');
+    const realThumb = { thumbnails: [{ url: 'https://i.ytimg.com/vi/bbbb12345/hqdefault.jpg', width: 480 }] };
+    Object.defineProperty(badItem.tileRenderer.header.tileHeaderRenderer, 'thumbnail', {
+      get() {
+        thumbReads++;
+        if (thumbReads >= 4) throw new Error('thumb getter boom');
+        return realThumb;
+      },
+    });
+    const goodItem = makeItem('good1234');
+
+    assert.doesNotThrow(() => transformInnertubeResponseSync(makePayload([badItem, goodItem])));
+    assert.ok(
+      errors.some((args) => String(args[0]).includes('Feed item enrichment failed')),
+      'per-item enrichment failure is isolated and logged'
+    );
+    // The healthy sibling was still enriched (thumbnail upgraded, long-press added).
+    const goodTile = goodItem.tileRenderer as unknown as Record<string, unknown>;
+    assert.ok(JSON.stringify(goodTile).includes('hq720'));
+    assert.ok('onFocusCommand' in goodTile);
+
+    // The bad item was not marked enriched, so a later payload retries it
+    // (thumbnail reads increase again instead of it being skipped forever).
+    const readsBefore = thumbReads;
+    transformInnertubeResponseSync(makePayload([badItem]));
+    assert.ok(thumbReads > readsBefore, 'unmarked bad item is retried on the next payload');
+  });
+
   test('transforms tvBrowseRenderer home feed shelves synchronously', () => {
     const homePayload = {
       contents: {
@@ -1100,7 +1174,9 @@ describe('innertube-response synchronous transforms', () => {
     const contents = (
       payload.contents.tvBrowseRenderer.content as { content: { sectionListRenderer: { contents: unknown[] } } }
     ).content.sectionListRenderer.contents;
-    assert.ok(Array.isArray(contents) && contents.length >= 1, 'shelves survive the pipeline');
+    const expectedContents = (surface['content'] as { sectionListRenderer: { contents: unknown[] } })
+      .sectionListRenderer.contents;
+    assert.equal(contents.length, expectedContents.length, 'every captured shelf survives the pipeline');
     assert.doesNotMatch(JSON.stringify(payload), /"adSlotRenderer"/);
   });
 });

@@ -172,171 +172,176 @@ export function installInnertubeInterceptor(transformPayload: (payload: unknown)
   if (interceptorInstalled) return NOOP;
   interceptorInstalled = true;
   const stack = new DisposableStack();
-
-  // 1. Wrap JSON.parse so XHR, Response.text(), and inline XSSI-stripped payloads transform synchronously.
-  const prevJsonParse = JSON.parse;
-  JSON.parse = wrapJsonParseFn(prevJsonParse, transformPayload);
-  stack.defer(() => {
-    // Only undo a parser this install still owns: a foreign patch that
-    // replaced or wrapped ours keeps running untouched.
-    const original = wrappedJsonParsers.get(JSON.parse);
-    if (original !== undefined) JSON.parse = original;
-  });
-
-  // 2. Intercept Response.json() (native V8 JSON path that bypasses JSON.parse).
-  // External addon hosts are exempted: their responses are not InnerTube
-  // payloads and must not be transformed.
-  if (typeof Response !== 'undefined' && typeof Response.prototype?.json === 'function') {
-    const origResponseJson = Response.prototype.json;
-    const patchedResponseJson = async function (this: Response) {
-      const data: unknown = await origResponseJson.call(this);
-      if (isExternalJsonUrl(this.url)) return data;
-      return transformPayload(data);
-    } as typeof Response.prototype.json;
-    Response.prototype.json = patchedResponseJson;
+  try {
+    // 1. Wrap JSON.parse so XHR, Response.text(), and inline XSSI-stripped payloads transform synchronously.
+    const prevJsonParse = JSON.parse;
+    JSON.parse = wrapJsonParseFn(prevJsonParse, transformPayload);
     stack.defer(() => {
-      if (Response.prototype.json === patchedResponseJson) Response.prototype.json = origResponseJson;
-    });
-  }
-
-  // 3. Intercept fetch() & XMLHttpRequest.send() for outgoing playbackContext modifications.
-  // Only string bodies are inspected; the body is re-serialized only when
-  // patchPlaybackContextBody actually changed it.
-  if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
-    const targetWindow = window;
-    const origFetch = targetWindow.fetch;
-    /**
-     * A Request only carries a playback body worth reading when it is an
-     * InnerTube POST: any other Request (a stream, a GET, an image) is
-     * passed straight through, so its body is never buffered.
-     */
-    const isPatchableRequest = (candidate: unknown): candidate is Request =>
-      typeof Request !== 'undefined' &&
-      candidate instanceof Request &&
-      candidate.method === 'POST' &&
-      candidate.url.includes('/youtubei/v1/');
-    const patchedFetch: typeof targetWindow.fetch = (resource, init) => {
-      if (isAdBeaconUrl(resourceUrlOf(resource))) {
-        return Promise.reject(new TypeError('Failed to fetch'));
-      }
-      if (init && typeof init.body === 'string') {
-        const patchedBody = patchPlaybackContextBody(init.body);
-        if (patchedBody !== null) {
-          return origFetch.call(targetWindow, resource, { ...init, body: patchedBody });
-        }
-        return origFetch.call(targetWindow, resource, init);
-      }
-      // A Request carries its own body, which the string check above never
-      // sees: one passed as the URL with no init.body of its own. The text is
-      // read from a clone, so the original stays usable, and any read or
-      // clone failure passes the call through.
-      const request = init?.body === undefined && isPatchableRequest(resource) ? resource : null;
-      if (!request) return origFetch.call(targetWindow, resource, init);
-      let clone: Request;
-      try {
-        clone = request.clone();
-      } catch {
-        return origFetch.call(targetWindow, resource, init);
-      }
-      // The catch covers only the body read: a patched fetch that rejects
-      // must not be sent a second time by the fallback below.
-      return clone
-        .text()
-        .catch(() => null)
-        .then((text) => {
-          if (text === null) return origFetch.call(targetWindow, resource, init);
-          const patchedBody = patchPlaybackContextBody(text);
-          if (patchedBody === null) return origFetch.call(targetWindow, resource, init);
-          const rebuilt = new Request(request, { body: patchedBody });
-          return origFetch.call(targetWindow, new Request(rebuilt, init));
-        });
-    };
-    targetWindow.fetch = patchedFetch;
-    stack.defer(() => {
-      if (targetWindow.fetch === patchedFetch) targetWindow.fetch = origFetch;
+      // Only undo a parser this install still owns: a foreign patch that
+      // replaced or wrapped ours keeps running untouched.
+      const original = wrappedJsonParsers.get(JSON.parse);
+      if (original !== undefined) JSON.parse = original;
     });
 
-    // sendBeacon(adBeacon) reports failure (false) without sending: beacons
-    // are fire-and-forget, so callers already tolerate a false return.
-    if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
-      const origSendBeacon = navigator.sendBeacon.bind(navigator);
-      const patchedSendBeacon: typeof navigator.sendBeacon = (url, data) =>
-        isAdBeaconUrl(resourceUrlOf(url)) ? false : origSendBeacon(url, data);
-      navigator.sendBeacon = patchedSendBeacon;
+    // 2. Intercept Response.json() (native V8 JSON path that bypasses JSON.parse).
+    // External addon hosts are exempted: their responses are not InnerTube
+    // payloads and must not be transformed.
+    if (typeof Response !== 'undefined' && typeof Response.prototype?.json === 'function') {
+      const origResponseJson = Response.prototype.json;
+      const patchedResponseJson = async function (this: Response) {
+        const data: unknown = await origResponseJson.call(this);
+        if (isExternalJsonUrl(this.url)) return data;
+        return transformPayload(data);
+      } as typeof Response.prototype.json;
+      Response.prototype.json = patchedResponseJson;
       stack.defer(() => {
-        if (navigator.sendBeacon === patchedSendBeacon) navigator.sendBeacon = origSendBeacon;
+        if (Response.prototype.json === patchedResponseJson) Response.prototype.json = origResponseJson;
       });
     }
-  }
 
-  if (typeof XMLHttpRequest !== 'undefined' && typeof XMLHttpRequest.prototype?.send === 'function') {
-    const xhrProto = XMLHttpRequest.prototype;
-    const origXhrSend = xhrProto.send;
-    const origXhrOpen = xhrProto.open;
-    // send() alone cannot see the URL, so open() records it per instance.
-    const xhrUrls = new WeakMap<XMLHttpRequest, string>();
-    const patchedXhrOpen = function (this: XMLHttpRequest, ...args: [string, string | URL, ...unknown[]]): void {
-      xhrUrls.set(this, resourceUrlOf(args[1]));
-      origXhrOpen.apply(this, args as Parameters<typeof origXhrOpen>);
-    } as typeof origXhrOpen;
-    xhrProto.open = patchedXhrOpen;
-    stack.defer(() => {
-      if (xhrProto.open === patchedXhrOpen) xhrProto.open = origXhrOpen;
-    });
-    const patchedXhrSend = function (this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null): void {
-      if (isAdBeaconUrl(xhrUrls.get(this) ?? '')) {
-        // Network-complete failure without touching the wire: readyState
-        // DONE plus an async error event, like a failed connection.
-        queueMicrotask(() => {
-          this.dispatchEvent(new ProgressEvent('error'));
+    // 3. Intercept fetch() & XMLHttpRequest.send() for outgoing playbackContext modifications.
+    // Only string bodies are inspected; the body is re-serialized only when
+    // patchPlaybackContextBody actually changed it.
+    if (typeof window !== 'undefined' && typeof window.fetch === 'function') {
+      const targetWindow = window;
+      const origFetch = targetWindow.fetch;
+      /**
+       * A Request only carries a playback body worth reading when it is an
+       * InnerTube POST: any other Request (a stream, a GET, an image) is
+       * passed straight through, so its body is never buffered.
+       */
+      const isPatchableRequest = (candidate: unknown): candidate is Request =>
+        typeof Request !== 'undefined' &&
+        candidate instanceof Request &&
+        candidate.method === 'POST' &&
+        candidate.url.includes('/youtubei/v1/');
+      const patchedFetch: typeof targetWindow.fetch = (resource, init) => {
+        if (isAdBeaconUrl(resourceUrlOf(resource))) {
+          return Promise.reject(new TypeError('Failed to fetch'));
+        }
+        if (init && typeof init.body === 'string') {
+          const patchedBody = patchPlaybackContextBody(init.body);
+          if (patchedBody !== null) {
+            return origFetch.call(targetWindow, resource, { ...init, body: patchedBody });
+          }
+          return origFetch.call(targetWindow, resource, init);
+        }
+        // A Request carries its own body, which the string check above never
+        // sees: one passed as the URL with no init.body of its own. The text is
+        // read from a clone, so the original stays usable, and any read or
+        // clone failure passes the call through.
+        const request = init?.body === undefined && isPatchableRequest(resource) ? resource : null;
+        if (!request) return origFetch.call(targetWindow, resource, init);
+        let clone: Request;
+        try {
+          clone = request.clone();
+        } catch {
+          return origFetch.call(targetWindow, resource, init);
+        }
+        // The catch covers only the body read: a patched fetch that rejects
+        // must not be sent a second time by the fallback below.
+        return clone
+          .text()
+          .catch(() => null)
+          .then((text) => {
+            if (text === null) return origFetch.call(targetWindow, resource, init);
+            const patchedBody = patchPlaybackContextBody(text);
+            if (patchedBody === null) return origFetch.call(targetWindow, resource, init);
+            const rebuilt = new Request(request, { body: patchedBody });
+            return origFetch.call(targetWindow, new Request(rebuilt, init));
+          });
+      };
+      targetWindow.fetch = patchedFetch;
+      stack.defer(() => {
+        if (targetWindow.fetch === patchedFetch) targetWindow.fetch = origFetch;
+      });
+
+      // sendBeacon(adBeacon) reports failure (false) without sending: beacons
+      // are fire-and-forget, so callers already tolerate a false return.
+      if (typeof navigator !== 'undefined' && typeof navigator.sendBeacon === 'function') {
+        const origSendBeacon = navigator.sendBeacon.bind(navigator);
+        const patchedSendBeacon: typeof navigator.sendBeacon = (url, data) =>
+          isAdBeaconUrl(resourceUrlOf(url)) ? false : origSendBeacon(url, data);
+        navigator.sendBeacon = patchedSendBeacon;
+        stack.defer(() => {
+          if (navigator.sendBeacon === patchedSendBeacon) navigator.sendBeacon = origSendBeacon;
         });
-        return;
       }
-      if (typeof body === 'string') {
-        const patchedBody = patchPlaybackContextBody(body);
-        if (patchedBody !== null) {
-          origXhrSend.call(this, patchedBody);
+    }
+
+    if (typeof XMLHttpRequest !== 'undefined' && typeof XMLHttpRequest.prototype?.send === 'function') {
+      const xhrProto = XMLHttpRequest.prototype;
+      const origXhrSend = xhrProto.send;
+      const origXhrOpen = xhrProto.open;
+      // send() alone cannot see the URL, so open() records it per instance.
+      const xhrUrls = new WeakMap<XMLHttpRequest, string>();
+      const patchedXhrOpen = function (this: XMLHttpRequest, ...args: [string, string | URL, ...unknown[]]): void {
+        xhrUrls.set(this, resourceUrlOf(args[1]));
+        origXhrOpen.apply(this, args as Parameters<typeof origXhrOpen>);
+      } as typeof origXhrOpen;
+      xhrProto.open = patchedXhrOpen;
+      stack.defer(() => {
+        if (xhrProto.open === patchedXhrOpen) xhrProto.open = origXhrOpen;
+      });
+      const patchedXhrSend = function (this: XMLHttpRequest, body?: Document | XMLHttpRequestBodyInit | null): void {
+        if (isAdBeaconUrl(xhrUrls.get(this) ?? '')) {
+          // Network-complete failure without touching the wire: readyState
+          // DONE plus an async error event, like a failed connection.
+          queueMicrotask(() => {
+            this.dispatchEvent(new ProgressEvent('error'));
+          });
           return;
         }
-      }
-      origXhrSend.call(this, body);
-    };
-    xhrProto.send = patchedXhrSend;
-    stack.defer(() => {
-      if (xhrProto.send === patchedXhrSend) xhrProto.send = origXhrSend;
-    });
-  }
-
-  // Ad pixels load via <img src> (new Image().src = beacon), bypassing
-  // fetch/XHR entirely: swallow ad-beacon assignments at the IDL setter so
-  // the pixel never loads. setAttribute('src') bypasses the setter and is
-  // out of scope (the GPT pixel path uses the property).
-  if (typeof HTMLImageElement !== 'undefined') {
-    const imgProto = HTMLImageElement.prototype;
-    const srcDesc = Object.getOwnPropertyDescriptor(imgProto, 'src');
-    if (srcDesc?.set) {
-      const origSrcSet = srcDesc.set;
-      const patchedSrcSet = function (this: HTMLImageElement, value: string): void {
-        if (isAdBeaconUrl(value)) return;
-        origSrcSet.call(this, value);
-      };
-      Object.defineProperty(imgProto, 'src', { ...srcDesc, configurable: true, set: patchedSrcSet });
-      stack.defer(() => {
-        if (Object.getOwnPropertyDescriptor(imgProto, 'src')?.set === patchedSrcSet) {
-          Object.defineProperty(imgProto, 'src', srcDesc);
+        if (typeof body === 'string') {
+          const patchedBody = patchPlaybackContextBody(body);
+          if (patchedBody !== null) {
+            origXhrSend.call(this, patchedBody);
+            return;
+          }
         }
+        origXhrSend.call(this, body);
+      };
+      xhrProto.send = patchedXhrSend;
+      stack.defer(() => {
+        if (xhrProto.send === patchedXhrSend) xhrProto.send = origXhrSend;
       });
     }
-  }
 
-  // 4. Sync feature flags & _yttv-scoped JSON.parse once YouTube TV runtime initializes.
-  stack.defer(restoreYttvJsonParsers);
-  // Deferred last so dispose (LIFO) unsubscribes first: once uninstalled,
-  // a late `_yttv` initialization can no longer re-wrap any parser.
-  stack.defer(whenYttvReady(() => syncYttvPreviewAndJson(transformPayload)));
+    // Ad pixels load via <img src> (new Image().src = beacon), bypassing
+    // fetch/XHR entirely: swallow ad-beacon assignments at the IDL setter so
+    // the pixel never loads. setAttribute('src') bypasses the setter and is
+    // out of scope (the GPT pixel path uses the property).
+    if (typeof HTMLImageElement !== 'undefined') {
+      const imgProto = HTMLImageElement.prototype;
+      const srcDesc = Object.getOwnPropertyDescriptor(imgProto, 'src');
+      if (srcDesc?.set) {
+        const origSrcSet = srcDesc.set;
+        const patchedSrcSet = function (this: HTMLImageElement, value: string): void {
+          if (isAdBeaconUrl(value)) return;
+          origSrcSet.call(this, value);
+        };
+        Object.defineProperty(imgProto, 'src', { ...srcDesc, configurable: true, set: patchedSrcSet });
+        stack.defer(() => {
+          if (Object.getOwnPropertyDescriptor(imgProto, 'src')?.set === patchedSrcSet) {
+            Object.defineProperty(imgProto, 'src', srcDesc);
+          }
+        });
+      }
+    }
 
-  return () => {
+    // 4. Sync feature flags & _yttv-scoped JSON.parse once YouTube TV runtime initializes.
+    stack.defer(restoreYttvJsonParsers);
+    // Deferred last so dispose (LIFO) unsubscribes first: once uninstalled,
+    // a late `_yttv` initialization can no longer re-wrap any parser.
+    stack.defer(whenYttvReady(() => syncYttvPreviewAndJson(transformPayload)));
+
+    return () => {
+      stack.dispose();
+      interceptorInstalled = false;
+    };
+  } catch (error) {
     stack.dispose();
     interceptorInstalled = false;
-  };
+    throw error;
+  }
 }

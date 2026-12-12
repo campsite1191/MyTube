@@ -309,7 +309,16 @@ export function patchResolveCommand(): void {
         return ogResolve.call(this, cmd, innerArg);
       };
       try {
-        return resolvePatchedCommand.call(this, instance, dispatchOriginal, rawCmd, arg);
+        return resolvePatchedCommand.call(
+          this,
+          instance,
+          dispatchOriginal,
+          rawCmd,
+          () => {
+            dispatched = true;
+          },
+          arg
+        );
       } catch (error) {
         // A malformed command must not kill the click: YouTube's own resolver
         // still gets it, exactly as if nothing had been intercepted — and a
@@ -323,6 +332,7 @@ export function patchResolveCommand(): void {
       instance: ResolveInstance,
       ogResolve: (cmd: unknown, arg?: unknown) => unknown,
       rawCmd: Record<string, unknown>,
+      markDispatched: () => void,
       arg?: unknown
     ): unknown {
       const effectiveCmd = unwrapInnertubeCommand(rawCmd);
@@ -367,6 +377,10 @@ export function patchResolveCommand(): void {
           if (extracted && isCustomActionName(extracted.action)) {
             runCustomAction(extracted.action, extracted.parameters);
           } else {
+            // Forwarding through the WRAPPED resolver (nested interception),
+            // but mark dispatched first: a later sub-command throwing must
+            // not make the catch re-send the whole executor batch.
+            markDispatched();
             instance.resolveCommand.call(this, subCmd, arg);
           }
         }
@@ -425,8 +439,10 @@ const ACTION_HANDLERS: Record<CustomActionName, ActionHandler> = {
   FEEDBACK_REASON: (params) => {
     if (typeof params?.['token'] === 'string') {
       void sendFeedbackToken(params['token'])
-        .then(() => {
-          showToast('Feedback', t('toasts.feedbackSent'));
+        .then((response) => {
+          if (isRecord(response)) {
+            showToast('Feedback', t('toasts.feedbackSent'));
+          }
         })
         .catch((err) => console.error('[ResolveCommand] Failed to send feedback:', err));
     }
@@ -461,11 +477,12 @@ async function markFeedback(
     if (!token) return;
 
     const response = await sendFeedbackToken(token);
+    // Null = no client/deadline/abort: nothing was sent, so no success toast.
+    if (!isRecord(response)) return;
     if (!showReasons) {
       showToast('Feedback', t('toasts.feedbackSent'));
       return;
     }
-    if (!isRecord(response)) return;
 
     const feedbackResponses = Array.isArray(response['feedbackResponses']) ? response['feedbackResponses'] : [];
     const dismissal = readRecordPath(feedbackResponses[0], 'followUpDialog', 'dismissalFollowUpRenderer');

@@ -78,20 +78,29 @@ describe('suppressWhosWatching', () => {
     });
     assert.doesNotThrow(() => suppressWhosWatching());
 
-    // 2. Corrupt JSON in storage returns early without overwriting.
+    // 2. Corrupt JSON in storage is reseeded with a fresh valid envelope
+    // instead of being left in place to fail the same way every boot.
     let setCalls = 0;
+    let reseededValue = '';
     Object.defineProperty(globals, 'localStorage', {
       configurable: true,
       writable: true,
       value: {
         getItem: () => '{broken-json',
-        setItem: () => {
+        setItem: (_k: string, val: string) => {
           setCalls++;
+          reseededValue = val;
         },
       },
     });
     suppressWhosWatching();
-    assert.equal(setCalls, 0);
+    assert.equal(setCalls, 1);
+    const reseeded = JSON.parse(reseededValue) as {
+      data: { data: Record<string, { lastFired: number }> };
+      expiration: number;
+    };
+    assert.ok((reseeded.data.data['startup-screen-account-selector-with-guest']?.lastFired ?? 0) > Date.now());
+    assert.ok(reseeded.expiration > Date.now());
 
     // 3. Non-object recurringActions.data and outerData.data are repaired, and setItem throw is ignored.
     let stored = JSON.stringify({ data: 'bad', creation: 1 });
@@ -108,6 +117,15 @@ describe('suppressWhosWatching', () => {
     suppressWhosWatching();
     const repairedOuter = JSON.parse(stored);
     assert.ok(repairedOuter.data.data['startup-screen-account-selector-with-guest'].lastFired > Date.now());
+
+    // An expired numeric envelope expiry is renewed into the future.
+    stored = JSON.stringify({
+      data: { data: {} },
+      creation: Date.now() - 1000,
+      expiration: Date.now() - 1000,
+    });
+    suppressWhosWatching();
+    assert.ok(JSON.parse(stored).expiration > Date.now());
 
     stored = JSON.stringify({ data: { data: 'not-an-object' } });
     Object.defineProperty(globals, 'localStorage', {

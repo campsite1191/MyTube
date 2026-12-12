@@ -19,7 +19,9 @@ import {
 import type { FeedItem, FormattedText } from '../types/innertube.ts';
 import { unwrapFeedItem } from '../utils/feed-helpers.ts';
 import { VIDEO_ID_RE } from '../utils/innertube-ast.ts';
+import { isRecord } from '../utils/type-guards.ts';
 import { extractShortsVideoId } from './shorts-metadata.ts';
+import { getTileStyleText } from './shorts-tile-dom.ts';
 import { computeSha256HexPrefix } from './sponsorblock.ts';
 
 /** Max concurrent branding fetches, so a feed of tiles can't flood the API. */
@@ -74,6 +76,9 @@ export function selectWinningBrandingEntry<T extends { votes: number; locked?: b
 ): T | null {
   let highestVotedEntry: T | null = null;
   for (const entry of entries) {
+    // Runtime validation: addon JSON is cast, not trusted — a null entry or
+    // non-finite votes must not throw or win by accident.
+    if (!isRecord(entry) || typeof entry.votes !== 'number' || !Number.isFinite(entry.votes)) continue;
     if (!entry.locked && entry.votes < 0) continue;
     if (
       !highestVotedEntry ||
@@ -130,15 +135,6 @@ function applyMountedDeArrowDomToElement(thumb: HTMLElement, title: string | nul
   applyDeArrowThumbnailToMountedElement(thumb, thumbnailUrl);
 }
 
-/** The style text a mounted thumbnail element carries its videoId in: the parsed background-image first, the raw style attribute otherwise. */
-function getThumbnailStyleText(thumb: HTMLElement): string {
-  return (
-    thumb.style?.backgroundImage ||
-    (typeof thumb.getAttribute === 'function' ? (thumb.getAttribute('style') ?? '') : '') ||
-    ''
-  );
-}
-
 interface PendingDomUpdate {
   title: string | null;
   thumbnailUrl: string | null;
@@ -171,7 +167,7 @@ function flushPendingDomUpdates(): void {
   // VideoIds are already validated by VIDEO_ID_RE ([A-Za-z0-9_-]{11}), so they are safe to interpolate.
   const videoIdInStyle = new RegExp(`/(${validUpdates.map(([videoId]) => videoId).join('|')})/`);
   for (const thumb of document.querySelectorAll<HTMLElement>(selector)) {
-    const styleText = getThumbnailStyleText(thumb);
+    const styleText = getTileStyleText(thumb);
     const match = styleText ? videoIdInStyle.exec(styleText) : null;
     const update = match?.[1] ? updatesById.get(match[1]) : undefined;
     if (update) applyMountedDeArrowDomToElement(thumb, update.title, update.thumbnailUrl);
@@ -202,16 +198,23 @@ function updateMountedDeArrowDom(videoId: string, title: string | null, thumbnai
 /** Distills raw DeArrow branding arrays into the winning `{ title, timestamp }` pair. */
 export function resolveDeArrowBranding(branding: DeArrowBrandingResponse): ResolvedDeArrowBranding {
   let title: string | null = null;
-  if (Array.isArray(branding.titles) && branding.titles.length > 0) {
-    const highestVotedTitle = selectWinningBrandingEntry(branding.titles);
-    if (highestVotedTitle && !highestVotedTitle.original && highestVotedTitle.title) {
+  if (!isRecord(branding)) return { title, timestamp: null };
+  const typedBranding = branding as DeArrowBrandingResponse;
+  if (Array.isArray(typedBranding.titles) && typedBranding.titles.length > 0) {
+    const highestVotedTitle = selectWinningBrandingEntry(typedBranding.titles);
+    if (
+      highestVotedTitle &&
+      !highestVotedTitle.original &&
+      typeof highestVotedTitle.title === 'string' &&
+      highestVotedTitle.title !== ''
+    ) {
       title = highestVotedTitle.title;
     }
   }
 
   let timestamp: number | null = null;
-  if (Array.isArray(branding.thumbnails) && branding.thumbnails.length > 0) {
-    const highestVotedThumbnail = selectWinningBrandingEntry(branding.thumbnails);
+  if (Array.isArray(typedBranding.thumbnails) && typedBranding.thumbnails.length > 0) {
+    const highestVotedThumbnail = selectWinningBrandingEntry(typedBranding.thumbnails);
     const ts = highestVotedThumbnail && !highestVotedThumbnail.original ? highestVotedThumbnail.timestamp : undefined;
     if (typeof ts === 'number' && Number.isFinite(ts) && ts >= 0) {
       timestamp = ts;

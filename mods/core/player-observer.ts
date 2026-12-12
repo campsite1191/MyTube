@@ -21,7 +21,28 @@ interface WaiterEntry<T> {
 const playerWaiters: Array<WaiterEntry<YtPlayerElement>> = [];
 const videoWaiters: Array<WaiterEntry<HTMLVideoElement>> = [];
 let domObserver: MutationObserver | null = null;
-let domReadyListenerAttached = false;
+let domReadyWakeupAttached = false;
+
+/**
+ * One DOMContentLoaded listener wakes BOTH pre-body subsystems. Sharing a
+ * single flag between ensureObserving and ensureSharedBodyObserver (the old
+ * shape) let whichever registered first suppress the other's listener, so
+ * the losing subsystem never started after the DOM appeared.
+ */
+function ensureDomReadyWakeup(): void {
+  if (domReadyWakeupAttached || typeof document === 'undefined') return;
+  domReadyWakeupAttached = true;
+  document.addEventListener(
+    'DOMContentLoaded',
+    () => {
+      domReadyWakeupAttached = false;
+      flushWaiters();
+      ensureObserving();
+      ensureSharedBodyObserver();
+    },
+    { once: true }
+  );
+}
 let pendingFlush = false;
 
 /** Disconnects the shared DOM observer once no waiter is left. */
@@ -88,17 +109,7 @@ function ensureObserving(): void {
   // DOMContentLoaded once, then flush and observe from the new root.
   const target = document.body ?? document.documentElement;
   if (!target) {
-    if (domReadyListenerAttached) return;
-    domReadyListenerAttached = true;
-    document.addEventListener(
-      'DOMContentLoaded',
-      () => {
-        domReadyListenerAttached = false;
-        flushWaiters();
-        ensureObserving();
-      },
-      { once: true }
-    );
+    ensureDomReadyWakeup();
     return;
   }
   domObserver = new MutationObserver(flushWaiters);
@@ -166,6 +177,7 @@ let sharedBodyObserver: MutationObserver | null = null;
 let sharedBodyTarget: Node | null = null;
 
 function ensureSharedBodyObserver(): void {
+  if (bodyMutationSubscribers.size === 0) return;
   if (sharedBodyObserver && sharedBodyTarget?.isConnected !== false) return;
   if (sharedBodyObserver) {
     sharedBodyObserver.disconnect();
@@ -175,16 +187,7 @@ function ensureSharedBodyObserver(): void {
   if (typeof MutationObserver === 'undefined' || typeof document === 'undefined') return;
   const target = document.body ?? document.documentElement;
   if (!target) {
-    if (domReadyListenerAttached) return;
-    domReadyListenerAttached = true;
-    document.addEventListener(
-      'DOMContentLoaded',
-      () => {
-        domReadyListenerAttached = false;
-        ensureSharedBodyObserver();
-      },
-      { once: true }
-    );
+    ensureDomReadyWakeup();
     return;
   }
   sharedBodyTarget = target;

@@ -503,6 +503,39 @@ describe('innertube-interceptor ad-beacon blocking', () => {
     assert.equal(isAdBeaconUrl('not a url'), false);
   });
 
+  test('rolls back a partially installed interceptor when a later patch throws', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window'], () => {
+      delete (globalThis.navigator as unknown as Record<string, unknown>)['sendBeacon'];
+    });
+    const origParse = JSON.parse;
+    globals['window'] = {
+      fetch: async () => new Response('{}', { status: 200 }),
+      addEventListener: () => {},
+      removeEventListener: () => {},
+    };
+    // A read-only sendBeacon makes the mid-install assignment throw.
+    Object.defineProperty(globalThis.navigator, 'sendBeacon', {
+      value: () => true,
+      writable: false,
+      configurable: true,
+    });
+
+    assert.throws(() => installInnertubeInterceptor((payload) => payload), TypeError);
+    assert.equal(JSON.parse, origParse, 'rollback restores JSON.parse');
+
+    // The installed flag was reset: fixing writability lets a fresh install succeed.
+    Object.defineProperty(globalThis.navigator, 'sendBeacon', {
+      value: () => true,
+      writable: true,
+      configurable: true,
+    });
+    const restore = installInnertubeInterceptor((payload) => payload);
+    assert.notEqual(JSON.parse, origParse);
+    restore();
+    assert.equal(JSON.parse, origParse);
+  });
+
   test('blocks ad-beacon fetch, sendBeacon, and XHR without touching the network', async (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['window', 'XMLHttpRequest', 'ProgressEvent'], () => {

@@ -57,21 +57,34 @@ function processShelfContentSync(content: unknown, shouldAddPreviews = true): vo
 
 function enrichFeedItemsSync(items: FeedItem[], shouldAddPreviews = true): FeedItem[] {
   // Enrich each item object once per pass; the returned list is unchanged.
+  // Items are marked enriched only after their own sync enrichments succeed:
+  // a throwing getter-backed field must neither abort the rest of the batch
+  // nor permanently skip the item on later payloads.
   const enriched = shouldAddPreviews ? enrichedFeedItems : enrichedFeedItemsWithoutPreviews;
   const toEnrich: FeedItem[] = [];
   for (const item of items) {
     if (isRecord(item) && !enriched.has(item)) {
-      enriched.add(item);
       toEnrich.push(item);
     }
   }
+  // A badge-pass throw aborts via the caller's stage isolation; items stay
+  // unmarked (marking happens below) and are retried on the next payload.
   applyAiSlopBadgesToItems(toEnrich);
   // Fire async metadata enrichments without blocking synchronous feed rendering.
   void applyDeArrowBrandingToItems(toEnrich);
   void applyShortsFeedMetadata(toEnrich);
-  upgradeFeedThumbnails(toEnrich);
-  addLongPress(toEnrich);
-  addPreviews(toEnrich, shouldAddPreviews);
+  for (const item of toEnrich) {
+    let ok = true;
+    try {
+      upgradeFeedThumbnails([item]);
+      addLongPress([item]);
+      addPreviews([item], shouldAddPreviews);
+    } catch (error) {
+      ok = false;
+      console.error('[InnertubeResponse] Feed item enrichment failed:', error);
+    }
+    if (ok) enriched.add(item);
+  }
   return items;
 }
 
@@ -447,12 +460,19 @@ export function transformInnertubeResponseSync(r: unknown): unknown {
 
     if (r['streamingData'] || playerResponse?.['streamingData']) {
       runStage('streamingFormats', () => {
-        const streamingData = readRecordPath(r, 'streamingData') ?? readRecordPath(playerResponse, 'streamingData');
-        if (Array.isArray(streamingData?.['adaptiveFormats'])) {
-          streamingData['adaptiveFormats'] = filterStreamingFormats(
-            streamingData['adaptiveFormats'] as StreamingFormatEntry[]
-          );
-          recordPlayerResponseFormats(r, playerResponse, streamingData['adaptiveFormats'] as StreamingFormatEntry[]);
+        // Process every distinct copy: Kabuki may render from either the
+        // top-level or the playerResponse payload (stripPlayerNoise does).
+        const candidates = [readRecordPath(r, 'streamingData'), readRecordPath(playerResponse, 'streamingData')];
+        for (const [index, streamingData] of candidates.entries()) {
+          if (!streamingData || candidates.indexOf(streamingData) !== index) {
+            continue;
+          }
+          if (Array.isArray(streamingData['adaptiveFormats'])) {
+            streamingData['adaptiveFormats'] = filterStreamingFormats(
+              streamingData['adaptiveFormats'] as StreamingFormatEntry[]
+            );
+            recordPlayerResponseFormats(r, playerResponse, streamingData['adaptiveFormats'] as StreamingFormatEntry[]);
+          }
         }
       });
     }

@@ -687,8 +687,12 @@ describe('badge injection', () => {
         badge: { metadataBadgeRenderer: { style: 'BADGE_STYLE_TYPE_SIMPLE', label: 'AI' } },
       },
     });
-    // The overlay succeeded, so the metadata line is left alone.
-    assert.equal(lineItems.length, 0);
+    // Tiles also get the metadata-line badge: the legacy overlay shape is
+    // unproven on Kabuki TV tiles, so the guaranteed-visible text badge is
+    // placed first regardless of overlay outcome.
+    assert.deepEqual(lineItems[0], {
+      lineItemRenderer: { text: { simpleText: 'AI' } },
+    });
 
     assert.equal(applyAiSlopBadge(tile), 'block');
     assert.equal(overlays.length, 1);
@@ -720,7 +724,7 @@ describe('badge injection', () => {
 
     assert.equal(applyAiSlopBadge(tile), 'block');
     assert.deepEqual(lineItems[0], {
-      badgeRenderer: { badgeStyle: 'BADGE_STYLE_TYPE_SIMPLE', label: 'AI' },
+      lineItemRenderer: { text: { simpleText: 'AI' } },
     });
 
     // Listed tile with neither overlays nor a badgeable line: nothing to inject.
@@ -734,6 +738,26 @@ describe('badge injection', () => {
       null
     );
     assert.equal(applyAiSlopBadge(makeTile({ browseEndpoint: { canonicalBaseUrl: '/@Blocked' } })), null);
+  });
+
+  test('warnlisted lockup gets the AI? pill', async () => {
+    await seedLists('', CHANNEL_ID);
+    const overlays: Array<Record<string, unknown>> = [];
+    const lockup: FeedItem = {
+      lockupViewModel: {
+        contentId: 'vid000000017',
+        contentImage: { thumbnailViewModel: { overlays } },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: CHANNEL_ID } } } },
+        },
+      },
+    } as unknown as FeedItem;
+    assert.equal(applyAiSlopBadge(lockup), 'warn');
+    assert.deepEqual(overlays[0], {
+      thumbnailBottomOverlayViewModel: {
+        badges: [{ thumbnailBadgeViewModel: { text: 'AI?', badgeStyle: 'THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT' } }],
+      },
+    });
   });
 
   test('badges a listed lockup overlay and skips lockups without a thumbnail', async () => {
@@ -823,7 +847,7 @@ describe('badge injection', () => {
     // the metadata-line badge and the foreign value survives intact.
     assert.equal(applyAiSlopBadge(tile), 'block');
     assert.deepEqual(lineItems[0], {
-      badgeRenderer: { badgeStyle: 'BADGE_STYLE_TYPE_SIMPLE', label: 'AI' },
+      lineItemRenderer: { text: { simpleText: 'AI' } },
     });
     const tileHeader = (tile.tileRenderer as Record<string, unknown>)['header'] as Record<string, unknown>;
     assert.deepEqual(tileHeader['tileHeaderRenderer'], { thumbnailOverlays: { unexpected: 'shape' } });
@@ -974,12 +998,51 @@ describe('badge injection', () => {
         },
       },
     };
-    applyAiSlopBadgesToItems([videoTile, channelLockup!]);
+    assert.ok(channelLockup);
+    applyAiSlopBadgesToItems([videoTile, channelLockup]);
     assert.equal(overlays.length, 1);
     assert.match(JSON.stringify(overlays[0]), /"text":"AI"/);
 
     // Real browse lockups (SHORT/VIDEO/MUSIC mix) mostly carry extractable ids.
     const withIds = browseLockups.filter((l) => extractChannelIdentity(l).channelIds.length > 0);
     assert.ok(withIds.length >= 10, `expected >=10 browse lockups with ids, got ${withIds.length}`);
+
+    // Real browse-surface tile: badge shapes pinned against the captured
+    // header/metadata structures. Fixture tiles carry no channel identity
+    // (video tiles navigate to watch; the channel is plain simpleText), so
+    // a browseId is seeded into the clone — identity is not what this pins.
+    const surface = JSON.parse(
+      fs.readFileSync(path.join(root, 'tests', 'fixtures', 'tv-browse-surface.json'), 'utf8')
+    ) as {
+      content: {
+        sectionListRenderer: {
+          contents: Array<{
+            shelfRenderer: {
+              content: { horizontalListRenderer: { items: Array<{ tileRenderer: Record<string, unknown> }> } };
+            };
+          }>;
+        };
+      };
+    };
+    const realTile =
+      surface.content.sectionListRenderer.contents[0]?.shelfRenderer.content.horizontalListRenderer.items[0]
+        ?.tileRenderer;
+    assert.ok(realTile, 'fixture browse surface exposes a tileRenderer');
+    const tileClone = JSON.parse(JSON.stringify(realTile)) as Record<string, unknown>;
+    await seedLists(CHANNEL_ID);
+    tileClone['onSelectCommand'] = {
+      innertubeCommand: { browseEndpoint: { browseId: CHANNEL_ID } },
+    };
+    assert.equal(applyAiSlopBadge({ tileRenderer: tileClone } as FeedItem), 'block');
+    const tileMeta = tileClone['metadata'] as {
+      tileMetadataRenderer: { lines: Array<{ lineRenderer: { items: Array<Record<string, unknown>> } }> };
+    };
+    assert.deepEqual(tileMeta.tileMetadataRenderer.lines[0]?.lineRenderer.items[0], {
+      lineItemRenderer: { text: { simpleText: 'AI' } },
+    });
+    const tileOverlays = (
+      tileClone['header'] as { tileHeaderRenderer: { thumbnailOverlays: Array<Record<string, unknown>> } }
+    ).tileHeaderRenderer.thumbnailOverlays;
+    assert.ok(tileOverlays.some((o) => 'thumbnailOverlayBadgeRenderer' in o));
   });
 });
