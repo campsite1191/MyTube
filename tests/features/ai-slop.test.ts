@@ -612,11 +612,9 @@ describe('refresh', () => {
     assert.equal(getAiSlopSeverity({ handles: ['oldwarn'], channelIds: [] }), 'warn');
   });
 
-  test('retries on navigation while no list has ever loaded, then disarms', { timeout: 10_000 }, async (t) => {
+  test('fetches lists sequentially and never retries on navigation', { timeout: 10_000 }, async (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['window', 'location']);
-    // Pristine lists: earlier tests seeded the shared module, and the retry
-    // only arms while both lists are empty.
     resetAiSlopListsForTests();
 
     const location = { hash: '#/', search: '' };
@@ -638,57 +636,41 @@ describe('refresh', () => {
       for (const cb of windowListeners.get('hashchange') ?? []) cb();
     };
 
-    const rejectDownloads: Array<(error: Error) => void> = [];
-    const hanging = installMockFetch(
-      () =>
-        new Promise<Response>((_resolve, reject) => {
-          rejectDownloads.push(reject);
-        })
+    // Sequential: the warnlist is not requested until the blocklist settles.
+    let resolveBlock: (response: Response) => void = () => {};
+    const blockPromise = new Promise<Response>((resolve) => {
+      resolveBlock = resolve;
+    });
+    const deferred = installMockFetch((url) =>
+      url === AI_SLOP_BLOCKLIST_URL ? blockPromise : makeResponse({ body: '@seqwarn\n' })
     );
-    t.after(hanging.restore);
+    t.after(deferred.restore);
 
-    // A second concurrent refresh shares the one in-flight download pair.
-    const first = refreshAiSlopList();
-    await refreshAiSlopList();
-    assert.equal(hanging.urls.length, 2);
-    for (const reject of rejectDownloads) reject(new Error('offline'));
-    await first;
+    const pending = refreshAiSlopList();
+    await new Promise((r) => setTimeout(r, 10));
+    assert.deepEqual(deferred.urls, [AI_SLOP_BLOCKLIST_URL]);
 
-    assert.equal(getAiSlopSeverity({ handles: ['retryblock'], channelIds: [] }), null);
-    assert.ok((windowListeners.get('hashchange')?.size ?? 0) >= 1);
+    resolveBlock(makeResponse({ body: '@seqblock\n' }));
+    await pending;
+    assert.deepEqual(deferred.urls, [AI_SLOP_BLOCKLIST_URL, AI_SLOP_WARNLIST_URL]);
+    assert.equal(getAiSlopSeverity({ handles: ['seqblock'], channelIds: [] }), 'block');
+    assert.equal(getAiSlopSeverity({ handles: ['seqwarn'], channelIds: [] }), 'warn');
+    deferred.restore();
 
-    // Navigations that still fail keep the single retry armed.
-    hanging.restore();
+    // No retry by design: a failed refresh stays failed; navigations fetch nothing.
+    resetAiSlopListsForTests();
     const failing = installMockFetch(() => {
       throw new Error('offline');
     });
     t.after(failing.restore);
+    await refreshAiSlopList();
+    assert.deepEqual(failing.urls, [AI_SLOP_BLOCKLIST_URL, AI_SLOP_WARNLIST_URL]);
+    fireNavigation();
+    await new Promise((r) => setTimeout(r, 10));
     fireNavigation();
     await new Promise((r) => setTimeout(r, 10));
     assert.equal(failing.urls.length, 2);
-    assert.equal(getAiSlopSeverity({ handles: ['retryblock'], channelIds: [] }), null);
-
-    // Resetting disarms the armed retry; a fresh failed refresh re-arms it.
-    resetAiSlopListsForTests();
-    await refreshAiSlopList();
-    assert.equal(failing.urls.length, 4);
-
-    // The next navigation retries; downloads now succeed and lists land.
-    failing.restore();
-    const succeeding = installMockFetch((url) =>
-      makeResponse({ body: url === AI_SLOP_BLOCKLIST_URL ? '@retryblock\n' : '@retrywarn\n' })
-    );
-    t.after(succeeding.restore);
-    fireNavigation();
-    await new Promise((r) => setTimeout(r, 10));
-
-    assert.equal(succeeding.urls.length, 2);
-    assert.equal(getAiSlopSeverity({ handles: ['retryblock'], channelIds: [] }), 'block');
-
-    // Loaded lists disarm the retry: further navigations fetch nothing.
-    fireNavigation();
-    await new Promise((r) => setTimeout(r, 10));
-    assert.equal(succeeding.urls.length, 2);
+    assert.equal(getAiSlopSeverity({ handles: ['seqblock'], channelIds: [] }), null);
   });
 
   test('does nothing without fetch', async (t) => {
@@ -1145,6 +1127,37 @@ describe('identity fetch for identity-less tiles', () => {
       },
     } as unknown as FeedItem;
     assert.equal(applyAiSlopBadge(byChannel), 'block');
+    assert.equal(playerFetches, 1);
+  });
+
+  test('badges by fetched identity against lists loaded after the fetch', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'fetch'], () => resetAiSlopListsForTests());
+    // Blocklist loaded, warnlist empty: the channel is unlisted for now.
+    await seedLists('@nevermatches');
+    globals['window'] = fakeYtcfgWindow();
+    let playerFetches = 0;
+    globals['fetch'] = async (input: unknown) => {
+      if (String(input).includes('/youtubei/v1/player')) {
+        playerFetches++;
+        return new Response(playerBody(CHANNEL_ID), { status: 200 });
+      }
+      return new Response('', { status: 200 });
+    };
+
+    const overlays1: Array<Record<string, unknown>> = [];
+    assert.equal(applyAiSlopBadge(makeLockup('vid00000004', overlays1)), null);
+
+    // Once the identity fetch lands, the (still unlisted) verdict is recomputed live.
+    await waitFor(() => playerFetches >= 1, { message: 'identity fetch attempted' });
+    await new Promise((r) => setTimeout(r, 20));
+
+    // The warnlist arrives later (next startup refresh lands it mid-session):
+    // the cached identity now badges warn without any refetch.
+    await seedLists('@nevermatches', CHANNEL_ID);
+    const overlays2: Array<Record<string, unknown>> = [];
+    assert.equal(applyAiSlopBadge(makeLockup('vid00000004', overlays2)), 'warn');
+    assert.equal(overlays2.length, 1);
     assert.equal(playerFetches, 1);
   });
 

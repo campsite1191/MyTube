@@ -28,7 +28,6 @@
  */
 import pLimit from 'p-limit';
 
-import { onNavigation } from '../core/lifecycle.ts';
 import { LIST_REQUEST_TIMEOUT_MS, withRequestTimeout } from '../core/request-timeout.ts';
 import type { FeedItem } from '../types/innertube.ts';
 import { isDirectMediaCard, unwrapFeedItem } from '../utils/feed-helpers.ts';
@@ -245,65 +244,56 @@ async function fetchAiSlopList(url: string): Promise<string | null> {
 }
 
 let refreshInFlight = false;
-let listRetryUnsub: (() => void) | null = null;
 
 /**
- * Downloads both lists and swaps them in atomically. A list that fails keeps
- * whatever is already in memory, so a bad network never empties a working
- * list. Called once at startup, from the document-start phase; the feed path
- * never awaits it. While nothing has ever loaded (offline or certificate
- * failure at launch), each navigation retries the download until a list
- * lands, instead of leaving badges silently absent for the whole session.
- * Concurrent calls share the one in-flight download.
+ * Downloads both lists sequentially and swaps each in as it lands. A list
+ * that fails keeps whatever is already in memory, so a bad network never
+ * empties a working list. Called once at startup, from the document-start
+ * phase; the feed path never awaits it. Sequential and never retried by
+ * design: the blocklist is large, and a list that fails at startup simply
+ * stays absent until the next session's refresh. Concurrent calls are
+ * dropped while one is in flight.
  */
 export async function refreshAiSlopList(): Promise<void> {
   if (typeof fetch !== 'function' || refreshInFlight) return;
   refreshInFlight = true;
   try {
-    const [block, warn] = await Promise.allSettled([
-      fetchAiSlopList(AI_SLOP_BLOCKLIST_URL),
-      fetchAiSlopList(AI_SLOP_WARNLIST_URL),
-    ]);
-
-    const blockText = block.status === 'fulfilled' ? block.value : null;
-    const warnText = warn.status === 'fulfilled' ? warn.value : null;
-    if (blockText !== null) {
-      const parsed = parseAiSlopList(blockText);
-      // A 200 body that parses to nothing (an error page) is not a list: keep
-      // the one already in memory instead of replacing it with nothing.
-      if (parsed.size > 0) blocklist = parsed;
+    try {
+      const blockText = await fetchAiSlopList(AI_SLOP_BLOCKLIST_URL);
+      if (blockText !== null) {
+        const parsed = parseAiSlopList(blockText);
+        // A 200 body that parses to nothing (an error page) is not a list: keep
+        // the one already in memory instead of replacing it with nothing.
+        if (parsed.size > 0) blocklist = parsed;
+      }
+    } catch {
+      // Keep the in-memory blocklist; the warnlist still gets its attempt.
     }
-    if (warnText !== null) {
-      const parsed = parseAiSlopList(warnText);
-      if (parsed.size > 0) warnlist = parsed;
+    try {
+      const warnText = await fetchAiSlopList(AI_SLOP_WARNLIST_URL);
+      if (warnText !== null) {
+        const parsed = parseAiSlopList(warnText);
+        if (parsed.size > 0) warnlist = parsed;
+      }
+    } catch {
+      // Keep the in-memory warnlist.
     }
   } finally {
     refreshInFlight = false;
   }
-
-  if (isAnyAiSlopListLoaded()) {
-    listRetryUnsub?.();
-    listRetryUnsub = null;
-  } else if (!listRetryUnsub && typeof window !== 'undefined') {
-    listRetryUnsub = onNavigation(() => {
-      void refreshAiSlopList();
-    });
-  }
 }
 
-/** Drops the loaded lists, learned handles, and any armed retry (tests; the app never needs to forget the lists mid-session). */
+/** Drops the loaded lists and learned handles (tests; the app never needs to forget the lists mid-session). */
 export function resetAiSlopListsForTests(): void {
   blocklist = new Set();
   warnlist = new Set();
   channelHandleById.clear();
-  fetchedSeverityByKey.clear();
+  fetchedIdentityByKey.clear();
   attemptedIdentityFetches.clear();
   inFlightIdentityFetches.clear();
   identityFetchGeneration++;
   markedItems = new WeakMap();
   refreshInFlight = false;
-  listRetryUnsub?.();
-  listRetryUnsub = null;
 }
 
 /** Items already badged, so a re-processed object never gets duplicate badges. */
@@ -319,11 +309,13 @@ function warnBadgeFailure(error: unknown): void {
 }
 
 /**
- * Severities learned from per-video metadata fetches for identity-less tiles,
- * keyed by video id. Bounded by markIdentityAttempted's cap clear (every
- * remembered severity was preceded by an attempted mark for its video).
+ * Channel identities learned from per-video metadata fetches for
+ * identity-less tiles, keyed by video id. The identity is cached, not the
+ * severity verdict, so a list arriving after the fetch still applies.
+ * Bounded by markIdentityAttempted's cap clear (every remembered identity
+ * was preceded by an attempted mark for its video).
  */
-const fetchedSeverityByKey = new Map<string, AiSlopSeverity>();
+const fetchedIdentityByKey = new Map<string, ChannelIdentity>();
 /** Video ids whose identity fetch completed (listed or not): no refetch storms. */
 const attemptedIdentityFetches = new Set<string>();
 const inFlightIdentityFetches = new Map<string, Promise<void>>();
@@ -332,14 +324,14 @@ const MAX_FETCHED_IDENTITIES = 1024;
 /** Bumped by test resets so a pre-reset fetch settling late cannot repopulate. */
 let identityFetchGeneration = 0;
 
-function rememberFetchedSeverity(key: string, severity: AiSlopSeverity): void {
-  fetchedSeverityByKey.set(key, severity);
+function rememberFetchedIdentity(key: string, identity: ChannelIdentity): void {
+  fetchedIdentityByKey.set(key, identity);
 }
 
 function markIdentityAttempted(videoId: string): void {
   if (attemptedIdentityFetches.size >= MAX_FETCHED_IDENTITIES) {
     attemptedIdentityFetches.clear();
-    fetchedSeverityByKey.clear();
+    fetchedIdentityByKey.clear();
   }
   attemptedIdentityFetches.add(videoId);
 }
@@ -366,9 +358,11 @@ function extractPlayerChannelIdentity(payload: unknown): ChannelIdentity {
 
 /**
  * Queues one metadata fetch for an identity-less tile and caches the channel
- * severity it resolves to. Deduped by video id (in-flight + attempted);
- * transient failures stay unattempted so a later batch retries. The fetch
- * mirrors shorts-metadata's reel fetch (ytcfg context, deadline-bounded).
+ * identity it resolves to (the severity verdict is recomputed against the
+ * current lists on each sighting). Deduped by video id (in-flight +
+ * attempted); transient failures stay unattempted so a later batch retries.
+ * The fetch mirrors shorts-metadata's reel fetch (ytcfg context,
+ * deadline-bounded).
  */
 function queueIdentityFetch(videoId: string): void {
   if (attemptedIdentityFetches.has(videoId) || inFlightIdentityFetches.has(videoId)) return;
@@ -394,10 +388,7 @@ function queueIdentityFetch(videoId: string): void {
       const identity = extractPlayerChannelIdentity(await response.json());
       if (generation !== identityFetchGeneration) return;
       markIdentityAttempted(videoId);
-      const severity = getAiSlopSeverity(identity);
-      if (severity) {
-        rememberFetchedSeverity(`v:${videoId}`, severity);
-      }
+      rememberFetchedIdentity(`v:${videoId}`, identity);
     } catch {
       // Transient network/parse failure: stays unattempted, later batches retry.
     }
@@ -504,7 +495,8 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
   let severity = getAiSlopSeverity(identity);
   const videoId = validVideoIdOf(target);
   if (!severity && videoId) {
-    severity = fetchedSeverityByKey.get(`v:${videoId}`) ?? null;
+    const fetchedIdentity = fetchedIdentityByKey.get(`v:${videoId}`);
+    if (fetchedIdentity) severity = getAiSlopSeverity(fetchedIdentity);
   }
 
   const tile = isRecord(target['tileRenderer']) ? target['tileRenderer'] : null;
