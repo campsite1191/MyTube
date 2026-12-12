@@ -153,7 +153,10 @@ function findFirstValueByKey(node: unknown, key: string, depth: number): unknown
   }
   const record = node as Record<string, unknown>;
   if (key in record) return record[key];
-  for (const value of Object.values(record)) {
+  for (const [childKey, value] of Object.entries(record)) {
+    // Never touch frameworkUpdates: the pipeline deliberately avoids reading
+    // entityBatchUpdate on browse payloads (getter may be expensive/hostile).
+    if (childKey === 'frameworkUpdates') continue;
     const hit = findFirstValueByKey(value, key, depth + 1);
     if (hit !== null) return hit;
   }
