@@ -12,7 +12,6 @@ import { refreshAiSlopList } from './features/ai-slop.ts';
 import { installDeArrow } from './features/dearrow.ts';
 import { installDisableWhosWatching } from './features/disable-whos-watching.ts';
 import { installHdStoryboard } from './features/hd-storyboard.ts';
-import { installPlaybackRecovery } from './features/playback-recovery.ts';
 import { installPlayerBarInfo } from './features/player-bar-info.ts';
 import {
   installPreferredVideoQuality,
@@ -83,7 +82,6 @@ const DEFERRED_INSTALLS: BootstrapInstall[] = [
   { name: 'StyleSheets', run: installStyleSheetGuard },
   { name: 'Clock', run: initClock },
   { name: 'PreferredVideoQuality', run: installPreferredVideoQuality },
-  { name: 'PlaybackRecovery', run: installPlaybackRecovery },
   { name: 'SponsorBlock', run: installSponsorBlock },
   { name: 'PlayerBarInfo', run: installPlayerBarInfo },
   { name: 'ReturnYouTubeDislike', run: installReturnYouTubeDislike },
