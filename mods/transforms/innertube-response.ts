@@ -5,7 +5,6 @@
  * can't take down the rest, and marking the payload processed so a re-parse
  * never double-applies a mutation.
  */
-import { diagCapturePayloads } from '../core/diag-report.ts';
 import { isPlaybackPageActive } from '../core/lifecycle.ts';
 import { applyAiSlopBadgesToItems } from '../features/ai-slop.ts';
 import { applyDeArrowBrandingToItems } from '../features/dearrow.ts';
@@ -433,9 +432,6 @@ function runStage(name: string, fn: () => void): void {
  */
 export function transformInnertubeResponseSync(r: unknown): unknown {
   if (!isRecord(r) || processedPayloads.has(r) || !hasRelevantInnertubeKey(r)) return r;
-
-  // TEMPORARY fixture capture (remove with mods/core/diag-report.ts).
-  diagCapturePayloads(r);
 
   try {
     const playerResponse = readRecordPath(r, 'playerResponse');
