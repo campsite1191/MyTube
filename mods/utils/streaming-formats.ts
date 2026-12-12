@@ -60,7 +60,7 @@ export function clearStoredStreamingFormats(): void {
 }
 
 /**
- * Records the resolution/codec-ordered adaptive formats from an Innertube
+ * Records the ordered adaptive formats from an Innertube
  * player response (a `/player` payload or a `/next` `playerResponse`), reading
  * the video id off its `videoDetails`. The video id gates readers against a
  * stale snapshot from another video.

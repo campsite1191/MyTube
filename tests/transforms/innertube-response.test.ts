@@ -778,7 +778,7 @@ describe('innertube-response synchronous transforms', () => {
     }
   });
 
-  test('records the resolution/codec-ordered adaptive formats for the player bar codec labels', (t) => {
+  test('records the ordered adaptive formats for the player bar codec labels', (t) => {
     t.after(() => clearStoredStreamingFormats());
     clearStoredStreamingFormats();
 

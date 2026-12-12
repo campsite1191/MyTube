@@ -504,31 +504,42 @@ describe('getVideoCodec and video format ordering', () => {
     assert.equal(getVideoCodec('video/mp4; CODECS="AV01.0.12M.08"'), 'av1');
   });
 
-  test('orders by resolution, then codec tier, keeping server order within a tier, with H.264 as fallback', () => {
+  test('picks codec by tier then bitrate at the first offered height only, leaving the rest in server order', () => {
     const formats: StreamingFormatEntry[] = [
-      // 1080p has a higher bitrate than 2160p here, but resolution still wins.
-      { itag: 137, mimeType: 'video/mp4; codecs="avc1.640033"', height: 1080, bitrate: 30_000_000 },
-      { itag: 266, mimeType: 'video/mp4; codecs="avc1.640033"', height: 1080, bitrate: 25_000_000 },
-      { itag: 303, mimeType: 'video/webm; codecs="vp9"', height: 1080, bitrate: 5_000_000 },
-      { itag: 399, mimeType: 'video/mp4; codecs="av01.0.05M.08"', height: 1080, bitrate: 6_000_000 },
-      // Same height and tier: stable server order.
-      { itag: 249, mimeType: 'video/webm; codecs="vp9"', height: 1440, bitrate: 10_000_000 },
-      { itag: 700, mimeType: 'video/mp4; codecs="av01.0.12M.08"', height: 1440, bitrate: 10_000_000 },
-      // At 2160p AV1 carries the higher bitrate, but server order (VP9
-      // offered first) wins within the tier: bitrate no longer re-ranks.
+      // First offered video is 2160p, so 2160p is the top group; YouTube
+      // lists formats topmost-first, and everything below keeps its place.
       { itag: 248, mimeType: 'video/webm; codecs="vp9"', height: 2160, bitrate: 18_000_000 },
+      { itag: 137, mimeType: 'video/mp4; codecs="avc1.640033"', height: 1080, bitrate: 30_000_000 },
       { itag: 701, mimeType: 'video/mp4; codecs="av01.0.12M.10"', height: 2160, bitrate: 25_000_000 },
-      // Missing height sinks to the end of its support group.
-      { itag: 163, mimeType: 'video/webm; codecs="vp9"', height: 720, bitrate: 1_000_000 },
+      { itag: 303, mimeType: 'video/webm; codecs="vp9"', height: 1080, bitrate: 5_000_000 },
+      // H.264 at the top height trails the modern tier despite its bitrate.
+      { itag: 266, mimeType: 'video/mp4; codecs="avc1.640033"', height: 2160, bitrate: 24_000_000 },
+      { itag: 399, mimeType: 'video/mp4; codecs="av01.0.05M.08"', height: 1080, bitrate: 6_000_000 },
+      // Same tier and bitrate as 701: stable server order keeps 701 first.
+      { itag: 700, mimeType: 'video/mp4; codecs="av01.0.12M.08"', height: 2160, bitrate: 25_000_000 },
+      { itag: 249, mimeType: 'video/webm; codecs="vp9"', height: 1440, bitrate: 10_000_000 },
+      // Below the top height nothing is re-sorted, whatever the fields:
+      // missing bitrate, missing/invalid (0, NaN, negative) heights all
+      // stay exactly where YouTube put them.
       { itag: 161, mimeType: 'video/webm; codecs="vp9"', height: 720 },
       { itag: 162, mimeType: 'video/mp4; codecs="av01.0.12M.08"', bitrate: 40_000_000 },
-      { itag: 160, mimeType: 'video/mp4; codecs="avc1.640028"' },
+      { itag: 160, mimeType: 'video/mp4; codecs="avc1.640028"', height: 0, bitrate: -1 },
+      { itag: 163, mimeType: 'video/webm; codecs="vp9"', height: Number.NaN, bitrate: Number.NaN },
       { itag: 140, mimeType: 'audio/mp4', audioChannels: 2 },
     ];
 
     assert.deepEqual(
       filterStreamingFormats(formats).map((f) => f.itag),
-      [248, 701, 249, 700, 303, 399, 137, 266, 163, 161, 162, 160, 140]
+      // Top group (tier, then bitrate): 701/700 AV1 25M, 248 VP9 18M, 266 H.264.
+      // Rest in exact server order, then the audio tail.
+      [701, 700, 248, 266, 137, 303, 399, 249, 161, 162, 160, 163, 140]
+    );
+
+    // No video formats at all: nothing to reorder, audio passes through.
+    assert.deepEqual(filterStreamingFormats([]), []);
+    assert.deepEqual(
+      filterStreamingFormats([{ itag: 140, mimeType: 'audio/mp4', audioChannels: 2 }]).map((f) => f.itag),
+      [140]
     );
   });
 
@@ -543,187 +554,75 @@ describe('getVideoCodec and video format ordering', () => {
     );
   });
 
-  test('ranks Dolby Vision first at the same height, HEVC with AV1/VP9 in server order, and both above the H.264 fallback', () => {
+  test('ranks Dolby Vision first at the top height, then AV1/VP9/HEVC by bitrate, H.264 last', () => {
     const formats: StreamingFormatEntry[] = [
       { itag: 266, mimeType: 'video/mp4; codecs="avc1.640033"', height: 2160, bitrate: 24_000_000 },
-      // Modern-tier bitrates ascend against server order on purpose: the
-      // tier group must keep offered order (248, 701, 300), not re-rank.
+      // Modern-tier bitrates ascend against server order on purpose: inside
+      // the tier, bitrate alone decides (300 HEVC 30M > 701 AV1 15M > 248 VP9 12M).
       { itag: 248, mimeType: 'video/webm; codecs="vp9"', height: 2160, bitrate: 12_000_000 },
       { itag: 701, mimeType: 'video/mp4; codecs="av01.0.12M.10"', height: 2160, bitrate: 15_000_000 },
       { itag: 300, mimeType: 'video/mp4; codecs="hev1.1.6.L150.B0"', height: 2160, bitrate: 30_000_000 },
       // Lowest bitrate at this height, but Dolby Vision tier still leads.
       { itag: 301, mimeType: 'video/mp4; codecs="dvh1.05.1"', height: 2160, bitrate: 12_000_000 },
-      // Higher resolution beats every 2160p tier; lower resolution trails them.
+      // Below the first offered height: untouched, even though it is DV.
       { itag: 302, mimeType: 'video/mp4; codecs="dvh1.05.1"', height: 1080, bitrate: 8_000_000 },
     ];
     assert.deepEqual(
       filterStreamingFormats(formats).map((f) => f.itag),
-      [301, 248, 701, 300, 266, 302]
+      [301, 300, 701, 248, 266, 302]
     );
-
-    // A DV format the support probe rejects sinks below every supported
-    // format, including a lower-resolution supported one.
-    const globals = globalThis as Record<string, unknown>;
-    const prevMediaSource = globals['MediaSource'];
-    globals['MediaSource'] = {
-      isTypeSupported: (mime: string) => !mime.includes('dvh1'),
-    };
-    try {
-      assert.deepEqual(
-        filterStreamingFormats(formats).map((f) => f.itag),
-        [248, 701, 300, 266, 301, 302]
-      );
-    } finally {
-      if (prevMediaSource === undefined) delete globals['MediaSource'];
-      else globals['MediaSource'] = prevMediaSource;
-    }
-  });
-
-  test('ranks probed-supported video first, then resolution, then codec tier (server order within a tier)', () => {
-    const globals = globalThis as Record<string, unknown>;
-    const prevMediaSource = globals['MediaSource'];
-    const probes: string[] = [];
-    globals['MediaSource'] = {
-      isTypeSupported: (mime: string) => {
-        probes.push(mime);
-        if (mime.includes('throw')) throw new Error('bad mime');
-        // AV1 at 2160p is rejected by this decoder; everything else is supported.
-        return !(mime.includes('av01') && mime.includes('height=2160'));
-      },
-    };
-    try {
-      const formats: StreamingFormatEntry[] = [
-        // Unsupported by probe, so it sinks below every supported format
-        // despite being 2160p AV1. Probe carries the extended MSE parameters.
-        {
-          itag: 701,
-          mimeType: 'video/mp4; codecs="av01.0.12M.10"',
-          width: 3840,
-          height: 2160,
-          fps: 30,
-          bitrate: 18_000_000,
-        },
-        // Supported 2160p leads the supported group on resolution alone.
-        { itag: 266, mimeType: 'video/mp4; codecs="avc1.640033"', height: 2160, bitrate: 24_000_000 },
-        // Supported 1080p: both in the modern tier, so server order (VP9
-        // offered first) leads even though AV1 carries the higher bitrate.
-        {
-          itag: 248,
-          mimeType: 'video/webm; codecs="vp9"',
-          width: 1920,
-          height: 1080,
-          fps: 30,
-          bitrate: 8_000_000,
-        },
-        {
-          itag: 399,
-          mimeType: 'video/mp4; codecs="av01.0.05M.08"',
-          width: 1920,
-          height: 1080,
-          frameRate: 30,
-          bitrate: 9_000_000,
-        },
-        // No mime to probe counts as supported and never reaches MediaSource.
-        { itag: 999, mimeType: '', height: 720, bitrate: 1_000_000 },
-        // A throwing probe counts as unsupported; non-modern codec trails AV1 at 2160p.
-        { itag: 998, mimeType: 'video/webm; codecs="throw"', height: 2160, bitrate: 30_000_000 },
-        // Invalid numeric fields are omitted from the probe (bare-mime probe).
-        {
-          itag: 997,
-          mimeType: 'video/webm; codecs="vp9"',
-          width: '1920',
-          height: 0,
-          fps: Number.NaN,
-          bitrate: -1,
-        },
-      ];
-      assert.deepEqual(
-        filterStreamingFormats(formats).map((f) => f.itag),
-        [266, 248, 399, 999, 997, 701, 998]
-      );
-      assert.ok(
-        probes.includes('video/mp4; codecs="av01.0.12M.10"; width=3840; height=2160; framerate=30; bitrate=18000000')
-      );
-      assert.ok(probes.includes('video/webm; codecs="vp9"'));
-      // itag 399 carries only the legacy `frameRate` field: fallback still probes framerate.
-      assert.ok(
-        probes.includes('video/mp4; codecs="av01.0.05M.08"; width=1920; height=1080; framerate=30; bitrate=9000000')
-      );
-      assert.equal(probes.includes(''), false);
-
-      // MediaSource present but without a usable probe: everything counts as
-      // supported (fail-open) and same-tier formats keep server order.
-      globals['MediaSource'] = {};
-      assert.deepEqual(
-        filterStreamingFormats([
-          { itag: 701, mimeType: 'video/mp4; codecs="av01.0.12M.10"', height: 2160, bitrate: 18_000_000 },
-          { itag: 248, mimeType: 'video/webm; codecs="vp9"', height: 2160, bitrate: 20_000_000 },
-        ]).map((f) => f.itag),
-        [701, 248]
-      );
-    } finally {
-      if (prevMediaSource === undefined) delete globals['MediaSource'];
-      else globals['MediaSource'] = prevMediaSource;
-    }
   });
 });
 
 describe('filterStreamingFormats audit edges', () => {
-  test('derives height from qualityLabel when height is missing', () => {
-    const globals = globalThis as Record<string, unknown>;
-    const prevMediaSource = globals['MediaSource'];
-    const probes: string[] = [];
-    globals['MediaSource'] = {
-      isTypeSupported: (mime: string) => {
-        probes.push(mime);
-        return true;
-      },
-    };
-    try {
-      const filtered = filterStreamingFormats([
-        // No height field (some TV/SABR shapes): 2160p60 label must still win
-        // over a 1080p format despite far lower bitrate.
-        { itag: 1, mimeType: 'video/mp4; codecs="avc1.640033"', qualityLabel: '2160p60', bitrate: 1_000_000 },
+  test('derives the top height from qualityLabel when height is missing', () => {
+    // No height field (some TV/SABR shapes): the first format's 2160p60
+    // label sets the top height, and a later label-derived 2160p format
+    // joins its group even though a 1080p format sits between them.
+    const filtered = filterStreamingFormats([
+      { itag: 1, mimeType: 'video/mp4; codecs="avc1.640033"', qualityLabel: '2160p60', bitrate: 1_000_000 },
+      { itag: 2, mimeType: 'video/mp4; codecs="avc1.640033"', height: 1080, bitrate: 50_000_000 },
+      { itag: 3, mimeType: 'video/webm; codecs="vp9"', qualityLabel: '2160p', bitrate: 2_000_000 },
+    ]);
+    // Top group by tier: VP9 (3) ahead of H.264 (1); 1080p (2) untouched last.
+    assert.deepEqual(
+      filtered.map((f) => f.itag),
+      [3, 1, 2]
+    );
+
+    // First format with no height anywhere: top height 0, it alone is the
+    // top group, and the 1080p format behind it keeps its place.
+    assert.deepEqual(
+      filterStreamingFormats([
+        { itag: 1, mimeType: 'video/mp4; codecs="avc1.640033"', bitrate: 1_000_000 },
         { itag: 2, mimeType: 'video/mp4; codecs="avc1.640033"', height: 1080, bitrate: 50_000_000 },
-      ]);
-      assert.deepEqual(
-        filtered.map((f) => f.itag),
-        [1, 2]
-      );
-      assert.ok(probes.some((m) => m.includes('height=2160')));
-    } finally {
-      if (prevMediaSource === undefined) delete globals['MediaSource'];
-      else globals['MediaSource'] = prevMediaSource;
-    }
+      ]).map((f) => f.itag),
+      [1, 2]
+    );
   });
 
-  test('keeps every format when all probes fail, ordered by height then tier', () => {
-    const globals = globalThis as Record<string, unknown>;
-    const prevMediaSource = globals['MediaSource'];
-    globals['MediaSource'] = { isTypeSupported: () => false };
-    try {
-      const filtered = filterStreamingFormats([
-        { itag: 137, mimeType: 'video/mp4; codecs="avc1.640033"', height: 1080, bitrate: 8_000_000 },
-        { itag: 399, mimeType: 'video/mp4; codecs="av01.0.12M.10"', height: 2160, bitrate: 18_000_000 },
-        { itag: 301, mimeType: 'video/mp4; codecs="dvh1.05.1"', height: 2160, bitrate: 12_000_000 },
-      ]);
-      assert.equal(filtered.length, 3);
-      assert.deepEqual(
-        filtered.map((f) => f.itag),
-        [301, 399, 137]
-      );
-    } finally {
-      if (prevMediaSource === undefined) delete globals['MediaSource'];
-      else globals['MediaSource'] = prevMediaSource;
-    }
+  test('leaves formats below the first offered height in server order, whatever their tier', () => {
+    const filtered = filterStreamingFormats([
+      { itag: 137, mimeType: 'video/mp4; codecs="avc1.640033"', height: 1080, bitrate: 8_000_000 },
+      { itag: 399, mimeType: 'video/mp4; codecs="av01.0.12M.10"', height: 2160, bitrate: 18_000_000 },
+      { itag: 301, mimeType: 'video/mp4; codecs="dvh1.05.1"', height: 2160, bitrate: 12_000_000 },
+    ]);
+    // First offered height is 1080p, so only it is the top group; the DV and
+    // AV1 2160p formats behind it are not pulled forward or re-ordered.
+    assert.equal(filtered.length, 3);
+    assert.deepEqual(
+      filtered.map((f) => f.itag),
+      [137, 399, 301]
+    );
   });
 
   test('real captured player formats carry fps/height and rank sanely', () => {
     // tv-player-formats.json: reduced adaptiveFormats (ranking-relevant
     // fields only) from real watch payloads — a 2160p60 source and the
-    // MrBeast video used for on-TV smokes. Pins the field presence the
-    // probe/ranking fixes rely on: real payloads carry `fps` (never
-    // `frameRate`) and numeric `height` on every video format.
+    // MrBeast video used for on-TV smokes. Pins the premises the video
+    // ordering relies on: real payloads carry `fps` (never `frameRate`)
+    // and numeric `height` on every video format, and list video formats
+    // strictly topmost-first (heights descending, nothing above 2160p).
     const root = path.resolve(import.meta.dirname, '..', '..');
     const fixture = JSON.parse(
       fs.readFileSync(path.join(root, 'tests', 'fixtures', 'tv-player-formats.json'), 'utf8')
@@ -736,18 +635,24 @@ describe('filterStreamingFormats audit edges', () => {
         assert.equal(typeof format.height, 'number', `${video.videoId} itag ${format.itag} height`);
         assert.equal(typeof format['fps'], 'number', `${video.videoId} itag ${format.itag} fps`);
       }
+      const heights = videoFormats.map((f) => f.height as number);
+      assert.deepEqual(
+        heights,
+        [...heights].sort((a, b) => b - a),
+        `${video.videoId} lists video heights topmost-first`
+      );
       const filtered = filterStreamingFormats(video.adaptiveFormats);
       assert.equal(filtered.length, video.adaptiveFormats.length);
-      const maxHeight = Math.max(...videoFormats.map((f) => f.height as number));
+      const maxHeight = Math.max(...heights);
       assert.equal(filtered.find((f) => f.mimeType?.startsWith('video/'))?.height, maxHeight);
     }
   });
 
-  test('real captured Cobalt TV formats carry fps/height and rank by tier, server order within tier', () => {
+  test('real captured Cobalt TV formats carry fps/height and rank by tier+bitrate at the top', () => {
     // tv-cobalt-formats.json: reduced adaptiveFormats from the Cobalt TV
     // /player response for the MrBeast smoke video, captured on-device via
-    // a temporary diag build. Pins the field presence the probe relies on
-    // (`fps`, never `frameRate`) on the TV client specifically.
+    // a temporary diag build. Pins the field presence the ordering relies
+    // on (`fps`, never `frameRate`, numeric `height`) on the TV client.
     const root = path.resolve(import.meta.dirname, '..', '..');
     const fixture = JSON.parse(
       fs.readFileSync(path.join(root, 'tests', 'fixtures', 'tv-cobalt-formats.json'), 'utf8')
@@ -763,8 +668,8 @@ describe('filterStreamingFormats audit edges', () => {
     assert.equal(filtered.length, fixture.adaptiveFormats.length);
     const at2160 = filtered.filter((f) => f.height === 2160);
     assert.ok(at2160.length >= 2, 'multiple 2160p candidates');
-    // Within the modern tier at 2160p, YouTube's server order is kept: the
-    // capture offers VP9 (313) before AV1 (401), and nothing re-ranks them.
+    // Within the modern tier at the top height, bitrate decides: VP9 (313)
+    // at 18.0M beats AV1 (401) at 15.7M.
     assert.deepEqual(
       at2160.slice(0, 2).map((f) => f.itag),
       [313, 401]

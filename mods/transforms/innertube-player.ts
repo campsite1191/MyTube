@@ -1,8 +1,8 @@
 /**
  * Player-response shaping: orders audio tracks/formats so the TV picks the
  * best one (original audio first, clean stereo over Voice Boost/DRC,
- * multichannel first), orders video formats by YouTube's own topmost-first
- * resolution then codec tier (Dolby Vision, then AV1/VP9/HEVC), turns
+ * multichannel first), picks the codec at YouTube's topmost offered
+ * resolution (Dolby Vision, then AV1/VP9/HEVC by bitrate), turns
  * auto-captions off, strips ads, and dedupes the subscription tabs.
  * Unknown shapes pass through untouched.
  */
@@ -193,51 +193,10 @@ function positiveNumberField(fmt: StreamingFormatEntry, key: string): number | n
 }
 
 /**
- * The MSE type string probed for one video format: its mimeType plus the
- * width/height/framerate/bitrate parameters when the response carries them,
- * mirroring the extended-type sweep YouTube's own player runs (a bare-mime
- * probe accepts tiers the decoder then rejects, such as 8K on this TV).
- * Null when there is no mime to probe.
- */
-function videoProbeMime(fmt: StreamingFormatEntry): string | null {
-  if (!fmt.mimeType) return null;
-  let probe = fmt.mimeType;
-  const width = positiveNumberField(fmt, 'width');
-  if (width) probe += `; width=${width}`;
-  const height = readHeight(fmt);
-  if (height) probe += `; height=${height}`;
-  // Real InnerTube adaptiveFormats carry `fps`; `frameRate` never occurs in
-  // server payloads and is kept only as a fallback for other shapes.
-  const frameRate = positiveNumberField(fmt, 'fps') ?? positiveNumberField(fmt, 'frameRate');
-  if (frameRate) probe += `; framerate=${frameRate}`;
-  const bitrate = positiveNumberField(fmt, 'bitrate');
-  if (bitrate) probe += `; bitrate=${bitrate}`;
-  return probe;
-}
-
-/**
- * Whether MediaSource claims this video format can play. Formats that cannot
- * be probed (no mime, or no MediaSource to ask) count as supported so missing
- * information never demotes; a probe answering false or throwing counts as
- * unsupported. Mirrors isAudioMimeSupported's fail-open/fail-closed split.
- */
-function isVideoFormatSupported(fmt: StreamingFormatEntry): boolean {
-  const probe = videoProbeMime(fmt);
-  if (!probe || typeof MediaSource === 'undefined' || typeof MediaSource.isTypeSupported !== 'function') {
-    return true;
-  }
-  try {
-    return MediaSource.isTypeSupported(probe);
-  } catch {
-    return false;
-  }
-}
-
-/**
- * Codec tier within one height: Dolby Vision first (its dynamic metadata is a
- * superset of the HDR10 base layer, and reaching this tier already implies
- * the support probe passed), then the modern AV1/VP9/HEVC group, then H.264
- * and anything else as fallbacks. Within a tier, server order decides.
+ * Codec tier within the topmost height: Dolby Vision first (its dynamic
+ * metadata is a superset of the HDR10 base layer), then the modern
+ * AV1/VP9/HEVC group, then H.264 and anything else as fallbacks. Within a
+ * tier, the highest bitrate wins (see `filterStreamingFormats`).
  */
 function videoCodecTier(mimeType: string | undefined): number {
   const codec = getVideoCodec(mimeType);
@@ -250,11 +209,14 @@ function readHeight(fmt: StreamingFormatEntry): number {
   const height = positiveNumberField(fmt, 'height');
   if (height) return height;
   // Some TV/SABR responses omit `height` but carry `qualityLabel` ("2160p60");
-  // derive the sort/probe height from it instead of sinking the format to 0,
-  // which would let a lower-resolution high-bitrate format outrank it.
+  // derive the group height from it instead of sinking the format to 0.
   const label = fmt['qualityLabel'];
   const match = typeof label === 'string' ? label.match(/^(\d+)p/i) : null;
   return match?.[1] ? Number(match[1]) : 0;
+}
+
+function readBitrate(fmt: StreamingFormatEntry): number {
+  return positiveNumberField(fmt, 'bitrate') ?? 0;
 }
 
 /**
@@ -262,13 +224,14 @@ function readHeight(fmt: StreamingFormatEntry): number {
  * `Original -> Standard -> Auto-Dubbed -> Descriptive` (keeping `sourceDefault` ahead of codec tier
  * for non-original tracks) and sorting formats by `7.1 -> 5.1 -> Clean Stereo -> Voice Boost -> DRC`
  * and bitrate descending, while marking the best track as `audioIsDefault: true`.
- * Video formats are ordered by probed MediaSource support first, then by
- * resolution (height) descending — YouTube's own topmost tier first — then
- * by codec tier (Dolby Vision first, then AV1/VP9/HEVC), keeping YouTube's
- * server order for everything else, so fps/bitrate choices within a tier
- * stay YouTube's. H.264 and other codecs stay after the modern tiers at
- * the same height as compatibility fallbacks, and unsupported formats
- * follow all supported ones.
+ * Video formats keep YouTube's server order, except at the topmost
+ * resolution YouTube offers (the height of the first video format): at
+ * that height, formats are ordered by codec tier (Dolby Vision first,
+ * then AV1/VP9/HEVC, then H.264/other) and then by bitrate descending,
+ * so the best codec at the top resolution is picked first. No
+ * MediaSource support probe or height re-sort is applied — YouTube's
+ * payloads already list formats topmost-first for this client (pinned
+ * by the captured TV/desktop fixtures).
  * Audio formats are returned as fresh copies (copy-on-write), so the input
  * objects are never mutated in place.
  */
@@ -344,33 +307,32 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
     });
   }
 
-  // Supported formats first (probed via MediaSource, see isVideoFormatSupported),
-  // then YouTube's topmost resolution; at the same height Dolby Vision leads,
-  // then the AV1/VP9/HEVC group. H.264/other formats follow as fallbacks.
-  // Unsupported formats keep their relative order behind every supported one
-  // rather than being dropped, so a wrong probe can never leave a video with
-  // no playable format. The sort is stable and stops there: equal
-  // support/height/codec-tier entries keep YouTube's own server order, so the
-  // topmost option YouTube offers at a height wins within its codec tier.
-  // Sort keys are precomputed once per format: the comparator otherwise
-  // re-parses the codec out of every mimeType on every comparison.
-  const sortedVideo = videoFormats
-    .map((fmt) => ({
-      fmt,
-      supported: isVideoFormatSupported(fmt),
-      height: readHeight(fmt),
-      tier: videoCodecTier(fmt.mimeType),
-    }))
+  // YouTube already lists formats topmost-first for this client, so the
+  // first video format's height defines the top group. Only that group is
+  // re-ordered (codec tier first, then bitrate descending; H.264/other
+  // formats follow the modern tiers as fallbacks); every format below the
+  // top height keeps its exact server position. The group sort is stable,
+  // so equal tier/bitrate entries keep YouTube's own order. Sort keys are
+  // precomputed once per format: the comparator otherwise re-parses the
+  // codec out of every mimeType on every comparison.
+  const firstVideo = videoFormats[0];
+  const topHeight = firstVideo ? readHeight(firstVideo) : 0;
+  const decorated = videoFormats.map((fmt) => ({
+    fmt,
+    height: readHeight(fmt),
+    tier: videoCodecTier(fmt.mimeType),
+    bitrate: readBitrate(fmt),
+  }));
+  const topGroup = decorated
+    .filter((entry) => entry.height === topHeight)
     .toSorted((a, b) => {
-      const supportedDiff = Number(b.supported) - Number(a.supported);
-      if (supportedDiff !== 0) return supportedDiff;
-      const heightDiff = b.height - a.height;
-      if (heightDiff !== 0) return heightDiff;
       const tierDiff = b.tier - a.tier;
       if (tierDiff !== 0) return tierDiff;
-      return 0;
-    })
-    .map((entry) => entry.fmt);
+      return b.bitrate - a.bitrate;
+    });
+  const sortedVideo = [...topGroup, ...decorated.filter((entry) => entry.height !== topHeight)].map(
+    (entry) => entry.fmt
+  );
 
   if (audioEntries.length === 0) return sortedVideo;
 
