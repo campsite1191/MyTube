@@ -1,8 +1,7 @@
 /**
  * Player-response shaping: orders audio tracks/formats so the TV picks the
- * best one (original/English/Hindi/Punjabi/Haryanvi tracks only, the
- * default-marked/first offered of those, clean stereo over Voice
- * Boost/DRC, multichannel first), picks the codec at
+ * best one (the default-marked/first offered audio track, clean stereo
+ * over Voice Boost/DRC, multichannel first), picks the codec at
  * YouTube's topmost offered resolution (Dolby Vision, then
  * AV1/VP9/HEVC by bitrate), turns
  * auto-captions off, strips ads, and dedupes the subscription tabs.
@@ -191,32 +190,12 @@ function readBitrate(fmt: StreamingFormatEntry): number {
   return positiveNumberField(fmt, 'bitrate') ?? 0;
 }
 
-/** Whether an audio entry is YouTube's original-language track (`.4` id suffix, `acont=original`, or "original" in the display name). */
-function isOriginalAudioTrack(entry: { fmt: StreamingFormatEntry; trackId: string }): boolean {
-  return (
-    entry.trackId.endsWith('.4') ||
-    parseXtags(entry.fmt.xtags)['acont'] === 'original' ||
-    /\boriginal\b/i.test(entry.fmt.audioTrack?.displayName || '')
-  );
-}
-
-/** English/Hindi/Punjabi/Haryanvi, by track-id language code (`en`, `hi`, `pa`, `bgc`) or display name. */
-function hasPreferredAudioLanguage(entry: { fmt: StreamingFormatEntry; trackId: string }): boolean {
-  return (
-    /^(en|hi|pa|bgc)([.-]|$)/i.test(entry.trackId) ||
-    /\b(?:english|hindi|punjabi|haryanvi|haryani)\b/i.test(entry.fmt.audioTrack?.displayName || '')
-  );
-}
-
 /**
- * Preserves video formats and the kept audio tracks. Audio is filtered
- * first, in server order, to the original-language track plus
- * English/Hindi/Punjabi/Haryanvi tracks (id-less tracks are kept, and if
- * nothing matches every track is kept rather than leaving the video
- * silent). The winning kept track is the first track YouTube marks
- * `audioIsDefault` (where a manual in-player track choice comes back on
- * later payloads), or the first offered kept track when none is marked;
- * no dubbed/descriptive re-ranking is applied. Within the winning track, formats sort by
+ * Preserves video formats and all audio tracks. The winning audio track
+ * is the first track YouTube marks `audioIsDefault` (where a manual
+ * in-player track choice comes back on later payloads), or the first
+ * offered track when none is marked; no original/dubbed/descriptive
+ * re-ranking is applied. Within the winning track, formats sort by
  * channels descending (7.1 > 5.1 > stereo), then clean > Voice Boost >
  * DRC, then bitrate descending, with unsupported mime types last
  * regardless of channels, and that track is marked
@@ -243,6 +222,8 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
     bitrate: number;
   }> = [];
 
+  let firstTrackId: string | null = null;
+  let markedTrackId: string | null = null;
   for (const fmt of formats) {
     if (!fmt) continue;
     if (!fmt.mimeType?.startsWith('audio/')) {
@@ -260,27 +241,8 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
       bitrate: typeof fmt.bitrate === 'number' ? fmt.bitrate : 0,
     };
     audioEntries.push(entry);
-  }
-
-  // Filter first, in server order: keep the original-language track and
-  // English/Hindi/Punjabi/Haryanvi tracks. Id-less ('') tracks cannot be
-  // attributed to a language, so they are kept. If no track matches at
-  // all, keep everything rather than leaving the video silent.
-  const keptTrackIds = new Set<string>();
-  for (const entry of audioEntries) {
-    if (entry.trackId === '' || isOriginalAudioTrack(entry) || hasPreferredAudioLanguage(entry)) {
-      keptTrackIds.add(entry.trackId);
-    }
-  }
-  const hasKeptTrack = audioEntries.some((entry) => keptTrackIds.has(entry.trackId));
-  const keptAudioEntries = hasKeptTrack
-    ? audioEntries.filter((entry) => keptTrackIds.has(entry.trackId))
-    : audioEntries;
-  let firstTrackId: string | null = null;
-  let markedTrackId: string | null = null;
-  for (const entry of keptAudioEntries) {
     if (firstTrackId === null) firstTrackId = entry.trackId;
-    if (markedTrackId === null && entry.fmt.audioTrack?.audioIsDefault) markedTrackId = entry.trackId;
+    if (markedTrackId === null && fmt.audioTrack?.audioIsDefault) markedTrackId = entry.trackId;
   }
 
   // YouTube already lists formats topmost-first for this client, so the
@@ -310,7 +272,7 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
     (entry) => entry.fmt
   );
 
-  if (keptAudioEntries.length === 0) return sortedVideo;
+  if (audioEntries.length === 0) return sortedVideo;
 
   // Winning track: the first track YouTube marks default (a manual
   // in-player choice returns marked on later payloads), else the first
@@ -320,7 +282,7 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
   // player-internal and never re-runs this transform, so it is
   // unaffected either way.
   const winningTrackId = markedTrackId ?? firstTrackId;
-  const winningAudio = keptAudioEntries
+  const winningAudio = audioEntries
     .filter((entry) => entry.trackId === winningTrackId)
     .toSorted((a, b) => {
       if (a.unsupported !== b.unsupported) return a.unsupported ? 1 : -1;
@@ -328,7 +290,7 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
       if (a.processingRank !== b.processingRank) return a.processingRank - b.processingRank;
       return b.bitrate - a.bitrate;
     });
-  const sortedAudio = [...winningAudio, ...keptAudioEntries.filter((entry) => entry.trackId !== winningTrackId)].map(
+  const sortedAudio = [...winningAudio, ...audioEntries.filter((entry) => entry.trackId !== winningTrackId)].map(
     (entry) => entry.fmt
   );
 

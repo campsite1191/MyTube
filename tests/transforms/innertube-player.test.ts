@@ -108,7 +108,7 @@ describe('getAudioTier and filterStreamingFormats', () => {
     }
   });
 
-  test('filters audio to original/English/Hindi/Punjabi/Haryanvi first, then orders the winning track', () => {
+  test('preserves all formats, picks the default-marked track, and orders within it by tier', () => {
     const formats: StreamingFormatEntry[] = [
       { itag: 137, mimeType: 'video/mp4; codecs="avc1.640028"' },
       {
@@ -155,35 +155,36 @@ describe('getAudioTier and filterStreamingFormats', () => {
     ];
 
     const filtered = filterStreamingFormats(formats);
-    // Spanish (even though default-marked) and French are filtered out;
-    // only the English original survives. Within it, channels rank first
-    // (258 5.1), then clean (140) over Voice Boost (144).
+    // Spanish is default-marked, so it wins even though the English track is
+    // "original" and has a 5.1 format: within Spanish, clean (141) beats DRC
+    // (142). All other tracks follow in exact server order.
     assert.deepEqual(
       filtered.map((f) => f.itag),
-      [137, 258, 140, 144]
+      [137, 141, 142, 144, 140, 258, 143]
     );
     assert.equal(filtered[1]?.audioTrack?.audioIsDefault, true);
     assert.equal(filtered[2]?.audioTrack?.audioIsDefault, true);
-    assert.equal(filtered[3]?.audioTrack?.audioIsDefault, true);
+    assert.equal(filtered[3]?.audioTrack?.audioIsDefault, false);
+    assert.equal(filtered[6]?.audioTrack?.audioIsDefault, false);
     // Inputs untouched (copies carry the flags).
-    assert.notStrictEqual(filtered[1], formats[5]);
+    assert.notStrictEqual(filtered[1], formats[3]);
     assert.equal(formats[0]?.itag, 137);
 
-    // Among kept tracks, a manual choice marked on a non-first track wins in both input orders.
+    // A manual choice marked on a non-first track wins in both input orders.
     const markedHindi = {
       itag: 801,
       mimeType: 'audio/mp4',
       audioChannels: 2,
       audioTrack: { id: 'hi.1', displayName: 'Hindi', audioIsDefault: true },
     };
-    const originalSurround: StreamingFormatEntry = {
+    const surroundSpanish: StreamingFormatEntry = {
       itag: 802,
       mimeType: 'audio/mp4; codecs="ec-3"',
       audioChannels: 6,
-      audioTrack: { id: 'en.4', displayName: 'English original', audioIsDefault: false },
+      audioTrack: { id: 'es.1', displayName: 'Spanish', audioIsDefault: false },
     };
-    assert.equal(filterStreamingFormats([originalSurround, markedHindi])[0]?.audioTrack?.id, 'hi.1');
-    assert.equal(filterStreamingFormats([markedHindi, originalSurround])[0]?.audioTrack?.id, 'hi.1');
+    assert.equal(filterStreamingFormats([surroundSpanish, markedHindi])[0]?.audioTrack?.id, 'hi.1');
+    assert.equal(filterStreamingFormats([markedHindi, surroundSpanish])[0]?.audioTrack?.id, 'hi.1');
 
     // An audio format with no audioTrack at all follows the named winner
     // untouched (identity passthrough in the marking copies).
@@ -193,10 +194,8 @@ describe('getAudioTier and filterStreamingFormats', () => {
     assert.strictEqual(withUntracked[1], untracked);
   });
 
-  test('filters out non-kept languages, then falls back to first offered kept track when none is marked', () => {
-    // Spanish auto-dub (es.3) is filtered out. Descriptive-original (desc.4)
-    // and acont-original Japanese (ja.1) are kept as originals; with none
-    // marked, the first offered kept track (descriptive) wins.
+  test('falls back to the first offered track when none is marked, with no original/dubbed/descriptive re-ranking', () => {
+    // Descriptive 5.1 offered first stays first: track kind is not re-ranked.
     const ranked = filterStreamingFormats([
       {
         itag: 701,
@@ -220,7 +219,7 @@ describe('getAudioTier and filterStreamingFormats', () => {
     ]);
     assert.deepEqual(
       ranked.map((f) => f.audioTrack?.id),
-      ['desc.4', 'ja.1']
+      ['desc.4', 'es-auto.3', 'ja.1']
     );
     assert.equal(ranked[0]?.audioTrack?.audioIsDefault, true);
     assert.equal(ranked[1]?.audioTrack?.audioIsDefault, false);
@@ -233,28 +232,28 @@ describe('getAudioTier and filterStreamingFormats', () => {
         isVb: true,
         audioChannels: 2,
         bitrate: 128000,
-        audioTrack: { id: 'en.1', displayName: 'Track X', audioIsDefault: false },
+        audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
       },
       {
         itag: 902,
         mimeType: 'audio/mp4',
         audioChannels: 2,
         bitrate: 64000,
-        audioTrack: { id: 'hi.1', displayName: 'Track Y', audioIsDefault: false },
+        audioTrack: { id: 'y.1', displayName: 'Track Y', audioIsDefault: false },
       },
       {
         itag: 903,
         mimeType: 'audio/mp4',
         audioChannels: 2,
         bitrate: 64000,
-        audioTrack: { id: 'en.1', displayName: 'Track X', audioIsDefault: false },
+        audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
       },
       {
         itag: 904,
         mimeType: 'audio/mp4; codecs="ec-3"',
         audioChannels: 6,
         bitrate: 256000,
-        audioTrack: { id: 'en.1', displayName: 'Track X', audioIsDefault: false },
+        audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
       },
       {
         itag: 905,
@@ -262,7 +261,7 @@ describe('getAudioTier and filterStreamingFormats', () => {
         xtags: 'drc=1',
         audioChannels: 2,
         bitrate: 256000,
-        audioTrack: { id: 'en.1', displayName: 'Track X', audioIsDefault: false },
+        audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
       },
     ]);
     assert.deepEqual(
@@ -276,14 +275,14 @@ describe('getAudioTier and filterStreamingFormats', () => {
         itag: 911,
         mimeType: 'audio/mp4',
         audioChannels: 2,
-        audioTrack: { id: 'en.1', displayName: 'Track X', audioIsDefault: false },
+        audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
       },
       {
         itag: 912,
         mimeType: 'audio/mp4; codecs="ec-3"',
         xtags: 'drc=1',
         audioChannels: 6,
-        audioTrack: { id: 'en.1', displayName: 'Track X', audioIsDefault: false },
+        audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
       },
     ]);
     assert.deepEqual(
@@ -304,13 +303,13 @@ describe('getAudioTier and filterStreamingFormats', () => {
           itag: 921,
           mimeType: 'audio/mp4; codecs="ec-3"',
           audioChannels: 6,
-          audioTrack: { id: 'en.1', displayName: 'Track X', audioIsDefault: false },
+          audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
         },
         {
           itag: 922,
           mimeType: 'audio/mp4',
           audioChannels: 2,
-          audioTrack: { id: 'en.1', displayName: 'Track X', audioIsDefault: false },
+          audioTrack: { id: 'x.1', displayName: 'Track X', audioIsDefault: false },
         },
       ]);
       assert.deepEqual(
@@ -348,42 +347,42 @@ describe('getAudioTier and filterStreamingFormats', () => {
         mimeType: 'audio/mp4',
         audioChannels: 2,
         bitrate: 128000,
-        audioTrack: { id: 'en.1', displayName: 'Same', audioIsDefault: false },
+        audioTrack: { id: 'a.1', displayName: 'Same', audioIsDefault: false },
       },
       {
         itag: 302,
         mimeType: 'audio/mp4',
         audioChannels: 2,
         bitrate: 128000,
-        audioTrack: { id: 'en.1', displayName: 'Same', audioIsDefault: false },
+        audioTrack: { id: 'a.1', displayName: 'Same', audioIsDefault: false },
       },
       {
         itag: 303,
         mimeType: 'audio/mp4',
         audioChannels: 2,
         bitrate: 96000,
-        audioTrack: { id: 'en.1', displayName: 'Same', audioIsDefault: false },
+        audioTrack: { id: 'a.1', displayName: 'Same', audioIsDefault: false },
       },
       {
         itag: 304,
         mimeType: 'audio/mp4; codecs="ec-3"',
         audioChannels: 6,
         bitrate: 256000,
-        audioTrack: { id: 'en.1', displayName: 'Same', audioIsDefault: false },
+        audioTrack: { id: 'a.1', displayName: 'Same', audioIsDefault: false },
       },
       {
         itag: 305,
         mimeType: 'audio/mp4; codecs="ec-3"',
         audioChannels: 6,
         bitrate: 384000,
-        audioTrack: { id: 'en.1', displayName: 'Same', audioIsDefault: false },
+        audioTrack: { id: 'a.1', displayName: 'Same', audioIsDefault: false },
       },
       {
         itag: 306,
         mimeType: 'audio/mp4',
         audioChannels: 2,
         bitrate: 64000,
-        audioTrack: { id: 'en.1', displayName: 'Same', audioIsDefault: false },
+        audioTrack: { id: 'a.1', displayName: 'Same', audioIsDefault: false },
       },
     ];
 
@@ -418,58 +417,6 @@ describe('getAudioTier and filterStreamingFormats', () => {
     );
   });
 
-  test('keeps name-matched languages and name-marked originals, and falls back to all tracks when none match', () => {
-    const audio = (itag: number, id: string, displayName: string): StreamingFormatEntry => ({
-      itag,
-      mimeType: 'audio/mp4',
-      audioChannels: 2,
-      audioTrack: { id, displayName, audioIsDefault: false },
-    });
-
-    // Original signalled only by display name (id is neither ".4" nor a kept language).
-    const nameOriginal = filterStreamingFormats([
-      audio(1001, 'es.3', 'Spanish'),
-      audio(1002, 'ko.1', 'Korean original'),
-    ]);
-    assert.deepEqual(
-      nameOriginal.map((f) => f.itag),
-      [1002]
-    );
-    assert.equal(nameOriginal[0]?.audioTrack?.audioIsDefault, true);
-
-    // Language signalled only by display name (unknown id codes): Punjabi/Haryanvi kept.
-    const byName = filterStreamingFormats([
-      audio(1011, 'xx.9', 'Punjabi'),
-      audio(1012, 'yy.9', 'Haryanvi'),
-      audio(1013, 'zz.9', 'Malayalam'),
-      // No display name at all: name match falls back to no-match, track drops.
-      { itag: 1014, mimeType: 'audio/mp4', audioChannels: 2, audioTrack: { id: 'zz.8', audioIsDefault: false } },
-    ]);
-    assert.deepEqual(
-      byName.map((f) => f.itag),
-      [1011, 1012]
-    );
-
-    // Language codes pa/bgc in the track id.
-    const byCode = filterStreamingFormats([
-      audio(1021, 'pa.3', 'Punjabi'),
-      audio(1022, 'bgc.3', 'Haryanvi'),
-      audio(1023, 'te.3', 'Telugu'),
-    ]);
-    assert.deepEqual(
-      byCode.map((f) => f.itag),
-      [1021, 1022]
-    );
-
-    // Nothing matches the keep-list: every track is kept (never silent), first offered wins.
-    const fallback = filterStreamingFormats([audio(1031, 'fr.1', 'French'), audio(1032, 'es.1', 'Spanish')]);
-    assert.deepEqual(
-      fallback.map((f) => f.itag),
-      [1031, 1032]
-    );
-    assert.equal(fallback[0]?.audioTrack?.audioIsDefault, true);
-  });
-
   test('does not mutate the input formats when marking the best audio track as default', () => {
     const formats: StreamingFormatEntry[] = [
       { itag: 137, mimeType: 'video/mp4; codecs="avc1.640033"', height: 1080 },
@@ -483,7 +430,7 @@ describe('getAudioTier and filterStreamingFormats', () => {
         itag: 140,
         mimeType: 'audio/mp4',
         audioChannels: 2,
-        audioTrack: { id: 'hi.1', displayName: 'Hindi', audioIsDefault: false },
+        audioTrack: { id: 'es.1', displayName: 'Spanish', audioIsDefault: false },
       },
     ];
 
@@ -667,15 +614,7 @@ describe('filterStreamingFormats audit edges', () => {
         `${video.videoId} lists video heights topmost-first`
       );
       const filtered = filterStreamingFormats(video.adaptiveFormats);
-      // Every surviving named audio track is original (.4) or a kept language (en/hi/pa/bgc).
-      for (const f of filtered) {
-        const trackId = f.audioTrack?.id;
-        if (!trackId) continue;
-        assert.ok(
-          trackId.endsWith('.4') || /^(en|hi|pa|bgc)([.-]|$)/i.test(trackId),
-          `${video.videoId} kept audio track ${trackId}`
-        );
-      }
+      assert.equal(filtered.length, video.adaptiveFormats.length);
       const maxHeight = Math.max(...heights);
       assert.equal(filtered.find((f) => f.mimeType?.startsWith('video/'))?.height, maxHeight);
     }
@@ -698,11 +637,7 @@ describe('filterStreamingFormats audit edges', () => {
       assert.equal(typeof format['fps'], 'number', `itag ${format.itag} fps`);
     }
     const filtered = filterStreamingFormats(fixture.adaptiveFormats);
-    // Audio language filter keeps only the English original and Hindi dub.
-    const keptAudioIds = new Set(
-      filtered.flatMap((f) => (f.mimeType?.startsWith('audio/') && f.audioTrack?.id ? [f.audioTrack.id] : []))
-    );
-    assert.deepEqual([...keptAudioIds].sort(), ['en.4', 'hi.3']);
+    assert.equal(filtered.length, fixture.adaptiveFormats.length);
     const at2160 = filtered.filter((f) => f.height === 2160);
     assert.ok(at2160.length >= 2, 'multiple 2160p candidates');
     // Within the modern tier at the top height, bitrate decides: VP9 (313)
@@ -720,7 +655,7 @@ describe('filterStreamingFormats audit edges', () => {
       xtags: 'acont=descriptive',
       audioChannels: 2,
       bitrate: 64_000,
-      audioTrack: { id: 'hi.2', displayName: 'Hindi descriptive', audioIsDefault: false },
+      audioTrack: { id: 'desc.2', displayName: 'Descriptive', audioIsDefault: false },
     };
     // Winning track has an audioTrack but no id (marked default): there is
     // no id to mark the winner with, so named tracks are cleared instead.
