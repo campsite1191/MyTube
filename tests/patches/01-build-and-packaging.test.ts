@@ -170,12 +170,6 @@ describe(PATCH_NAME, () => {
       ),
       true
     );
-    assert.equal(
-      hasAddedLineContaining(
-        netBuildGn,
-        'enable_multi_packets_per_call_quic_optimizations = false'
-      ),
-      true
-    );
+    assert.equal(hasAddedLineContaining(netBuildGn, 'enable_multi_packets_per_call_quic_optimizations = false'), true);
   });
 });
