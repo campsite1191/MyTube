@@ -138,7 +138,7 @@ describe('player-overlays transforms', () => {
     );
   });
 
-  test('transformTransportControls strips subscribe, prev/next, and report/feedback buttons across variants', () => {
+  test('transformTransportControls strips subscribe and report/feedback buttons across variants', () => {
     const payload: Record<string, unknown> = {
       playerOverlays: {
         playerOverlayRenderer: {
@@ -180,7 +180,18 @@ describe('player-overlays transforms', () => {
         playerOverlayRenderer: { transportControls: { transportControlsRenderer: { promotedActions: unknown[] } } };
       }
     ).playerOverlayRenderer.transportControls.transportControlsRenderer.promotedActions;
-    assert.deepEqual(kept, [null, { button: { buttonRenderer: { icon: { iconType: 'CAPTIONS' } } } }]);
+    assert.deepEqual(kept, [
+      null,
+      { previousButtonRenderer: {} },
+      { button: { nextButtonRenderer: {} } },
+      {
+        button: {
+          buttonRenderer: { navigationEndpoint: { signalAction: { signal: 'PLAYER_PLAY_PREVIOUS' } } },
+        },
+      },
+      { button: { buttonRenderer: { icon: { iconType: 'SKIP_NEXT' } } } },
+      { button: { buttonRenderer: { icon: { iconType: 'CAPTIONS' } } } },
+    ]);
   });
 
   test('reuses existing frameworkUpdates, handles missing promotedActions/like text, and skips duplicate or missing POI highlight', async (t) => {
@@ -382,9 +393,8 @@ describe('player-overlays transforms', () => {
 
     assert.equal(fakeDoc.adoptedStyleSheets.length, 1);
     const css = fakeDoc.adoptedStyleSheets[0]?.cssText ?? '';
-    assert.match(css, /\[idomkey="skipPrevious"\]/);
-    assert.match(css, /\[idomkey="skipNext"\]/);
+    assert.doesNotMatch(css, /skipNext/);
     assert.doesNotMatch(css, /WEB_PAGE_TYPE_SHORTS/);
-    assert.match(css, /display:\s*none\s*!important/);
+    assert.match(css, /white-space:\s*pre-line/);
   });
 });

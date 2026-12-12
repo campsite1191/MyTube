@@ -1,20 +1,22 @@
 /**
- * Transport-controls strip/rebuild: hides native Previous/Next controls, strips
- * Subscribe/Report/Feedback buttons, and appends the SponsorBlock highlight jump
- * action to the player-bar transport controls.
+ * Transport-controls strip/rebuild: strips Subscribe/Report/Feedback and
+ * monetization buttons, and appends the SponsorBlock highlight jump action
+ * to the player-bar transport controls. Native Previous/Next buttons are
+ * KEPT (user call, 2026-12-12): Kabuki synthesizes them client-side from
+ * queue context, so payload deletion, CSS hides, and DOM removal all
+ * failed to suppress them on TV — fighting that cost several diagnostic
+ * cycles for a button that is harmless and sometimes useful.
  *
  * Split out of `features/player-bar-info.ts` (which keeps the remaining-time /
  * quality / duration label work) so both files stay under the 500-line cap
  * enforced by `tests/integration/repo-invariants.test.ts`. Self-contained:
  * it shares no helpers with the player-bar info half.
  */
-import { diagReport } from '../core/diag-report.ts';
 import { createInstaller } from '../core/installer.ts';
 import { getActiveWatchVideoId } from '../core/lifecycle.ts';
 import { injectCss } from '../core/styles.ts';
 import { dispatchYttvCommand } from '../core/yttv-bridge.ts';
 import {
-  extractCustomAction,
   hasReportOrFeedbackEndpointNode,
   isReportOrFeedbackIcon,
   isReportOrFeedbackText,
@@ -26,68 +28,19 @@ import { appendSponsorBlockHighlightButton } from './sponsorblock-actions.ts';
 
 /** Renderer keys that can hold a list of transport buttons (like-count extraction scans these; the filter sweeps every array-valued key). */
 export const TRANSPORT_BUTTON_LIST_KEYS = ['promotedActions', 'actions', 'buttons', 'engagementActions'] as const;
-const DIRECT_PREV_NEXT_KEYS = ['skipPreviousButton', 'skipNextButton'] as const;
-
-const SKIP_BUTTON_SELECTOR = '[idomkey="skipPrevious"], [idomkey="skipNext"]';
 
 /**
- * Removes every rendered native prev/next transport button under `root`.
- * Payload deletion is not enough on TV: Kabuki also synthesizes the button
- * client-side, and its inline styles beat the stylesheet hide below.
- */
-function removeSkipButtons(rootNode: ParentNode): number {
-  let removed = 0;
-  rootNode.querySelectorAll(SKIP_BUTTON_SELECTOR).forEach((el) => {
-    el.remove();
-    removed++;
-  });
-  return removed;
-}
-
-// TEMPORARY diagnostic counters (remove with the probe in transformTransportControls).
-const skipRemovalStats = { removals: 0, batches: 0 };
-
-/**
- * Injects the static transport-controls CSS and removes rendered native
- * prev/next buttons as Kabuki inserts them. Install-once and idempotent:
+ * Injects the static transport-controls CSS. Install-once and idempotent:
  * the stylesheet is never removed, so the returned uninstall only allows a
- * re-install (and stops the observer).
+ * re-install.
  */
 export const installTransportControlsStyles = createInstaller(
   () => {
     injectCss(`
-      /* Unscoped: these idomkeys are only ever the native prev/next transport
-         buttons, and Kabuki's nesting around them varies by surface. */
-      [idomkey="skipPrevious"], [idomkey="skipNext"] {
-        display: none !important;
-      }
       ytlr-reel-player-header-renderer [idomkey="MV7Ztb"] yt-formatted-string {
         white-space: pre-line !important;
       }
     `);
-
-    if (typeof MutationObserver === 'undefined') return;
-    const root = document.documentElement;
-    if (!root) return;
-    skipRemovalStats.removals += removeSkipButtons(document);
-    const observer = new MutationObserver((records) => {
-      skipRemovalStats.batches++;
-      for (const record of records) {
-        for (const node of record.addedNodes) {
-          if (node.nodeType !== 1) continue;
-          const el = node as Element;
-          const key = el.getAttribute?.('idomkey');
-          if (key === 'skipNext' || key === 'skipPrevious') {
-            el.remove();
-            skipRemovalStats.removals++;
-          } else {
-            skipRemovalStats.removals += removeSkipButtons(el);
-          }
-        }
-      }
-    });
-    observer.observe(root, { childList: true, subtree: true });
-    return () => observer.disconnect();
   },
   () => typeof document !== 'undefined'
 );
@@ -96,22 +49,8 @@ function isUnwantedTransportButton(btn: unknown): boolean {
   if (!isRecord(btn)) return false;
   const btnType = String(btn['type'] || '');
   if (/SUBSCRIBE/i.test(btnType)) return true;
-  if (
-    btnType !== 'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT' &&
-    /(?:^|_)(?:PREVIOUS|NEXT)(?:_BUTTON)?$/i.test(btnType)
-  ) {
-    return true;
-  }
   const nestedBtn = readRecordPath(btn, 'button');
-  if (
-    btn['subscribeButton'] ||
-    btn['subscribeButtonRenderer'] ||
-    nestedBtn?.['subscribeButtonRenderer'] ||
-    btn['previousButtonRenderer'] ||
-    btn['nextButtonRenderer'] ||
-    nestedBtn?.['previousButtonRenderer'] ||
-    nestedBtn?.['nextButtonRenderer']
-  ) {
+  if (btn['subscribeButton'] || btn['subscribeButtonRenderer'] || nestedBtn?.['subscribeButtonRenderer']) {
     return true;
   }
   const br = readRecordPath(nestedBtn, 'buttonRenderer') ?? readRecordPath(btn, 'buttonRenderer');
@@ -124,19 +63,6 @@ function isUnwantedTransportButton(btn: unknown): boolean {
     nav?.['subscribeCommand'] ||
     /SUBSCRIBE/i.test(iconType)
   ) {
-    return true;
-  }
-  const signal = isRecord(nav?.['signalAction']) ? nav['signalAction']['signal'] : undefined;
-  if (signal === 'PLAYER_PLAY_PREVIOUS' || signal === 'PLAYER_PLAY_NEXT') {
-    return true;
-  }
-  // A SKIP_NEXT icon is native YouTube Next unless its custom action is our
-  // SponsorBlock highlight jump ('SKIP'); native Next buttons now ship with
-  // their own customAction, so mere presence of one no longer proves ours.
-  // Consult both navigationEndpoint and command: a button carrying both keys
-  // must not hide our action behind an empty navigationEndpoint.
-  const customAction = extractCustomAction(nav) ?? extractCustomAction(readRecordPath(br, 'command'));
-  if (iconType === 'SKIP_PREVIOUS' || (iconType === 'SKIP_NEXT' && customAction?.action !== 'SKIP')) {
     return true;
   }
   // Monetization buttons (Thanks heart-dollar, Shop bag): matched by type, icon, or label.
@@ -202,63 +128,10 @@ export function extractPayloadVideoId(r: Record<string, unknown>): string | null
 export function transformTransportControls(r: Record<string, unknown>): void {
   const renderers = getTransportControlsRenderers(r);
 
-  // TEMPORARY diagnostic (remove once the surviving Next button's DOM shape
-  // is identified): 2.5s after a watch payload, dump the rendered transport
-  // container's children, Next/Previous-labelled elements, and shadow hosts
-  // containing skip buttons, plus observer counters — the button survives
-  // payload deletion + CSS hide + the MutationObserver on TV.
-  setTimeout(() => {
-    try {
-      if (typeof document === 'undefined') return;
-      const container = document.querySelector('[idomkey="transport-controls"]');
-      const kids = container
-        ? Array.from(container.children).map((el) => ({
-            tag: el.tagName,
-            key: el.getAttribute('idomkey'),
-            aria: el.getAttribute('aria-label'),
-            cls: (el.getAttribute('class') ?? '').slice(0, 40),
-            html: (el.innerHTML ?? '').slice(0, 160),
-          }))
-        : null;
-      const labelled = Array.from(document.querySelectorAll('[aria-label="Next"],[aria-label="Previous"]')).map(
-        (el) => ({
-          tag: el.tagName,
-          aria: el.getAttribute('aria-label'),
-          parent: el.parentElement?.tagName ?? null,
-          parentKey: el.parentElement?.getAttribute('idomkey') ?? null,
-        })
-      );
-      const shadowHosts: string[] = [];
-      const scanRoot: ParentNode = container ?? document;
-      for (const el of Array.from(scanRoot.querySelectorAll('*'))) {
-        const sr = (el as Element & { shadowRoot?: ShadowRoot | null }).shadowRoot;
-        if (sr?.querySelector(SKIP_BUTTON_SELECTOR)) {
-          shadowHosts.push(el.tagName);
-          if (shadowHosts.length >= 4) break;
-        }
-      }
-      diagReport('skipdom2', {
-        kids,
-        labelled,
-        shadowHosts,
-        removals: skipRemovalStats.removals,
-        batches: skipRemovalStats.batches,
-      });
-    } catch {
-      // Diagnostic must never break the observed transport.
-    }
-  }, 2500);
-
   if (renderers.length === 0) return;
 
   // Every copy gets cleaned: Kabuki may render from any of them.
   for (const tcRenderer of renderers) {
-    for (const directKey of DIRECT_PREV_NEXT_KEYS) {
-      if (directKey in tcRenderer) {
-        delete tcRenderer[directKey];
-      }
-    }
-
     // Filter every array-valued key, not just the known button lists: YouTube
     // keeps moving buttons between lists. Entries are dropped only when they
     // match an unwanted-button shape; other records pass through untouched.

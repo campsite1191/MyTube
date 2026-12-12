@@ -282,11 +282,15 @@ describe('innertube-response synchronous transforms', () => {
     };
     transformInnertubeResponseSync(nextPayload);
     const tc = nextPayload.transportControls.transportControlsRenderer;
-    assert.equal('skipPreviousButton' in tc, false);
-    assert.equal('skipNextButton' in tc, false);
+    // Native Previous/Next are kept (user call): only unwanted buttons strip.
+    assert.equal('skipPreviousButton' in tc, true);
+    assert.equal('skipNextButton' in tc, true);
     assert.deepEqual(
       tc.promotedActions.map((entry) => entry.type),
       [
+        'TRANSPORT_CONTROLS_BUTTON_TYPE_PREVIOUS',
+        'TRANSPORT_CONTROLS_BUTTON_TYPE_NEXT',
+        undefined,
         'TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORBLOCK_HIGHLIGHT',
         'TRANSPORT_CONTROLS_BUTTON_TYPE_LIKE_BUTTON',
         'TRANSPORT_CONTROLS_BUTTON_TYPE_COMMENTS',
@@ -307,7 +311,7 @@ describe('innertube-response synchronous transforms', () => {
     transformInnertubeResponseSync(directPayload);
     assert.deepEqual(
       directPayload.transportControlsRenderer.promotedActions.map((entry) => entry.type),
-      ['TRANSPORT_CONTROLS_BUTTON_TYPE_LIKE_BUTTON']
+      ['TRANSPORT_CONTROLS_BUTTON_TYPE_NEXT', 'TRANSPORT_CONTROLS_BUTTON_TYPE_LIKE_BUTTON']
     );
   });
 
