@@ -13,12 +13,12 @@ import {
   onWatchSession,
   scheduleAbortableTimeout,
 } from '../../mods/core/lifecycle.ts';
-import { waitFor } from '../helpers/wait.ts';
 import { isPlayerBarVisible, observePlayerBar } from '../../mods/core/player-observer.ts';
 // fast-check lives in mods/node_modules (no node_modules at the repo root),
 // so tests reach it by relative path instead of a bare specifier.
 import fc from '../../mods/node_modules/fast-check/lib/fast-check.js';
 import { preserveGlobals } from '../helpers/sandbox.ts';
+import { waitFor } from '../helpers/wait.ts';
 
 describe('AbortSignal lifecycle helpers', () => {
   test('onAbort runs cleanup on abort or immediately when already aborted', () => {

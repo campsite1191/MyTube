@@ -1097,8 +1097,7 @@ describe('identity fetch for identity-less tiles', () => {
     assert.equal(overlays2.length, 1);
     assert.equal(playerFetches, 1);
 
-    // A different video from the same channel badges from the channel cache
-    // without another fetch.
+    // A different video carrying the channel id badges directly, no fetch.
     const overlays3: Array<Record<string, unknown>> = [];
     const byChannel = {
       lockupViewModel: {
@@ -1119,31 +1118,35 @@ describe('identity fetch for identity-less tiles', () => {
     await seedLists('@nevermatches');
     globals['window'] = fakeYtcfgWindow();
     let playerFetches = 0;
-    let failFirst = true;
+    let phase = 0;
     globals['fetch'] = async (input: unknown) => {
       if (String(input).includes('/youtubei/v1/player')) {
         playerFetches++;
-        if (failFirst) {
-          failFirst = false;
-          throw new Error('network down');
-        }
-        return new Response(playerBody(`UC${'z'.repeat(22)}`), { status: 200 });
+        if (phase === 0) throw new Error('network down');
+        if (phase === 1) return new Response('server error', { status: 500 });
+        return new Response(JSON.stringify({}), { status: 200 });
       }
       return new Response('', { status: 200 });
     };
 
-    const overlays: Array<Record<string, unknown>> = [];
-    assert.equal(applyAiSlopBadge(makeLockup('vid00000003', overlays)), null);
+    const tile = (): FeedItem => makeLockup('vid00000003', []);
+    assert.equal(applyAiSlopBadge(tile()), null);
     await waitFor(() => playerFetches >= 1, { message: 'first identity fetch attempted' });
     await new Promise((r) => setTimeout(r, 20));
-    // Failure was not recorded as attempted: the next sighting retries.
-    assert.equal(applyAiSlopBadge(makeLockup('vid00000003', [])), null);
-    await waitFor(() => playerFetches >= 2, { message: 'identity fetch retried after failure' });
+    // Phase 0 threw: not attempted, so the next sighting retries (phase 1: HTTP 500).
+    phase = 1;
+    assert.equal(applyAiSlopBadge(tile()), null);
+    await waitFor(() => playerFetches >= 2, { message: 'identity fetch retried after throw' });
     await new Promise((r) => setTimeout(r, 20));
-    // Successful (unlisted) resolution is attempted: no third fetch.
-    assert.equal(applyAiSlopBadge(makeLockup('vid00000003', [])), null);
+    // Phase 1 was not ok: still unattempted, next sighting retries (phase 2: ok, no identity).
+    phase = 2;
+    assert.equal(applyAiSlopBadge(tile()), null);
+    await waitFor(() => playerFetches >= 3, { message: 'identity fetch retried after 500' });
     await new Promise((r) => setTimeout(r, 20));
-    assert.equal(playerFetches, 2);
+    // A completed (unlisted) resolution is attempted: no fourth fetch.
+    assert.equal(applyAiSlopBadge(tile()), null);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(playerFetches, 3);
   });
 
   test('does not fetch without ytcfg context or global fetch', async (t) => {

@@ -19,10 +19,12 @@
  *
  * Tiles carrying neither id nor handle (captured home tiles expose no channel
  * identity at all) are resolved lazily: the first sighting queues one
- * metadata fetch per video (`/youtubei/v1/player`), whose channel identity is
- * cached by video id and channel id, so later tiles for that channel badge
- * synchronously in-payload. Negative results are cached as attempted, so an
- * unlisted channel costs one fetch per video, not one per sighting.
+ * metadata fetch per video (`/youtubei/v1/player`), whose severity is cached
+ * by video id, so later sightings of that video badge synchronously
+ * in-payload. The player payload exposes only the channel id (no handle), so
+ * fetched resolution matches id listings and pairs learned elsewhere;
+ * negative results are cached as attempted, so an unlisted channel costs
+ * one fetch per video, not one per sighting.
  */
 import pLimit from 'p-limit';
 
@@ -309,8 +311,8 @@ let markedItems = new WeakMap<object, AiSlopSeverity>();
 
 /**
  * Severities learned from per-video metadata fetches for identity-less tiles,
- * keyed `v:<videoId>` / `c:<channelId>`. Bounded like the learned id↔handle
- * map: cleared wholesale at the cap (relearned from later payloads).
+ * keyed by video id. Bounded by markIdentityAttempted's cap clear (every
+ * remembered severity was preceded by an attempted mark for its video).
  */
 const fetchedSeverityByKey = new Map<string, AiSlopSeverity>();
 /** Video ids whose identity fetch completed (listed or not): no refetch storms. */
@@ -322,9 +324,6 @@ const MAX_FETCHED_IDENTITIES = 1024;
 let identityFetchGeneration = 0;
 
 function rememberFetchedSeverity(key: string, severity: AiSlopSeverity): void {
-  if (!fetchedSeverityByKey.has(key) && fetchedSeverityByKey.size >= MAX_FETCHED_IDENTITIES) {
-    fetchedSeverityByKey.clear();
-  }
   fetchedSeverityByKey.set(key, severity);
 }
 
@@ -346,16 +345,13 @@ function validVideoIdOf(target: Record<string, unknown>): string | null {
 /**
  * Channel identity from a `/player` response: the feed-item walk only
  * collects ids on media cards, so merge `videoDetails.channelId` (the one
- * stable field) with whatever handles the walk finds in owner endpoints,
- * and teach the id↔handle pair when both are present.
+ * stable field the response carries; it exposes no handle) with whatever
+ * the walk finds.
  */
 function extractPlayerChannelIdentity(payload: unknown): ChannelIdentity {
   const walked = extractChannelIdentity(payload as FeedItem);
   const channelId = normalizeChannelId(readRecordPath(payload, 'videoDetails')?.['channelId']);
-  const channelIds =
-    channelId && !walked.channelIds.includes(channelId) ? [...walked.channelIds, channelId] : walked.channelIds;
-  const handle = walked.handles[0];
-  if (channelId && handle) rememberChannelHandle(channelId, handle);
+  const channelIds = [...new Set([channelId, ...walked.channelIds].filter((id): id is string => id !== null))];
   return { handles: walked.handles, channelIds };
 }
 
@@ -392,9 +388,6 @@ function queueIdentityFetch(videoId: string): void {
       const severity = getAiSlopSeverity(identity);
       if (severity) {
         rememberFetchedSeverity(`v:${videoId}`, severity);
-        for (const channelId of identity.channelIds) {
-          rememberFetchedSeverity(`c:${channelId}`, severity);
-        }
       }
     } catch {
       // Transient network/parse failure: stays unattempted, later batches retry.
@@ -501,12 +494,6 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
   const identity = extractChannelIdentity(target);
   let severity = getAiSlopSeverity(identity);
   const videoId = validVideoIdOf(target);
-  if (!severity) {
-    for (const channelId of identity.channelIds) {
-      severity = fetchedSeverityByKey.get(`c:${channelId}`) ?? null;
-      if (severity) break;
-    }
-  }
   if (!severity && videoId) {
     severity = fetchedSeverityByKey.get(`v:${videoId}`) ?? null;
   }
