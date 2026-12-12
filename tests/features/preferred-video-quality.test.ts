@@ -209,6 +209,27 @@ describe('selectPlaybackQuality', () => {
     // An 8K entry without a usable id is skipped, not locked.
     assert.equal(selectPlaybackQuality([{ quality: '', qualityLabel: '4320p' }]), 'hd2160');
   });
+
+  test('keeps the first offered tier when heights tie (30p vs 60p labels)', () => {
+    // YouTube's offered order decides same-height variants; the lock does
+    // not re-rank fps labels at the topmost height.
+    assert.equal(
+      selectPlaybackQuality([
+        { quality: 'hd2160', qualityLabel: '2160p30' },
+        { quality: 'hd2160p60', qualityLabel: '2160p60' },
+        { quality: 'hd1080', qualityLabel: '1080p' },
+      ]),
+      'hd2160'
+    );
+    assert.equal(
+      selectPlaybackQuality([
+        { quality: 'hd2160p60', qualityLabel: '2160p60' },
+        { quality: 'hd2160', qualityLabel: '2160p30' },
+        { quality: 'hd1080', qualityLabel: '1080p' },
+      ]),
+      'hd2160p60'
+    );
+  });
 });
 
 describe('seedPreferredQualityStorage', () => {

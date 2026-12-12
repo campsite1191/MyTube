@@ -1,9 +1,10 @@
 /**
  * Player-response shaping: orders audio tracks/formats so the TV picks the
  * best one (original audio first, clean stereo over Voice Boost/DRC,
- * multichannel first), orders video formats by resolution, then codec tier
- * (Dolby Vision, then AV1/VP9/HEVC by bitrate), turns auto-captions off, strips ads, and
- * dedupes the subscription tabs. Unknown shapes pass through untouched.
+ * multichannel first), orders video formats by YouTube's own topmost-first
+ * resolution then codec tier (Dolby Vision, then AV1/VP9/HEVC), turns
+ * auto-captions off, strips ads, and dedupes the subscription tabs.
+ * Unknown shapes pass through untouched.
  */
 import type { AdaptiveFormat } from '../types/innertube.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
@@ -235,8 +236,8 @@ function isVideoFormatSupported(fmt: StreamingFormatEntry): boolean {
 /**
  * Codec tier within one height: Dolby Vision first (its dynamic metadata is a
  * superset of the HDR10 base layer, and reaching this tier already implies
- * the support probe passed), then the modern AV1/VP9/HEVC group ranked by
- * bitrate, then H.264 and anything else as fallbacks.
+ * the support probe passed), then the modern AV1/VP9/HEVC group, then H.264
+ * and anything else as fallbacks. Within a tier, server order decides.
  */
 function videoCodecTier(mimeType: string | undefined): number {
   const codec = getVideoCodec(mimeType);
@@ -256,21 +257,18 @@ function readHeight(fmt: StreamingFormatEntry): number {
   return match?.[1] ? Number(match[1]) : 0;
 }
 
-function readBitrate(fmt: StreamingFormatEntry): number {
-  return positiveNumberField(fmt, 'bitrate') ?? 0;
-}
-
 /**
  * Preserves video formats and all audio tracks, ordering tracks as
  * `Original -> Standard -> Auto-Dubbed -> Descriptive` (keeping `sourceDefault` ahead of codec tier
  * for non-original tracks) and sorting formats by `7.1 -> 5.1 -> Clean Stereo -> Voice Boost -> DRC`
  * and bitrate descending, while marking the best track as `audioIsDefault: true`.
  * Video formats are ordered by probed MediaSource support first, then by
- * resolution (height) descending, then by codec tier (Dolby Vision first,
- * then AV1/VP9/HEVC), then by bitrate descending within a tier, so the
- * highest-bitrate supported modern stream wins at every resolution. H.264
- * and other codecs stay after the modern tiers at the same height as
- * compatibility fallbacks, and unsupported formats follow all supported ones.
+ * resolution (height) descending — YouTube's own topmost tier first — then
+ * by codec tier (Dolby Vision first, then AV1/VP9/HEVC), keeping YouTube's
+ * server order for everything else, so fps/bitrate choices within a tier
+ * stay YouTube's. H.264 and other codecs stay after the modern tiers at
+ * the same height as compatibility fallbacks, and unsupported formats
+ * follow all supported ones.
  * Audio formats are returned as fresh copies (copy-on-write), so the input
  * objects are never mutated in place.
  */
@@ -347,12 +345,13 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
   }
 
   // Supported formats first (probed via MediaSource, see isVideoFormatSupported),
-  // then highest resolution; at the same height Dolby Vision leads, then the
-  // AV1/VP9/HEVC group by bitrate within its tier. H.264/other formats follow
-  // as fallbacks. Unsupported formats keep their relative order behind every
-  // supported one rather than being dropped, so a wrong probe can never leave
-  // a video with no playable format. The sort is stable, so equal
-  // support/height/codec/bitrate entries keep YouTube's own order.
+  // then YouTube's topmost resolution; at the same height Dolby Vision leads,
+  // then the AV1/VP9/HEVC group. H.264/other formats follow as fallbacks.
+  // Unsupported formats keep their relative order behind every supported one
+  // rather than being dropped, so a wrong probe can never leave a video with
+  // no playable format. The sort is stable and stops there: equal
+  // support/height/codec-tier entries keep YouTube's own server order, so the
+  // topmost option YouTube offers at a height wins within its codec tier.
   // Sort keys are precomputed once per format: the comparator otherwise
   // re-parses the codec out of every mimeType on every comparison.
   const sortedVideo = videoFormats
@@ -361,7 +360,6 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
       supported: isVideoFormatSupported(fmt),
       height: readHeight(fmt),
       tier: videoCodecTier(fmt.mimeType),
-      bitrate: readBitrate(fmt),
     }))
     .toSorted((a, b) => {
       const supportedDiff = Number(b.supported) - Number(a.supported);
@@ -370,7 +368,7 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
       if (heightDiff !== 0) return heightDiff;
       const tierDiff = b.tier - a.tier;
       if (tierDiff !== 0) return tierDiff;
-      return b.bitrate - a.bitrate;
+      return 0;
     })
     .map((entry) => entry.fmt);
 

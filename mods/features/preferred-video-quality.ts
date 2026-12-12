@@ -169,9 +169,10 @@ export function parseResolutionHeight(label: string | null | undefined): number 
 /**
  * Picks the quality id to lock: the topmost resolution the video offers at or below 4K, so a
  * 2160p stream wins over the 4320p one the TV could not show. When every offered tier is
- * above 4K the lowest of them is taken, because a stream is better than none. Falls back to
- * the 2160p id when the player reports no concrete resolutions yet — the caller retries once
- * real data arrives.
+ * above 4K the lowest of them is taken, because a stream is better than none. Entries tied
+ * at the same height (e.g. `2160p30` vs `2160p60`) keep YouTube's offered order: the first
+ * wins. Falls back to the 2160p id when the player reports no concrete resolutions yet —
+ * the caller retries once real data arrives.
  */
 export function selectPlaybackQuality(availableQualities: readonly YtQualityData[] | null | undefined): string {
   if (!availableQualities || availableQualities.length === 0) return FALLBACK_QUALITY_ID;
