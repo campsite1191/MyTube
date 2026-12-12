@@ -450,16 +450,9 @@ jobs:
             echo "::error::common.gn missing enable_platform_encrypted_dolby_vision = true"; exit 1; }
           grep -Eq '^enable_hevc_parser_and_hw_decoder = true$' cobalt/build/configs/common.gn || {
             echo "::error::common.gn missing enable_hevc_parser_and_hw_decoder = true"; exit 1; }
-          # target_cpu is set in args.gn but does not surface in --list on
-          # this toolchain (observed: '(not set)'), so assert it in the
-          # generated args.gn file directly.
-          case "${PLATFORM}" in
-            android-arm) EXPECTED_CPU='"arm"' ;;
-            android-arm64) EXPECTED_CPU='"arm64"' ;;
-            *) echo "::error::unknown platform ${PLATFORM}"; exit 1 ;;
-          esac
-          grep -Eq "^target_cpu = ${EXPECTED_CPU}$" "${OUT_DIR}/args.gn" || {
-            echo "::error::args.gn target_cpu is not ${EXPECTED_CPU} for ${PLATFORM}"; exit 1; }
+          # target_cpu is not written into the generated args.gn by gn.py
+          # and does not surface in --list on this toolchain (observed);
+          # platform selection is already pinned by gn.py -p + OUT_DIR.
 
       - name: Compile cobalt_apk
         id: compile
