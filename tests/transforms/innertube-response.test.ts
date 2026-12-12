@@ -1043,7 +1043,10 @@ describe('innertube-response synchronous transforms', () => {
       errorCount++;
     };
     try {
-      let firstAccess = true;
+      // TEMP-DIAG: the capture hook walks the payload first (one healed
+      // throw), so the getter throws on the first TWO accesses while the
+      // diag build exists; restore the single-throw form on strip.
+      let accesses = 0;
       const contentsObj = {
         sectionListRenderer: {
           contents: [{ adSlotRenderer: {} }, { tileRenderer: { contentId: 'retry1' } }],
@@ -1052,8 +1055,7 @@ describe('innertube-response synchronous transforms', () => {
       const payload: Record<string, unknown> = {
         adPlacements: [],
         get contents() {
-          if (firstAccess) {
-            firstAccess = false;
+          if (++accesses <= 2) {
             throw new Error('contents getter boom');
           }
           return contentsObj;

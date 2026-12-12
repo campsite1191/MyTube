@@ -191,6 +191,8 @@ describe('diagCapture chunked overlay rotation', () => {
         adaptiveFormats: [
           { itag: 137, mimeType: 'video/mp4', url: 'https://x?sig=1', fps: 30, foo: 'drop' },
           { itag: 140, mimeType: 'audio/mp4', audioTrack: { id: 'en.4' } },
+          'junk-entry',
+          null,
         ],
       },
     });
@@ -202,6 +204,8 @@ describe('diagCapture chunked overlay rotation', () => {
       adaptiveFormats: [
         { itag: 137, mimeType: 'video/mp4', fps: 30 },
         { itag: 140, mimeType: 'audio/mp4', audioTrack: { id: 'en.4' } },
+        {},
+        {},
       ],
     });
   });

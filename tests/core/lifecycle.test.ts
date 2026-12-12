@@ -248,6 +248,20 @@ describe('onWatchSession helper', () => {
       for (const fn of winListeners.get('hashchange') ?? []) fn();
       assert.deepEqual(navEvents, []);
 
+      // A navigation handler disposed mid-notify is skipped that round.
+      const navMid: string[] = [];
+      let unsubNavMid: (() => void) | null = null;
+      const unsubNavFirst = onNavigation(() => {
+        unsubNavMid?.();
+      });
+      unsubNavMid = onNavigation(() => {
+        navMid.push('second');
+      });
+      fakeLocation.hash = '#/?v=sixthVid';
+      for (const fn of winListeners.get('hashchange') ?? []) fn();
+      assert.deepEqual(navMid, []);
+      unsubNavFirst();
+
       unsubLate();
       unsubThrowing();
 
@@ -262,6 +276,8 @@ describe('onWatchSession helper', () => {
         'abort:thirdVid',
         'start:fifthVid',
         'abort:fifthVid',
+        'start:sixthVid',
+        'abort:sixthVid',
       ]);
     } finally {
       unsubscribe();
