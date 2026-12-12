@@ -1,8 +1,9 @@
 /**
  * Player-response shaping: orders audio tracks/formats so the TV picks the
- * best one (original audio first, clean stereo over Voice Boost/DRC,
- * multichannel first), picks the codec at YouTube's topmost offered
- * resolution (Dolby Vision, then AV1/VP9/HEVC by bitrate), turns
+ * best one (the default-marked/first offered audio track, clean stereo
+ * over Voice Boost/DRC, multichannel first), picks the codec at
+ * YouTube's topmost offered resolution (Dolby Vision, then
+ * AV1/VP9/HEVC by bitrate), turns
  * auto-captions off, strips ads, and dedupes the subscription tabs.
  * Unknown shapes pass through untouched.
  */
@@ -126,42 +127,6 @@ export function getAudioTier(fmt: StreamingFormatEntry): number {
   return getAudioTierFromTags(fmt, parseXtags(fmt.xtags));
 }
 
-interface TrackSummary {
-  id: string;
-  displayName: string;
-  isOriginal: boolean;
-  isAutoDubbed: boolean;
-  isDescriptive: boolean;
-  rank: number;
-  bestTier: number;
-  bestChannels: number;
-  sourceDefault: boolean;
-  firstIndex: number;
-}
-
-function getTrackRank(track: TrackSummary): number {
-  if (track.isDescriptive) return 3;
-  if (track.isAutoDubbed) return 2;
-  if (track.isOriginal) return 0;
-  return 1;
-}
-
-/**
- * Track ordering: original first, then standard, auto-dubbed, descriptive.
- * For non-original tracks YouTube's own default wins over codec tier, so a
- * user-chosen default dub isn't demoted below a "better" codec.
- */
-function compareTrackSummaries(a: TrackSummary, b: TrackSummary): number {
-  if (a.rank !== b.rank) return a.rank - b.rank;
-  if (a.rank > 0 && a.sourceDefault !== b.sourceDefault) return a.sourceDefault ? -1 : 1;
-  if (a.bestTier !== b.bestTier) return a.bestTier - b.bestTier;
-  if (a.bestChannels !== b.bestChannels) return b.bestChannels - a.bestChannels;
-  if (a.sourceDefault !== b.sourceDefault) return a.sourceDefault ? -1 : 1;
-  const nameCmp = a.displayName.localeCompare(b.displayName);
-  if (nameCmp !== 0) return nameCmp;
-  return a.firstIndex - b.firstIndex;
-}
-
 /**
  * Reads the video codec out of a format's mimeType (`codecs="..."`): AV1
  * (`av01`), VP9 (`vp9` / `vp09`, including the HDR profile `vp09.02`), HEVC
@@ -220,10 +185,14 @@ function readBitrate(fmt: StreamingFormatEntry): number {
 }
 
 /**
- * Preserves video formats and all audio tracks, ordering tracks as
- * `Original -> Standard -> Auto-Dubbed -> Descriptive` (keeping `sourceDefault` ahead of codec tier
- * for non-original tracks) and sorting formats by `7.1 -> 5.1 -> Clean Stereo -> Voice Boost -> DRC`
- * and bitrate descending, while marking the best track as `audioIsDefault: true`.
+ * Preserves video formats and all audio tracks. The winning audio track
+ * is the first track YouTube marks `audioIsDefault` (where a manual
+ * in-player track choice comes back on later payloads), or the first
+ * offered track when none is marked; no original/dubbed/descriptive
+ * re-ranking is applied. Within the winning track, formats sort by
+ * `7.1 -> 5.1 -> Clean Stereo -> Voice Boost -> DRC` (unsupported mime
+ * last), then channels and bitrate descending, and that track is marked
+ * `audioIsDefault: true`. Other tracks follow in server order.
  * Video formats keep YouTube's server order, except at the topmost
  * resolution YouTube offers (the height of the first video format): at
  * that height, formats are ordered by codec tier (Dolby Vision first,
@@ -237,74 +206,33 @@ function readBitrate(fmt: StreamingFormatEntry): number {
  */
 export function filterStreamingFormats(formats: StreamingFormatEntry[]): StreamingFormatEntry[] {
   const videoFormats: StreamingFormatEntry[] = [];
-  const tracks = new Map<string, TrackSummary>();
   const audioEntries: Array<{
     fmt: StreamingFormatEntry;
-    track: TrackSummary;
+    trackId: string;
     tier: number;
     channels: number;
     bitrate: number;
   }> = [];
 
-  for (let i = 0; i < formats.length; i++) {
-    const fmt = formats[i];
+  let firstTrackId: string | null = null;
+  let markedTrackId: string | null = null;
+  for (const fmt of formats) {
     if (!fmt) continue;
     if (!fmt.mimeType?.startsWith('audio/')) {
       videoFormats.push(fmt);
       continue;
     }
 
-    const tags = parseXtags(fmt.xtags);
-    const id = fmt.audioTrack?.id ?? '';
-    const displayName = fmt.audioTrack?.displayName ?? '';
-    const tier = getAudioTierFromTags(fmt, tags);
-    const channels = typeof fmt.audioChannels === 'number' ? fmt.audioChannels : 0;
-    const isDescriptive =
-      tags['acont'] === 'descriptive' || /\b(?:descriptive|audio\s*description)\b/i.test(displayName);
-    const isAutoDubbed =
-      Boolean(fmt.audioTrack?.isAutoDubbed) ||
-      tags['acont'] === 'dubbed-auto' ||
-      /\bauto[-\s]?dub(?:bed)?\b/i.test(displayName);
-    // YouTube's original-language track ids end in ".4"; the display-name and
-    // `acont=original` checks cover tracks where the id gives no hint.
-    const isOriginal = Boolean(
-      id && (tags['acont'] === 'original' || /\boriginal\b/i.test(displayName) || id.endsWith('.4'))
-    );
-
-    let track = tracks.get(id);
-    if (!track) {
-      track = {
-        id,
-        displayName,
-        isOriginal,
-        isAutoDubbed,
-        isDescriptive,
-        rank: 1,
-        bestTier: tier,
-        bestChannels: channels,
-        sourceDefault: Boolean(fmt.audioTrack?.audioIsDefault),
-        firstIndex: i,
-      };
-      tracks.set(id, track);
-    } else {
-      if (!track.displayName && displayName) track.displayName = displayName;
-      if (isDescriptive) track.isDescriptive = true;
-      if (isAutoDubbed) track.isAutoDubbed = true;
-      if (isOriginal) track.isOriginal = true;
-      if (tier < track.bestTier || (tier === track.bestTier && channels > track.bestChannels)) {
-        track.bestTier = tier;
-        track.bestChannels = channels;
-      }
-      if (fmt.audioTrack?.audioIsDefault) track.sourceDefault = true;
-    }
-
-    audioEntries.push({
+    const entry = {
       fmt,
-      track,
-      tier,
-      channels,
+      trackId: fmt.audioTrack?.id ?? '',
+      tier: getAudioTierFromTags(fmt, parseXtags(fmt.xtags)),
+      channels: typeof fmt.audioChannels === 'number' ? fmt.audioChannels : 0,
       bitrate: typeof fmt.bitrate === 'number' ? fmt.bitrate : 0,
-    });
+    };
+    audioEntries.push(entry);
+    if (firstTrackId === null) firstTrackId = entry.trackId;
+    if (markedTrackId === null && fmt.audioTrack?.audioIsDefault) markedTrackId = entry.trackId;
   }
 
   // YouTube already lists formats topmost-first for this client, so the
@@ -336,18 +264,23 @@ export function filterStreamingFormats(formats: StreamingFormatEntry[]): Streami
 
   if (audioEntries.length === 0) return sortedVideo;
 
-  for (const track of tracks.values()) {
-    track.rank = getTrackRank(track);
-  }
-
-  const sortedAudio = audioEntries
+  // Winning track: the first track YouTube marks default (a manual
+  // in-player choice returns marked on later payloads), else the first
+  // offered track. Only the winning track's formats are re-ordered
+  // (tier, then channels, then bitrate); other tracks keep server order.
+  // Manual switching during playback is player-internal and never
+  // re-runs this transform, so it is unaffected either way.
+  const winningTrackId = markedTrackId ?? firstTrackId;
+  const winningAudio = audioEntries
+    .filter((entry) => entry.trackId === winningTrackId)
     .toSorted((a, b) => {
-      if (a.track !== b.track) return compareTrackSummaries(a.track, b.track);
       if (a.tier !== b.tier) return a.tier - b.tier;
       if (a.channels !== b.channels) return b.channels - a.channels;
       return b.bitrate - a.bitrate;
-    })
-    .map((entry) => entry.fmt);
+    });
+  const sortedAudio = [...winningAudio, ...audioEntries.filter((entry) => entry.trackId !== winningTrackId)].map(
+    (entry) => entry.fmt
+  );
 
   const bestTrackId = sortedAudio.at(0)?.audioTrack?.id ?? '';
   if (bestTrackId) {
