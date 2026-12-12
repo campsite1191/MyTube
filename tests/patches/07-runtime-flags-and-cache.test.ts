@@ -90,7 +90,8 @@ describe(PATCH_NAME, () => {
     );
 
     const defaults = getFileDiff(patch, 'cobalt/app/cobalt_switch_defaults_android.cc');
-    assert.equal(hasRemovedLineContaining(defaults, '{switches::kMaxHttpCacheSize, "26214400"},'), true);
+    // Upstream dropped the built-in 25 MiB cache entry; we add the 64 MiB one.
+    assert.equal(hasRemovedLineContaining(defaults, '{switches::kMaxHttpCacheSize, "26214400"},'), false);
     assert.equal(hasAddedLineContaining(defaults, '{switches::kMaxHttpCacheSize, "67108864"},'), true);
     // The temporary NetLog switches were removed: the shell BrowserMainParts
     // never starts a NetLog from them (the -202 host diagnostic lives in

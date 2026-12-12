@@ -120,15 +120,16 @@ diff --git a/cobalt/app/cobalt_main_delegate.cc b/cobalt/app/cobalt_main_delegat
 index 1233dcc..1c1db70 100644
 --- a/cobalt/app/cobalt_main_delegate.cc
 +++ b/cobalt/app/cobalt_main_delegate.cc
-@@ -41,7 +41,6 @@
+@@ -42,8 +42,7 @@
  #if BUILDFLAG(IS_STARBOARD) || BUILDFLAG(IS_ANDROIDTV)
  #include "cobalt/browser/hang_watcher_delegate_impl.h"
  #endif
+ #if !BUILDFLAG(IS_COBALT_HERMETIC_BUILD)
 -#include "cobalt/app/cobalt_crash_reporter_client.h"
+ #include "components/crash/core/app/crashpad.h"  // nogncheck
+ #endif  // !BUILDFLAG(IS_COBALT_HERMETIC_BUILD)
  #include "cobalt/gpu/cobalt_content_gpu_client.h"
- #include "cobalt/renderer/cobalt_content_renderer_client.h"
- #include "components/crash/core/app/crashpad.h"
-@@ -54,16 +53,9 @@
+@@ -57,16 +56,9 @@
  #include "gpu/config/gpu_finch_features.h"
  #if BUILDFLAG(IS_ANDROIDTV)
  #include "starboard/android/shared/starboard_bridge.h"
@@ -145,7 +146,7 @@ index 1233dcc..1c1db70 100644
  #if BUILDFLAG(IS_STARBOARD)
  #include "base/debug/dump_without_crashing.h"
  #include "starboard/extension/crash_handler.h"
-@@ -72,23 +64,6 @@
+@@ -75,23 +67,6 @@
  
  namespace cobalt {
  
@@ -169,9 +170,10 @@ index 1233dcc..1c1db70 100644
  CobaltMainDelegate::CobaltMainDelegate(std::optional<int64_t> startup_timestamp,
                                         const char* initial_deep_link,
                                         bool is_content_browsertests,
-@@ -248,43 +223,11 @@ std::variant<int, content::MainFunctionParams> CobaltMainDelegate::RunProcess(
+@@ -278,45 +253,13 @@ std::variant<int, content::MainFunctionParams> CobaltMainDelegate::RunProcess(
  }
  
+ #if !BUILDFLAG(IS_COBALT_HERMETIC_BUILD)
  void CobaltMainDelegate::PreSandboxStartup() {
 -#if BUILDFLAG(IS_ANDROIDTV) || BUILDFLAG(IS_IOS_TVOS)
 -  const bool initialize_crashpad = true;
@@ -218,11 +220,12 @@ index 1233dcc..1c1db70 100644
  
    ShellMainDelegate::PreSandboxStartup();
  }
+ #endif  // !BUILDFLAG(IS_COBALT_HERMETIC_BUILD)
 diff --git a/cobalt/browser/cobalt_browser_main_parts.cc b/cobalt/browser/cobalt_browser_main_parts.cc
 index 90a4e2d..015676e 100644
 --- a/cobalt/browser/cobalt_browser_main_parts.cc
 +++ b/cobalt/browser/cobalt_browser_main_parts.cc
-@@ -829,7 +829,7 @@ void CobaltBrowserMainParts::StartMetricsRecording() {
+@@ -906,7 +906,7 @@ void CobaltBrowserMainParts::StartMetricsRecording() {
    // no uploads are sent.
    GlobalFeatures::GetInstance()
        ->metrics_services_manager()

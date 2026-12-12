@@ -2,7 +2,7 @@ diff --git a/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/BaseStarboardB
 index 92db351..c766e39 100644
 --- a/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/BaseStarboardBridge.java
 +++ b/cobalt/android/apk/app/src/main/java/dev/cobalt/coat/BaseStarboardBridge.java
-@@ -475,6 +475,12 @@ public class BaseStarboardBridge {
+@@ -480,6 +480,12 @@ public class BaseStarboardBridge {
      Activity activity = mActivityHolder.get();
      if (activity != null) {
        activity.finishAndRemoveTask();
@@ -15,7 +15,7 @@ index 92db351..c766e39 100644
      }
    }
  
-@@ -1109,10 +1115,7 @@ public class BaseStarboardBridge {
+@@ -1114,10 +1120,7 @@ public class BaseStarboardBridge {
  
    @CalledByNative
    public void closeApp() {
@@ -57,7 +57,7 @@ index 43bf562..676e569 100644
  
    // How many seconds before the app exits if it fails to land YouTube home page.
    private static final int DEFAULT_HANG_APP_CRASH_TIMEOUT_SECONDS = 120;
-@@ -187,7 +192,7 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
+@@ -185,7 +190,7 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
    @NonNull
    List<String> getCommandLineArgs() {
      List<String> args = new ArrayList<>();
@@ -66,7 +66,7 @@ index 43bf562..676e569 100644
        args.add("--remote-allow-origins=https://chrome-devtools-frontend.appspot.com");
      }
      appendMetaDataArgs(args, getActivityMetaData());
-@@ -395,7 +400,11 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
+@@ -393,7 +398,11 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
      }
      // Gamepad buttons and certain partner-handled keys should bypass IME. The IME incorrectly
      // consumes the events as VKEY_UNKNOWN and prevent proper handling by the OS.
@@ -79,7 +79,7 @@ index 43bf562..676e569 100644
        return super.onKeyDown(keyCode, event);
      }
      return dispatchKeyEventToIme(keyCode, KeyEvent.ACTION_DOWN) || super.onKeyDown(keyCode, event);
-@@ -403,7 +412,11 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
+@@ -401,7 +410,11 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
  
    @Override
    public boolean onKeyUp(int keyCode, KeyEvent event) {
@@ -92,7 +92,7 @@ index 43bf562..676e569 100644
        return super.onKeyUp(keyCode, event);
      }
      if (keyCode == KeyEvent.KEYCODE_BACK) {
-@@ -499,8 +512,95 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
+@@ -497,8 +510,95 @@ public abstract class CobaltActivity extends BaseCobaltActivity {
      StartupGuard.getInstance().scheduleCrash(timeout);
    }
  

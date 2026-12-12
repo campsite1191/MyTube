@@ -29,12 +29,10 @@ index 4820de2..785754d 100644
  #else   // BUILDFLAG(IS_ANDROID)
  BASE_FEATURE(kEnablePictureInPicture,
               "PictureInPicture",
-@@ -199,11 +199,11 @@ const base::FeatureParam<int> kCobaltMemoryPressurePollIntervalSecondsParam{
- 
+@@ -205,10 +205,10 @@ const base::FeatureParam<int> kCobaltMemoryPressurePollIntervalSecondsParam{
  BASE_FEATURE(kCobaltSkipTrustedHeaderClient,
               "CobaltSkipTrustedHeaderClient",
--             base::FEATURE_DISABLED_BY_DEFAULT);
-+             base::FEATURE_ENABLED_BY_DEFAULT);
+              base::FEATURE_ENABLED_BY_DEFAULT);
  
  BASE_FEATURE(kCobaltFreezeOnBackground,
               "CobaltFreezeOnBackground",
@@ -43,7 +41,7 @@ index 4820de2..785754d 100644
  
  // Finch flattens params across features into one namespace, so the param name
  // is prefixed with the feature name (go/cobalt-finch-setup#naming-style-guide).
-@@ -213,7 +213,7 @@ const base::FeatureParam<int> kCobaltFreezeOnBackgroundDelayMs{
+@@ -218,7 +218,7 @@ const base::FeatureParam<int> kCobaltFreezeOnBackgroundDelayMs{
  #if BUILDFLAG(IS_ANDROID)
  BASE_FEATURE(kCobaltProcessStateSummary,
               "CobaltProcessStateSummary",
@@ -52,7 +50,10 @@ index 4820de2..785754d 100644
  
  BASE_FEATURE_PARAM(base::TimeDelta,
                     kProcessStateSummaryMinFlushIntervalParam,
-@@ -228,11 +228,11 @@ BASE_FEATURE(kCobaltStabilityMetricsDeduplication,
+@@ -230,14 +230,14 @@ BASE_FEATURE(kCobaltStabilityMetricsDeduplication,
+ BASE_FEATURE(kCobaltStabilityMetricsDeduplication,
+              "CobaltStabilityMetricsDeduplication",
+              base::FEATURE_DISABLED_BY_DEFAULT);
  
  BASE_FEATURE(kCobaltStartupPreconnect,
               "CobaltStartupPreconnect",
@@ -64,5 +65,5 @@ index 4820de2..785754d 100644
 -             base::FEATURE_DISABLED_BY_DEFAULT);
 +             base::FEATURE_ENABLED_BY_DEFAULT);
  
- }  // namespace features
- }  // namespace cobalt
+ BASE_FEATURE(kCobaltHttpCacheQuota,
+              "CobaltHttpCacheQuota",

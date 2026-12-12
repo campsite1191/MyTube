@@ -11,11 +11,12 @@ import {
 const PATCH_NAME = '01-build-and-packaging.patch';
 
 describe(PATCH_NAME, () => {
-  test('owns exactly the 5 build and packaging GN files', () => {
+  test('owns exactly the 6 build and packaging GN files', () => {
     const patch = loadPatch(PATCH_NAME);
     assert.deepEqual([...patch.files.keys()].sort(), [
       'cobalt/android/BUILD.gn',
       'cobalt/build/configs/android-arm/args.gn',
+      'cobalt/build/configs/android-arm64/args.gn',
       'cobalt/build/configs/common.gn',
       'cobalt/shell/android/BUILD.gn',
       'net/BUILD.gn',
@@ -67,6 +68,18 @@ describe(PATCH_NAME, () => {
     assert.equal(hasAddedLineContaining(argsGn, 'default_min_sdk_version = 31'), true);
     assert.equal(hasAddedLineContaining(argsGn, 'default_target_sdk_version = "31"'), true);
     assert.equal(hasAddedLineContaining(argsGn, 'android_ndk_api_level = 29'), true);
+  });
+
+  test('[CP-01-05b] mirrors the SDK 31 / sysroot 29 floor for android-arm64 (emulator + 64-bit TVs)', () => {
+    const args64 = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/build/configs/android-arm64/args.gn');
+    assert.equal(hasAddedLineContaining(args64, 'default_min_sdk_version = 31'), true);
+    assert.equal(hasAddedLineContaining(args64, 'default_target_sdk_version = "31"'), true);
+    assert.equal(hasAddedLineContaining(args64, 'android_ndk_api_level = 29'), true);
+    assert.equal(
+      args64.added.some((line) => /\btv\b/i.test(line)),
+      false,
+      'args.gn comments must not include TV form-factor labels'
+    );
   });
 
   test('[CP-01-06] enables HEVC, NEON vectorized HTML scanning, and disables printing in common.gn', () => {

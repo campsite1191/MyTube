@@ -79,7 +79,7 @@ def verify_patches(cobalt_ref: str) -> None:
                     )
                     owner_by_target[rel] = pname
 
-    require(len(owner_by_target) == 33, f"Expected 33 disjoint target files, found {len(owner_by_target)}")
+    require(len(owner_by_target) == 34, f"Expected 34 disjoint target files, found {len(owner_by_target)}")
     require("starboard/shared/starboard/player/decoded_audio_internal.cc"
         not in owner_by_target, "SIMD must stay behind the experiment key; do not patch the compile-time default")
 
@@ -176,6 +176,14 @@ def verify_patches(cobalt_ref: str) -> None:
         require("android_ndk_api_level = 29" in args_gn, 'expected: "android_ndk_api_level = 29" in args_gn')
         require("hisense" not in args_gn.lower(), 'expected: "hisense" not in args_gn.lower()')
         require("tv cpu" not in args_gn.lower(), 'expected: "tv cpu" not in args_gn.lower()')
+
+        # arm64 mirrors the SDK floor/sysroot (no ARMv8-32 tuning or ThinLTO caps).
+        args64_gn = read_text(tmpdir, "cobalt/build/configs/android-arm64/args.gn")
+        require('target_cpu = "arm64"' in args64_gn, 'expected: \'target_cpu = "arm64"\' in args64_gn')
+        require("default_min_sdk_version = 31" in args64_gn, 'expected: "default_min_sdk_version = 31" in args64_gn')
+        require('default_target_sdk_version = "31"' in args64_gn, 'expected: \'default_target_sdk_version = "31"\' in args64_gn')
+        require("android_ndk_api_level = 29" in args64_gn, 'expected: "android_ndk_api_level = 29" in args64_gn')
+        require("hisense" not in args64_gn.lower(), 'expected: "hisense" not in args64_gn.lower()')
 
         common_gn = read_text(tmpdir, "cobalt/build/configs/common.gn")
         require("enable_hevc_parser_and_hw_decoder = true" in common_gn, 'expected: "enable_hevc_parser_and_hw_decoder = true" in common_gn')
@@ -561,7 +569,7 @@ def verify_patches(cobalt_ref: str) -> None:
         require('"Media.SkipFlushOnDecoderTeardown", true);' in exp_features_src, 'expected: \'"Media.SkipFlushOnDecoderTeardown", true);\' in exp_features_src')
         require('kMediaEnableFlushDuringSeek(\n    "Media.EnableFlushDuringSeek");' in exp_features_src, 'expected: \'kMediaEnableFlushDuringSeek(\\n    "Media.EnableFlushDuringSeek");\' in exp_features_src')
 
-        print(f"All 8 patches (33 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
+        print(f"All 8 patches (34 files) passed zero-offset apply & semantic invariants against {cobalt_ref}.")
 
 
 def resolve_upstream_ref() -> str:

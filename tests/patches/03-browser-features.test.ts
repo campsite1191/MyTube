@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
-import { getFileDiff, hasContextLineContaining, loadPatch } from '../helpers/patch-parser.ts';
+import { getFileDiff, hasAddedLineContaining, hasContextLineContaining, loadPatch } from '../helpers/patch-parser.ts';
 
 const PATCH_NAME = '03-browser-features.patch';
 
@@ -76,12 +76,11 @@ describe(PATCH_NAME, () => {
     assertFeatureDefaultFlipped('kCobaltFreezeOnBackground', 'base::FEATURE_ENABLED_BY_DEFAULT');
   });
 
-  test('[CP-03-07] enables kCobaltSkipTrustedHeaderClient by default (preserved on 27.lts.stable)', () => {
-    // Upstream enabled this by default on 27.lts in Dec 2026 (PR #13924: passes
-    // client-hint headers once at startup instead of a TrustedURLLoaderHeaderClient
-    // doing Browser UI-thread Mojo IPC round-trips on every HTTP request).
-    // 27.lts.stable predates that change, so the patch flips it to keep the
-    // shipped behavior and the verifier's Domain 03 end state.
-    assertFeatureDefaultFlipped('kCobaltSkipTrustedHeaderClient', 'base::FEATURE_ENABLED_BY_DEFAULT');
+  test('[CP-03-07] leaves kCobaltSkipTrustedHeaderClient at the upstream enabled default', () => {
+    // Upstream enabled this by default (PR #13924) and 27.lts.stable has
+    // since picked it up, so the patch no longer flips it; the verifier's
+    // Domain 03 end-state check still requires the enabled block.
+    const featuresCc = getFileDiff(loadPatch(PATCH_NAME), 'cobalt/browser/features.cc');
+    assert.equal(hasAddedLineContaining(featuresCc, '"CobaltSkipTrustedHeaderClient"'), false);
   });
 });

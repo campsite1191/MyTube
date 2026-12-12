@@ -26,14 +26,14 @@ index c0ea98a..a92835d 100644
      variables += [ "debuggable=false" ]
    } else {
      variables += [ "debuggable=true" ]
-@@ -176,6 +177,5 @@ android_library("cobalt_main_java") {
+@@ -174,6 +175,5 @@ android_library("cobalt_main_java") {
      "//cobalt/shell/android:cobalt_shell_java_resources",
      "//third_party/android_deps:com_google_code_findbugs_jsr305_java",
 -    "//third_party/android_deps:google_play_services_ads_identifier_java",
      "//third_party/android_deps:google_play_services_basement_java",
      "//third_party/androidx:androidx_annotation_annotation_java",
      "//third_party/androidx:androidx_core_core_java",
-@@ -358,8 +358,20 @@ android_library("cobalt_apk_java") {
+@@ -347,8 +347,20 @@ android_library("cobalt_apk_java") {
  
  android_assets("coat_assets") {
    sources = [ "apk/app/src/app/assets/web/cobalt_logo_1024.png" ]
@@ -56,7 +56,7 @@ index c0ea98a..a92835d 100644
    deps = [
 +    ":copy_cobalt_ssl_certificates",
      "//starboard/content/fonts:copy_font_data",
-@@ -366,5 +378,13 @@ android_assets("coat_assets") {
+@@ -355,5 +367,13 @@ android_assets("coat_assets") {
      "//starboard/content/fonts:fonts_xml",
    ]
  }
@@ -70,7 +70,7 @@ index c0ea98a..a92835d 100644
 +}
  
  # TODO(b/450024477): just a shared library once jni migration is complete
-@@ -415,6 +435,14 @@ shared_library_with_jni("libchrobalt") {
+@@ -404,6 +424,14 @@ shared_library_with_jni("libchrobalt") {
      ]
    }
    sources = [ "cobalt_library_loader.cc" ]
@@ -85,7 +85,7 @@ index c0ea98a..a92835d 100644
    configs -= [ "//build/config/android:hide_all_but_jni_onload" ]
    configs += [ "//build/config/android:hide_all_but_jni" ]
    if (is_official_build) {
-@@ -431,18 +459,19 @@ android_apk("cobalt_apk") {
+@@ -420,18 +448,19 @@ android_apk("cobalt_apk") {
      ":coat_assets",
      ":cobalt_apk_java",
 -    "//components/crash/android:java",
@@ -234,3 +234,15 @@ diff --git a/net/BUILD.gn b/net/BUILD.gn
 +enable_multi_packets_per_call_quic_optimizations = is_cobalt && is_starboard
  
  config("net_test_config") {
+diff --git a/cobalt/build/configs/android-arm64/args.gn b/cobalt/build/configs/android-arm64/args.gn
+--- a/cobalt/build/configs/android-arm64/args.gn
++++ b/cobalt/build/configs/android-arm64/args.gn
+@@ -1,3 +1,8 @@
+ import("//cobalt/build/configs/android_common.gn")
+ 
++# Target Android 12 (API 31) directly, dropping legacy < API 31 compatibility.
++# Keep NDK C/C++ sysroot at API 29 so OpenSL ES (deprecated in API 30) compiles cleanly under -Werror.
++default_min_sdk_version = 31
++default_target_sdk_version = "31"
++android_ndk_api_level = 29
+ target_cpu = "arm64"

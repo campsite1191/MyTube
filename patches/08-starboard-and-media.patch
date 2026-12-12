@@ -73,7 +73,7 @@ diff --git a/starboard/android/shared/player_components_factory.cc b/starboard/a
 index bb9151a..0a7c5a9 100644
 --- a/starboard/android/shared/player_components_factory.cc
 +++ b/starboard/android/shared/player_components_factory.cc
-@@ -103,7 +103,7 @@ NdkAudioMode GetNdkAudioMode(
+@@ -111,7 +111,7 @@ NdkAudioMode GetNdkAudioMode(
      const ExperimentalFeatures& experimental_features) {
    return static_cast<NdkAudioMode>(
        experimental_features.Get(kMediaNdkAudioMode)

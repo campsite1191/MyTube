@@ -24,6 +24,14 @@ on:
         options:
           - gold
           - qa
+      platform:
+        description: 'Android platform: android-arm (32-bit TV) or android-arm64 (emulator / 64-bit TVs)'
+        required: false
+        default: 'android-arm'
+        type: choice
+        options:
+          - android-arm
+          - android-arm64
 
 # Shared with hotswap_js.yml: both workflows draw their version codes from
 # one r-number sequence, so their runs must never overlap while allocating.
@@ -39,7 +47,8 @@ permissions:
   contents: read
 
 env:
-  PLATFORM: android-arm
+  # Scheduled runs are always android-arm gold; arm64 is manual-only (emulator/64-bit TVs).
+  PLATFORM: ${{ (github.event_name == 'schedule' && 'android-arm') || inputs.platform || 'android-arm' }}
   # Scheduled runs are always gold; qa is available only via workflow_dispatch.
   BUILD_TYPE: ${{ (github.event_name == 'schedule' && 'gold') || inputs.build_type || 'gold' }}
   DEPOT_TOOLS_UPDATE: 0
@@ -218,7 +227,7 @@ jobs:
           echo "Release keystore certificate SHA-256: ${SIGNING_SHA256}"
 
   build:
-    name: "Build android-arm (${{ inputs.build_type || 'gold' }} #${{ inputs.attempt || '1' }})"
+    name: "Build ${{ inputs.platform || 'android-arm' }} (${{ inputs.build_type || 'gold' }} #${{ inputs.attempt || '1' }})"
     needs: [check-upstream, allocate, fingerprint]
     if: needs.check-upstream.outputs.should_build == 'true'
     runs-on: ubuntu-22.04
