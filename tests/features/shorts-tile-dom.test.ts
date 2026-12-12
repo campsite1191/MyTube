@@ -86,6 +86,36 @@ describe('shorts-tile-dom', () => {
     assert.equal(lineA.textContent, '1.2M views • 1 day ago');
   });
 
+  test('evicts oldest pending labels automatically beyond the cap', (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['document', 'requestAnimationFrame'], () => {
+      abortPendingTileDomLabels();
+    });
+
+    const flushes: Array<() => void> = [];
+    globals['requestAnimationFrame'] = (cb: () => void) => {
+      flushes.push(cb);
+      return flushes.length;
+    };
+    let scannedSelector = '';
+    globals['document'] = {
+      querySelectorAll: (sel: string) => {
+        scannedSelector = sel;
+        return [];
+      },
+    };
+
+    const id = (n: number): string => `cap${String(n).padStart(8, '0')}`;
+    for (let n = 1; n <= 65; n++) updateMountedTileDom(id(n), `label ${n}`);
+    // Refreshing the first id makes it newest, so the next eviction takes id 2.
+    updateMountedTileDom(id(1), 'label 1 again');
+
+    flushes.shift()?.();
+    assert.ok(!scannedSelector.includes(`/${id(2)}/`), 'oldest unrefreshed label evicted');
+    assert.ok(scannedSelector.includes(`/${id(1)}/`), 'refreshed label retained');
+    assert.ok(scannedSelector.includes(`/${id(65)}/`), 'newest label retained');
+  });
+
   test('keeps watching thumbnail styles so a label lands when its tile mounts later', (t) => {
     const globals = globalThis as Record<string, unknown>;
     preserveGlobals(t, ['document', 'requestAnimationFrame', 'MutationObserver'], () => {

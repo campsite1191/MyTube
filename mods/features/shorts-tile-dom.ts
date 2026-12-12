@@ -67,6 +67,12 @@ let tileDomRetryScheduled = false;
  */
 const TILE_DOM_FLUSH_MAX_ATTEMPTS = 4;
 const TILE_DOM_FLUSH_RETRY_MS = 250;
+/**
+ * Cap on retained pending labels: beyond this, the oldest entries are
+ * evicted automatically on insert. A tile whose label was evicted simply
+ * reloads it on focus (the focusin fetch in shorts-metadata re-queues).
+ */
+const MAX_PENDING_TILE_DOM_LABELS = 64;
 let tileDomFlushAttempts = 0;
 let tileStyleObserver: MutationObserver | null = null;
 
@@ -197,7 +203,13 @@ function scheduleTileDomFlushDelayed(): void {
  * label for a videoId wins.
  */
 export function updateMountedTileDom(videoId: string, label: string): void {
+  // Refresh recency for an already-pending id, then evict oldest
+  // automatically while over the cap.
+  pendingTileDomLabels.delete(videoId);
   pendingTileDomLabels.set(videoId, label);
+  while (pendingTileDomLabels.size > MAX_PENDING_TILE_DOM_LABELS) {
+    pendingTileDomLabels.delete(pendingTileDomLabels.keys().next().value as string);
+  }
   observeTileStyles();
   scheduleTileDomFlush();
 }
