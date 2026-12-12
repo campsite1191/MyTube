@@ -152,7 +152,7 @@ jobs:
 
       # Fail fast on a base the JS fix can never take effect on: patch 04
       # mounts assets/userscript.js from the APK and patch 01 stages
-      # ssl/certs; a base missing either would publish a bumped, re-signed
+      # assets/ssl/certs; a base missing either would publish a bumped, re-signed
       # APK whose fixes silently never load.
       - name: Preflight Base APK Contents
         run: |
@@ -160,9 +160,9 @@ jobs:
           import zipfile
           with zipfile.ZipFile("base.apk") as z:
               userscript = [i for i in z.infolist() if i.filename == "assets/userscript.js"]
-              certs = [n for n in z.namelist() if n.startswith("ssl/certs/")]
+              certs = [n for n in z.namelist() if n.startswith("assets/ssl/certs/")]
           assert userscript and userscript[0].file_size > 0, "base APK has no assets/userscript.js (needs a >= patch-04 build)"
-          assert certs, "base APK has no staged ssl/certs/* (needs a >= patch-01 build)"
+          assert certs, "base APK has no staged assets/ssl/certs/* (needs a >= patch-01 build)"
           print(f"base APK ok: userscript {userscript[0].file_size} bytes, {len(certs)} staged certs")
           PYEOF
 

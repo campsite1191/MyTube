@@ -89,12 +89,12 @@ def verify_apk(path: str) -> list[str]:
             # Patch 01 stages the SSL certs the empty-trust-store fix depends
             # on; a build that stages none (or colliding basenames) would
             # publish green here and fail TLS on-device.
-            certificates = [name for name in infos if name.startswith("ssl/certs/")]
+            certificates = [name for name in infos if name.startswith("assets/ssl/certs/")]
             if not certificates:
-                raise ApkLayoutError(f"no ssl/certs/* entries in {path}")
+                raise ApkLayoutError(f"no assets/ssl/certs/* entries in {path}")
             basenames = [name.rsplit("/", 1)[-1] for name in certificates]
             if len(set(basenames)) != len(basenames):
-                raise ApkLayoutError(f"duplicate ssl/certs basenames in {path}")
+                raise ApkLayoutError(f"duplicate assets/ssl/certs basenames in {path}")
             passed.append(f"{len(certificates)} ssl certificates staged with unique basenames")
             return passed
     except (OSError, zipfile.BadZipFile) as error:
