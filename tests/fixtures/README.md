@@ -11,6 +11,7 @@ changes fail in CI, not on the TV.
 | `tv-transport-dom.json` | Live DOM: transport-controls container children + `[idomkey="skipNext"]` ancestor chain + Next/Previous labelled buttons | reference for DOM-side removal work |
 | `tv-search-lockups.json` | `/youtubei/v1/search` response lockups (fantasyAi channel first) | `tests/features/ai-slop.test.ts` |
 | `tv-browse-lockups.json` | `/youtubei/v1/browse` response lockups (home feed pool) | `tests/features/ai-slop.test.ts` |
+| `tv-browse-surface.json` | `tvSurfaceContentRenderer` from a browse response | `tests/transforms/innertube-response.test.ts` |
 | `android-manifest.bin` | pre-existing manifest fixture | `tests/scripts/set-apk-version.test.ts` |
 
 ## Refreshing
@@ -22,6 +23,12 @@ guest-enter via the watch-route preset, then intercept
 sessions return richer search/browse payloads; the guest session used
 for the transport capture is sufficient for transport shapes.
 
-Not yet captured: `playerOverlayRenderer` (desktop SABR `/next` does not
-carry `timelyActionRenderers` the way Cobalt's MSE payload does — needs a
-TV-side capture), and Shorts-shelf lockups from a channel page.
+Pending captures:
+- `playerOverlayRenderer` with `timelyActionRenderers` — desktop SABR
+  watch payloads don't carry it; needs a Cobalt TV-side capture.
+- Guide payload (`guideRenderer`) — desktop `/guide` response is not
+  JSON-addressable the same way; TV-side capture preferred.
+- Cobalt player response (`streamingData` formats for SbPlayer) —
+  desktop leanback uses SABR/binary; TV-side capture preferred.
+- Shorts reel overlay payload (enrichable form) — desktop capture only
+  yielded the style stub; TV-side capture preferred.

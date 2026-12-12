@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 
 import { transformInnertubeResponseSync } from '../../mods/transforms/innertube-response.ts';
@@ -1078,5 +1080,24 @@ describe('innertube-response synchronous transforms', () => {
     assert.equal(thumbs.length, 2);
     assert.equal(thumbs[0]?.url, 'https://i.ytimg.com/vi/dup123/hq720.jpg?v=1');
     assert.equal(thumbs[1]?.url, 'https://i.ytimg.com/vi/dup123/hqdefault.jpg');
+  });
+
+  test('processes a captured real-world browse surface without losing shelves', () => {
+    // tv-browse-surface.json: real tvSurfaceContentRenderer captured from
+    // youtube.com/tv (see tests/fixtures/README.md). The pipeline must run
+    // clean over the real shelf shapes and keep the feed populated.
+    const root = path.resolve(import.meta.dirname, '..', '..');
+    const surface = JSON.parse(
+      fs.readFileSync(path.join(root, 'tests', 'fixtures', 'tv-browse-surface.json'), 'utf8')
+    ) as Record<string, unknown>;
+    const payload = {
+      contents: { tvBrowseRenderer: { content: surface } },
+    };
+    assert.doesNotThrow(() => transformInnertubeResponseSync(payload));
+    const contents = (
+      payload.contents.tvBrowseRenderer.content as { content: { sectionListRenderer: { contents: unknown[] } } }
+    ).content.sectionListRenderer.contents;
+    assert.ok(Array.isArray(contents) && contents.length >= 1, 'shelves survive the pipeline');
+    assert.doesNotMatch(JSON.stringify(payload), /"adSlotRenderer"/);
   });
 });
