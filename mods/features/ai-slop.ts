@@ -16,12 +16,23 @@
  * channel id seen next to its own handle is remembered, because YouTube TV's
  * home tiles carry only the id while the watch page's related shelf carries
  * both: the pair is learned there and the home feed matches through it.
+ *
+ * Tiles carrying neither id nor handle (captured home tiles expose no channel
+ * identity at all) are resolved lazily: the first sighting queues one
+ * metadata fetch per video (`/youtubei/v1/player`), whose channel identity is
+ * cached by video id and channel id, so later tiles for that channel badge
+ * synchronously in-payload. Negative results are cached as attempted, so an
+ * unlisted channel costs one fetch per video, not one per sighting.
  */
+import pLimit from 'p-limit';
+
 import { onNavigation } from '../core/lifecycle.ts';
 import { LIST_REQUEST_TIMEOUT_MS, withRequestTimeout } from '../core/request-timeout.ts';
 import type { FeedItem } from '../types/innertube.ts';
 import { isDirectMediaCard, unwrapFeedItem } from '../utils/feed-helpers.ts';
+import { VIDEO_ID_RE } from '../utils/innertube-ast.ts';
 import { isRecord, readRecordPath } from '../utils/type-guards.ts';
+import { readYtcfgContext } from './shorts-data.ts';
 
 // Fetched via the jsDelivr GitHub mirror rather than raw.githubusercontent.com:
 // identical content, but jsDelivr chains to the long-standing USERTrust root
@@ -283,6 +294,10 @@ export function resetAiSlopListsForTests(): void {
   blocklist = new Set();
   warnlist = new Set();
   channelHandleById.clear();
+  fetchedSeverityByKey.clear();
+  attemptedIdentityFetches.clear();
+  inFlightIdentityFetches.clear();
+  identityFetchGeneration++;
   markedItems = new WeakMap();
   refreshInFlight = false;
   listRetryUnsub?.();
@@ -291,6 +306,107 @@ export function resetAiSlopListsForTests(): void {
 
 /** Items already badged, so a re-processed object never gets duplicate badges. */
 let markedItems = new WeakMap<object, AiSlopSeverity>();
+
+/**
+ * Severities learned from per-video metadata fetches for identity-less tiles,
+ * keyed `v:<videoId>` / `c:<channelId>`. Bounded like the learned id↔handle
+ * map: cleared wholesale at the cap (relearned from later payloads).
+ */
+const fetchedSeverityByKey = new Map<string, AiSlopSeverity>();
+/** Video ids whose identity fetch completed (listed or not): no refetch storms. */
+const attemptedIdentityFetches = new Set<string>();
+const inFlightIdentityFetches = new Map<string, Promise<void>>();
+const identityFetchLimit = pLimit(4);
+const MAX_FETCHED_IDENTITIES = 1024;
+/** Bumped by test resets so a pre-reset fetch settling late cannot repopulate. */
+let identityFetchGeneration = 0;
+
+function rememberFetchedSeverity(key: string, severity: AiSlopSeverity): void {
+  if (!fetchedSeverityByKey.has(key) && fetchedSeverityByKey.size >= MAX_FETCHED_IDENTITIES) {
+    fetchedSeverityByKey.clear();
+  }
+  fetchedSeverityByKey.set(key, severity);
+}
+
+function markIdentityAttempted(videoId: string): void {
+  if (attemptedIdentityFetches.size >= MAX_FETCHED_IDENTITIES) {
+    attemptedIdentityFetches.clear();
+    fetchedSeverityByKey.clear();
+  }
+  attemptedIdentityFetches.add(videoId);
+}
+
+/** The video id a tile/lockup carries, when it is a well-formed one. */
+function validVideoIdOf(target: Record<string, unknown>): string | null {
+  const media = readRecordPath(target, 'tileRenderer') ?? readRecordPath(target, 'lockupViewModel');
+  const contentId = media?.['contentId'];
+  return typeof contentId === 'string' && VIDEO_ID_RE.test(contentId) ? contentId : null;
+}
+
+/**
+ * Channel identity from a `/player` response: the feed-item walk only
+ * collects ids on media cards, so merge `videoDetails.channelId` (the one
+ * stable field) with whatever handles the walk finds in owner endpoints,
+ * and teach the id↔handle pair when both are present.
+ */
+function extractPlayerChannelIdentity(payload: unknown): ChannelIdentity {
+  const walked = extractChannelIdentity(payload as FeedItem);
+  const channelId = normalizeChannelId(readRecordPath(payload, 'videoDetails')?.['channelId']);
+  const channelIds =
+    channelId && !walked.channelIds.includes(channelId) ? [...walked.channelIds, channelId] : walked.channelIds;
+  const handle = walked.handles[0];
+  if (channelId && handle) rememberChannelHandle(channelId, handle);
+  return { handles: walked.handles, channelIds };
+}
+
+/**
+ * Queues one metadata fetch for an identity-less tile and caches the channel
+ * severity it resolves to. Deduped by video id (in-flight + attempted);
+ * transient failures stay unattempted so a later batch retries. The fetch
+ * mirrors shorts-metadata's reel fetch (ytcfg context, deadline-bounded).
+ */
+function queueIdentityFetch(videoId: string): void {
+  if (attemptedIdentityFetches.has(videoId) || inFlightIdentityFetches.has(videoId)) return;
+  const ytcfg = readYtcfgContext();
+  if (!ytcfg || typeof fetch !== 'function') return;
+  const generation = identityFetchGeneration;
+  const task = identityFetchLimit(async (): Promise<void> => {
+    try {
+      const headers: Record<string, string> = {
+        'Content-Type': 'application/json',
+        'X-YouTube-Client-Name': ytcfg.clientName,
+        'X-YouTube-Client-Version': ytcfg.clientVersion,
+      };
+      if (ytcfg.visitorData) headers['X-Goog-Visitor-Id'] = ytcfg.visitorData;
+      const response = await fetch('/youtubei/v1/player?prettyPrint=false', {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers,
+        body: JSON.stringify({ context: ytcfg.context, videoId }),
+        signal: withRequestTimeout(undefined, LIST_REQUEST_TIMEOUT_MS),
+      });
+      if (!response.ok) return;
+      const identity = extractPlayerChannelIdentity(await response.json());
+      if (generation !== identityFetchGeneration) return;
+      markIdentityAttempted(videoId);
+      const severity = getAiSlopSeverity(identity);
+      if (severity) {
+        rememberFetchedSeverity(`v:${videoId}`, severity);
+        for (const channelId of identity.channelIds) {
+          rememberFetchedSeverity(`c:${channelId}`, severity);
+        }
+      }
+    } catch {
+      // Transient network/parse failure: stays unattempted, later batches retry.
+    }
+  });
+  inFlightIdentityFetches.set(videoId, task);
+  void task.finally(() => {
+    if (inFlightIdentityFetches.get(videoId) === task) {
+      inFlightIdentityFetches.delete(videoId);
+    }
+  });
+}
 
 function appendTileOverlayBadge(tile: Record<string, unknown>, label: string): boolean {
   const header = readRecordPath(tile, 'header', 'tileHeaderRenderer');
@@ -383,7 +499,17 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
   if (!isAnyAiSlopListLoaded()) return null;
 
   const identity = extractChannelIdentity(target);
-  const severity = getAiSlopSeverity(identity);
+  let severity = getAiSlopSeverity(identity);
+  const videoId = validVideoIdOf(target);
+  if (!severity) {
+    for (const channelId of identity.channelIds) {
+      severity = fetchedSeverityByKey.get(`c:${channelId}`);
+      if (severity) break;
+    }
+  }
+  if (!severity && videoId) {
+    severity = fetchedSeverityByKey.get(`v:${videoId}`);
+  }
 
   const tile = isRecord(target['tileRenderer']) ? target['tileRenderer'] : null;
   const lockup = isRecord(target['lockupViewModel']) ? target['lockupViewModel'] : null;
@@ -402,6 +528,10 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
       injected = appendLockupOverlayBadge(lockup, label);
     }
   }
+
+  // Identity-less media tile (home tiles carry no channel identity in the
+  // payload): resolve its channel lazily so later sightings badge in-payload.
+  if (!severity && videoId) queueIdentityFetch(videoId);
 
   if (!severity || !injected) return null;
   markedItems.set(target, severity);

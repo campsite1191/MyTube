@@ -15,6 +15,14 @@ on:
         options:
           - gold
           - qa
+      platform:
+        description: 'Platform of the base APK (must match its release tag)'
+        required: false
+        default: 'android-arm'
+        type: choice
+        options:
+          - android-arm
+          - android-arm64
 
 # Least privilege by default: only the sign job sees the release keystore (and
 # runs no third-party action), and only publish and prune escalate to
@@ -29,7 +37,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  PLATFORM: android-arm
+  PLATFORM: ${{ inputs.platform || 'android-arm' }}
   BUILD_TYPE: ${{ inputs.build_type || 'gold' }}
 
 jobs:

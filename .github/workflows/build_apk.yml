@@ -419,6 +419,31 @@ jobs:
           gn gen "${OUT_DIR}"
           cat "${OUT_DIR}/args.gn"
 
+      # GN generation succeeds even when a patched arg silently stopped
+      # applying (renamed upstream, wrong platform block). Assert the
+      # EFFECTIVE values for the args our patches set.
+      - name: Assert Effective GN Args
+        run: |
+          set -euo pipefail
+          cd src
+          OUT_DIR="out/${PLATFORM}_${BUILD_TYPE}"
+          ARGS=$(gn args "${OUT_DIR}" --list)
+          assert_arg() {
+            if ! grep -Eq "^$1 = $2$" <<<"${ARGS}"; then
+              echo "::error::expected effective GN arg $1 = $2"
+              exit 1
+            fi
+          }
+          assert_arg enable_multi_packets_per_call_quic_optimizations false
+          assert_arg enable_platform_dolby_vision true
+          assert_arg enable_platform_encrypted_dolby_vision true
+          assert_arg enable_hevc_parser_and_hw_decoder true
+          case "${PLATFORM}" in
+            android-arm) assert_arg target_cpu '"arm"' ;;
+            android-arm64) assert_arg target_cpu '"arm64"' ;;
+            *) echo "::error::unknown platform ${PLATFORM}"; exit 1 ;;
+          esac
+
       - name: Compile cobalt_apk
         id: compile
         timeout-minutes: 330
@@ -588,7 +613,7 @@ jobs:
   # no non-GitHub action, so the key never shares a job with third-party code.
   sign:
     name: Sign APK
-    needs: [check-upstream, build, allocate]
+    needs: [check-upstream, build, allocate, fingerprint]
     if: needs.build.result == 'success'
     runs-on: ubuntu-22.04
     timeout-minutes: 10
@@ -613,13 +638,14 @@ jobs:
         id: sign
         env:
           BUILD_NUMBER: ${{ needs.allocate.outputs.build_number }}
+          EXPECTED_SIGNING_SHA256: ${{ needs.fingerprint.outputs.signing_sha256 }}
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           set -euo pipefail
-          trap 'rm -f /tmp/release.keystore /tmp/uber-apk-signer.jar' EXIT
+          trap 'rm -f /tmp/release.keystore /tmp/release.der /tmp/uber-apk-signer.jar' EXIT
           APK_FILE="Cobalt-unsigned.apk"
           if [ ! -f "$APK_FILE" ]; then
             echo "::error::Cobalt-unsigned.apk not found in the downloaded artifact"
@@ -632,6 +658,19 @@ jobs:
 
           echo "Signing Cobalt.apk with release keystore..."
           echo "${ANDROID_KEYSTORE_BASE64}" | base64 -d > /tmp/release.keystore
+          # Cross-check against the fingerprint job: a secret rotated during
+          # the long build would otherwise produce an APK whose baked-in
+          # fingerprint (patch 06) rejects its own signature at launch.
+          keytool -exportcert \
+            -keystore /tmp/release.keystore \
+            -storepass "${ANDROID_KEYSTORE_PASSWORD}" \
+            -alias "${ANDROID_KEY_ALIAS}" \
+            -file /tmp/release.der
+          CERT_SHA256=$(sha256sum /tmp/release.der | awk '{print toupper($1)}')
+          if [ "${CERT_SHA256}" != "${EXPECTED_SIGNING_SHA256}" ]; then
+            echo "::error::signing keystore cert ${CERT_SHA256} != fingerprint job cert ${EXPECTED_SIGNING_SHA256}"
+            exit 1
+          fi
           curl -fsSL --retry 3 -o /tmp/uber-apk-signer.jar \
             https://github.com/patrickfav/uber-apk-signer/releases/download/v1.3.0/uber-apk-signer-1.3.0.jar
           echo "e1299fd6fcf4da527dd53735b56127e8ea922a321128123b9c32d619bba1d835  /tmp/uber-apk-signer.jar" | sha256sum -c -

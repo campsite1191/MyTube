@@ -21,6 +21,7 @@
     "build:js": "npm --prefix mods run build",
     "build:js:sourcemap": "npm --prefix mods run build -- --sourcemap=inline --keep-names",
     "lint:bundle-size": "node scripts/check-bundle-size.mjs",
+    "lint:python": "ruff check scripts && mypy scripts",
     "test:patches:upstream": "python3 scripts/verify-patches.py",
     "lint": "npm run typecheck && npm run lint:knip && npm run lint:biome && npm run build:js && npm run lint:bundle-size && npm run lint:coverage",
     "bench": "node --expose-gc scripts/bench.mjs",

@@ -18,6 +18,7 @@ import {
 } from '../../mods/features/ai-slop.ts';
 import type { FeedItem } from '../../mods/types/innertube.ts';
 import { preserveGlobals } from '../helpers/sandbox.ts';
+import { waitFor } from '../helpers/wait.ts';
 
 const CHANNEL_ID = 'UCabcdefghijklmnopqrstuv';
 const EMPTY_IDENTITY = { handles: [], channelIds: [] };
@@ -1044,5 +1045,190 @@ describe('badge injection', () => {
       tileClone['header'] as { tileHeaderRenderer: { thumbnailOverlays: Array<Record<string, unknown>> } }
     ).tileHeaderRenderer.thumbnailOverlays;
     assert.ok(tileOverlays.some((o) => 'thumbnailOverlayBadgeRenderer' in o));
+  });
+});
+
+describe('identity fetch for identity-less tiles', () => {
+  const fakeYtcfgWindow = (): Record<string, unknown> => ({
+    ytcfg: {
+      data_: {
+        INNERTUBE_CONTEXT: { client: {} },
+        INNERTUBE_CONTEXT_CLIENT_NAME: 'TVHTML5',
+        INNERTUBE_CONTEXT_CLIENT_VERSION: '1.0',
+        VISITOR_DATA: 'visitor-token',
+      },
+    },
+  });
+
+  const makeLockup = (contentId: string, overlays: Array<Record<string, unknown>>): FeedItem =>
+    ({
+      lockupViewModel: {
+        contentId,
+        contentImage: { thumbnailViewModel: { overlays } },
+      },
+    }) as unknown as FeedItem;
+
+  const playerBody = (channelId: string): string => JSON.stringify({ videoDetails: { channelId, author: 'Someone' } });
+
+  test('fetches channel identity once and badges later sightings by video and channel id', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'fetch'], () => resetAiSlopListsForTests());
+    await seedLists(CHANNEL_ID);
+    globals['window'] = fakeYtcfgWindow();
+    let playerFetches = 0;
+    globals['fetch'] = async (input: unknown) => {
+      if (String(input).includes('/youtubei/v1/player')) {
+        playerFetches++;
+        return new Response(playerBody(CHANNEL_ID), { status: 200 });
+      }
+      return new Response('', { status: 200 });
+    };
+
+    // First sighting: no identity in payload, nothing cached yet.
+    const overlays1: Array<Record<string, unknown>> = [];
+    assert.equal(applyAiSlopBadge(makeLockup('vid00000001', overlays1)), null);
+    assert.equal(overlays1.length, 0);
+
+    // Once the fetch lands, a fresh object for the same video badges from cache.
+    const overlays2: Array<Record<string, unknown>> = [];
+    await waitFor(() => applyAiSlopBadge(makeLockup('vid00000001', overlays2)) === 'block', {
+      message: 'video-id cache badge',
+    });
+    assert.equal(overlays2.length, 1);
+    assert.equal(playerFetches, 1);
+
+    // A different video from the same channel badges from the channel cache
+    // without another fetch.
+    const overlays3: Array<Record<string, unknown>> = [];
+    const byChannel = {
+      lockupViewModel: {
+        contentId: 'vid00000002',
+        contentImage: { thumbnailViewModel: { overlays: overlays3 } },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: CHANNEL_ID } } } },
+        },
+      },
+    } as unknown as FeedItem;
+    assert.equal(applyAiSlopBadge(byChannel), 'block');
+    assert.equal(playerFetches, 1);
+  });
+
+  test('does not refetch unlisted videos and retries after transient failures', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'fetch'], () => resetAiSlopListsForTests());
+    await seedLists('@nevermatches');
+    globals['window'] = fakeYtcfgWindow();
+    let playerFetches = 0;
+    let failFirst = true;
+    globals['fetch'] = async (input: unknown) => {
+      if (String(input).includes('/youtubei/v1/player')) {
+        playerFetches++;
+        if (failFirst) {
+          failFirst = false;
+          throw new Error('network down');
+        }
+        return new Response(playerBody(`UC${'z'.repeat(22)}`), { status: 200 });
+      }
+      return new Response('', { status: 200 });
+    };
+
+    const overlays: Array<Record<string, unknown>> = [];
+    assert.equal(applyAiSlopBadge(makeLockup('vid00000003', overlays)), null);
+    await waitFor(() => playerFetches >= 1, { message: 'first identity fetch attempted' });
+    await new Promise((r) => setTimeout(r, 20));
+    // Failure was not recorded as attempted: the next sighting retries.
+    assert.equal(applyAiSlopBadge(makeLockup('vid00000003', [])), null);
+    await waitFor(() => playerFetches >= 2, { message: 'identity fetch retried after failure' });
+    await new Promise((r) => setTimeout(r, 20));
+    // Successful (unlisted) resolution is attempted: no third fetch.
+    assert.equal(applyAiSlopBadge(makeLockup('vid00000003', [])), null);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(playerFetches, 2);
+  });
+
+  test('does not fetch without ytcfg context or global fetch', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'fetch'], () => resetAiSlopListsForTests());
+    await seedLists('@nevermatches');
+    let playerFetches = 0;
+    globals['fetch'] = async (input: unknown) => {
+      if (String(input).includes('/youtubei/v1/player')) playerFetches++;
+      return new Response('', { status: 200 });
+    };
+    // No window.ytcfg: readYtcfgContext yields null and nothing is queued.
+    globals['window'] = {};
+    assert.equal(applyAiSlopBadge(makeLockup('vid00000004', [])), null);
+    await new Promise((r) => setTimeout(r, 20));
+    assert.equal(playerFetches, 0);
+
+    // ytcfg present but fetch removed: queueing is a no-op, never a throw.
+    globals['window'] = fakeYtcfgWindow();
+    globals['fetch'] = undefined;
+    assert.doesNotThrow(() => applyAiSlopBadge(makeLockup('vid00000005', [])));
+  });
+
+  test('discards a fetch that settles after a reset', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'fetch'], () => resetAiSlopListsForTests());
+    await seedLists(CHANNEL_ID);
+    globals['window'] = fakeYtcfgWindow();
+    let playerFetches = 0;
+    let resolveFirst: ((response: Response) => void) | null = null;
+    globals['fetch'] = async (input: unknown) => {
+      if (String(input).includes('/youtubei/v1/player')) {
+        playerFetches++;
+        if (playerFetches === 1) {
+          return new Promise<Response>((resolve) => {
+            resolveFirst = resolve;
+          });
+        }
+        return new Response(playerBody(CHANNEL_ID), { status: 200 });
+      }
+      return new Response('', { status: 200 });
+    };
+
+    assert.equal(applyAiSlopBadge(makeLockup('vid00000006', [])), null);
+    await waitFor(() => playerFetches >= 1, { message: 'first identity fetch started' });
+    // Reseed (same UC list) bumps the generation: the stale fetch must not cache.
+    resetAiSlopListsForTests();
+    await seedLists(CHANNEL_ID);
+    resolveFirst?.(new Response(playerBody(CHANNEL_ID), { status: 200 }));
+    await new Promise((r) => setTimeout(r, 20));
+
+    const overlays: Array<Record<string, unknown>> = [];
+    assert.equal(applyAiSlopBadge(makeLockup('vid00000006', overlays)), null);
+    await waitFor(() => applyAiSlopBadge(makeLockup('vid00000006', [])) === 'block', {
+      message: 'post-reset refetch badges',
+    });
+    assert.equal(playerFetches, 2);
+  });
+
+  test('bounds fetched-identity caches and refetches after eviction', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['window', 'fetch'], () => resetAiSlopListsForTests());
+    await seedLists('@nevermatches');
+    globals['window'] = fakeYtcfgWindow();
+    let playerFetches = 0;
+    globals['fetch'] = async (input: unknown, init?: { body?: string }) => {
+      if (String(input).includes('/youtubei/v1/player')) {
+        playerFetches++;
+        const body = JSON.parse(init?.body ?? '{}') as { videoId?: string };
+        const suffix = String(body.videoId ?? '')
+          .slice(1)
+          .padStart(22, 'z');
+        return new Response(playerBody(`UC${suffix.slice(0, 22)}`), { status: 200 });
+      }
+      return new Response('', { status: 200 });
+    };
+
+    const videoId = (i: number): string => `v${String(i).padStart(10, '0')}`;
+    for (let i = 0; i < 1030; i++) {
+      applyAiSlopBadge(makeLockup(videoId(i), []));
+    }
+    await waitFor(() => playerFetches >= 1030, { timeoutMs: 30000, message: 'all identity fetches settles' });
+    // The cap cleared early entries: the first video is fetched again, not skipped.
+    const before = playerFetches;
+    assert.equal(applyAiSlopBadge(makeLockup(videoId(0), [])), null);
+    await waitFor(() => playerFetches > before, { timeoutMs: 10000, message: 'evicted video refetched' });
   });
 });

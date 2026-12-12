@@ -13,6 +13,7 @@ import {
   onWatchSession,
   scheduleAbortableTimeout,
 } from '../../mods/core/lifecycle.ts';
+import { waitFor } from '../helpers/wait.ts';
 import { isPlayerBarVisible, observePlayerBar } from '../../mods/core/player-observer.ts';
 // fast-check lives in mods/node_modules (no node_modules at the repo root),
 // so tests reach it by relative path instead of a bare specifier.
@@ -93,9 +94,8 @@ describe('AbortSignal lifecycle helpers', () => {
       activeController.signal
     );
 
-    await new Promise((r) => setTimeout(r, 35));
+    await waitFor(() => completed, { message: 'abortable timeout completion' });
     assert.equal(abortedRan, false);
-    assert.equal(completed, true);
 
     const preAborted = new AbortController();
     preAborted.abort();
@@ -108,8 +108,7 @@ describe('AbortSignal lifecycle helpers', () => {
     scheduleAbortableTimeout(() => {
       unsignaledCompleted = true;
     }, 5);
-    await new Promise((r) => setTimeout(r, 20));
-    assert.equal(unsignaledCompleted, true);
+    await waitFor(() => unsignaledCompleted, { message: 'unsignaled timeout completion' });
     assert.equal(extractWatchVideoId(null), null);
     NOOP();
   });

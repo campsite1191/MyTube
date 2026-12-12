@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import glob
 import os
+import re
 import subprocess
 import sys
 import tempfile
@@ -89,7 +90,7 @@ def verify_patches(cobalt_ref: str) -> None:
         simd_source_path = (
             "starboard/shared/starboard/player/decoded_audio_internal.cc"
         )
-        download_targets = set(owner_by_target) | {simd_source_path}
+        download_targets = set(owner_by_target) | {simd_source_path, "starboard/content/ssl/certs.gni"}
         for rel in sorted(download_targets):
             dest = os.path.join(tmpdir, rel)
             os.makedirs(os.path.dirname(dest), exist_ok=True)
@@ -163,6 +164,13 @@ def verify_patches(cobalt_ref: str) -> None:
         require(
             '"ssl/certs/$_cert_file"' in build_gn,
             'expected: "ssl/certs/$_cert_file" destination in build_gn',
+        )
+        certs_gni = read_text(tmpdir, "starboard/content/ssl/certs.gni")
+        cert_entries = re.findall(r'"//starboard/content/ssl/certs/([^"]+)"', certs_gni)
+        require(len(cert_entries) >= 100, f"expected >=100 staged network_certs, found {len(cert_entries)}")
+        require(
+            len(set(cert_entries)) == len(cert_entries),
+            "expected unique network_cert basenames (staged paths flatten by basename)",
         )
         require("if (android_ndk_api_level >= 26) {" in build_gn, 'expected: "if (android_ndk_api_level >= 26) {" in build_gn')
         require('libs = [ "aaudio" ]' in build_gn, 'expected: \'libs = [ "aaudio" ]\' in build_gn')
@@ -299,13 +307,37 @@ def verify_patches(cobalt_ref: str) -> None:
         csp_src = read_text(
             tmpdir, "third_party/blink/renderer/core/frame/csp/content_security_policy.cc"
         )
-        require('host == "sponsor.ajay.app"' in csp_src, 'expected: \'host == "sponsor.ajay.app"\' in csp_src')
-        require('host == "returnyoutubedislikeapi.com"' in csp_src, 'expected: \'host == "returnyoutubedislikeapi.com"\' in csp_src')
+        # Slice assertions: the four hosts must sit inside the https gate
+        # block, paired to their directives (apis + AiSList mirror under
+        # ConnectSrc, thumbnail host under ImgSrc), before the default
+        # CSPCheckResult handling — presence anywhere in the file would
+        # also pass if the block landed in a dead spot.
         # The userscript's AiSList refresh fetches its block/warn lists from
         # the jsDelivr GitHub mirror, so that origin must be allowed as well
         # or the AI badges never populate.
-        require('host == "cdn.jsdelivr.net"' in csp_src, 'expected: \'host == "cdn.jsdelivr.net"\' in csp_src')
-        require('host == "dearrow-thumb.ajay.app"' in csp_src, 'expected: \'host == "dearrow-thumb.ajay.app"\' in csp_src')
+        sponsor_idx = csp_src.index('host == "sponsor.ajay.app"')
+        csp_block_start = csp_src.rindex('if (url.ProtocolIs("https"))', 0, sponsor_idx)
+        csp_block_end = csp_src.index("CSPCheckResult result", sponsor_idx)
+        csp_block = csp_src[csp_block_start:csp_block_end]
+        for expected_host in (
+            'host == "sponsor.ajay.app"',
+            'host == "returnyoutubedislikeapi.com"',
+            'host == "cdn.jsdelivr.net"',
+            'host == "dearrow-thumb.ajay.app"',
+        ):
+            require(expected_host in csp_block, f"expected: {expected_host} inside the CSP userscript block")
+        require(
+            csp_block.index("CSPDirectiveName::ConnectSrc") < csp_block.index('host == "sponsor.ajay.app"'),
+            "expected: sponsor/ryd/jsDelivr hosts paired under ConnectSrc",
+        )
+        require(
+            csp_block.index("CSPDirectiveName::ImgSrc") < csp_block.index('host == "dearrow-thumb.ajay.app"'),
+            "expected: dearrow-thumb host paired under ImgSrc",
+        )
+        require(
+            csp_block.index('host == "cdn.jsdelivr.net"') < csp_block.index("CSPDirectiveName::ImgSrc"),
+            "expected: jsDelivr host stays under ConnectSrc, not ImgSrc",
+        )
 
         # Domain 05: Manifest & colors
         colors_src = read_text(tmpdir, "cobalt/shell/android/java/res/values/colors.xml")
@@ -484,12 +516,25 @@ def verify_patches(cobalt_ref: str) -> None:
         require("--no-concurrent-marking" not in switch_defaults_src, 'expected: "--no-concurrent-marking" not in switch_defaults_src')
         require("PreciseMemoryInfo" not in switch_defaults_src, 'expected: "PreciseMemoryInfo" not in switch_defaults_src')
         require('{switches::kMaxHttpCacheSize, "67108864"}' in switch_defaults_src, 'expected: \'{switches::kMaxHttpCacheSize, "67108864"}\' in switch_defaults_src')
+        require(
+            switch_defaults_src.count("kMaxHttpCacheSize") == 1,
+            "expected exactly one kMaxHttpCacheSize entry (duplicates would make the winner ambiguous)",
+        )
         require("features::kSmallerInterestArea.name" in switch_defaults_src, 'expected: "features::kSmallerInterestArea.name" in switch_defaults_src')
         # Encrypted DV is on at build time, so keep both runtime gates on:
         # encrypted DV is allowed, and clear DV remains playable in MSE.
-        require("media::kPlatformEncryptedDolbyVision.name" in switch_defaults_src, 'expected: "media::kPlatformEncryptedDolbyVision.name" in switch_defaults_src')
-        require("media::kAllowClearDolbyVisionInMseWhenPlatformEncryptedDvEnabled.name"
-            in switch_defaults_src, 'expected: "media::kAllowClearDolbyVisionInMseWhenPlatformEncryptedDvEnabled.name"\n            in switch_defaults_src')
+        # Slice-pinned to the ENABLE list: presence in the file would also
+        # pass if a future rebase landed them in kDisableFeatures instead.
+        enable_start = switch_defaults_src.index("{::switches::kEnableFeatures,")
+        disable_start = switch_defaults_src.index("{::switches::kDisableFeatures,", enable_start)
+        enable_block = switch_defaults_src[enable_start:disable_start]
+        disable_block = switch_defaults_src[disable_start:]
+        for dv_feature in (
+            "media::kPlatformEncryptedDolbyVision.name",
+            "media::kAllowClearDolbyVisionInMseWhenPlatformEncryptedDvEnabled.name",
+        ):
+            require(dv_feature in enable_block, f"expected: {dv_feature} in the kEnableFeatures block")
+            require(dv_feature not in disable_block, f"expected: {dv_feature} not in the kDisableFeatures block")
 
         # Domain 08: Starboard & media (+ exclusions)
         # Permanent diagnostic: name the failing host in the TLS handshake

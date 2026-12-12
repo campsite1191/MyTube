@@ -3,6 +3,7 @@ import { describe, test } from 'node:test';
 
 import resolveCommand, { patchResolveCommand } from '../../mods/ui/resolve-command.ts';
 import { preserveGlobals } from '../helpers/sandbox.ts';
+import { waitFor } from '../helpers/wait.ts';
 
 describe('resolve-command', () => {
   test('handles I18N_LANGUAGE, EXIT_APP, SKIP, SHOW_TOAST, NOT_INTERESTED, DONT_RECOMMEND_CHANNEL, and FEEDBACK_REASON', async (t) => {
@@ -185,9 +186,10 @@ describe('resolve-command', () => {
         ],
       },
     });
-    await new Promise((r) => setTimeout(r, 10));
-    assert.equal(fakeVideo.currentTime, 42);
-    assert.equal((fakeVideo as unknown as { playbackRate?: number }).playbackRate, 1.25);
+    await waitFor(
+      () => fakeVideo.currentTime === 42 && (fakeVideo as unknown as { playbackRate?: number }).playbackRate === 1.25,
+      { message: 'speed settings applied to the fake video' }
+    );
     assert.equal(dispatchedEvents.length, 1);
 
     // 4. NOT_INTERESTED, DONT_RECOMMEND_CHANNEL, and FEEDBACK_REASON
@@ -200,7 +202,15 @@ describe('resolve-command', () => {
     host.instance.resolveCommand({
       customAction: { action: 'FEEDBACK_REASON', parameters: { token: 'tok-reason-1' } },
     });
-    await new Promise((r) => setTimeout(r, 20));
+    await waitFor(
+      () =>
+        resolvedCmds.some(
+          (c) =>
+            (c as { openPopupAction?: { uniqueId?: string } } | null)?.openPopupAction?.uniqueId ===
+            'tt-feedback-reasons'
+        ),
+      { message: 'feedback reasons popup dispatched' }
+    );
 
     assert.ok(
       resolvedCmds.some(
@@ -330,7 +340,7 @@ describe('resolve-command', () => {
         throw new Error('dispatch boom');
       };
       host.instance.resolveCommand({ customAction: { action: 'SKIP', parameters: { time: 5 } } });
-      await new Promise((r) => setTimeout(r, 10));
+      await waitFor(() => errCalls >= 1, { message: 'dispatch throw logged' });
       fakeDoc.dispatchEvent = prevDispatch;
 
       serviceMap.set('KabukiInnerTubeClient', {
@@ -344,8 +354,7 @@ describe('resolve-command', () => {
       host.instance.resolveCommand({
         customAction: { action: 'NOT_INTERESTED', parameters: { panelId: 'p', params: 'q' } },
       });
-      await new Promise((r) => setTimeout(r, 20));
-      assert.ok(errCalls >= 3);
+      await waitFor(() => errCalls >= 3, { message: 'feedback failure paths logged' });
     } finally {
       console.error = origErr;
     }
