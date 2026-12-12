@@ -7,7 +7,8 @@
     ".": {
       "entry": ["tests/**/*.test.ts"],
       "project": ["tests/**/*.ts"],
-      "ignoreDependencies": ["fast-check"]
+      "ignoreDependencies": ["fast-check"],
+      "ignoreBinaries": ["ruff", "mypy"]
     }
   }
 }
