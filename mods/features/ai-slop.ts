@@ -345,6 +345,25 @@ function appendLockupOverlayBadge(lockup: Record<string, unknown>, label: string
 }
 
 /**
+ * Appends the badge as a lockup metadata text part ("… • AI"). TV Kabuki
+ * does not render thumbnail-overlay badges on SHORT lockups (verified
+ * on-device: injected:true yet no pill visible), while metadata text
+ * always renders — belt and suspenders alongside the overlay badge.
+ */
+function appendLockupMetadataBadge(lockup: Record<string, unknown>, label: string): boolean {
+  const meta = readRecordPath(lockup, 'metadata', 'lockupMetadataViewModel', 'metadata', 'contentMetadataViewModel');
+  const rows = isRecord(meta) ? meta['metadataRows'] : undefined;
+  if (!Array.isArray(rows)) return false;
+  for (const row of rows) {
+    const parts = isRecord(row) ? row['metadataParts'] : undefined;
+    if (!Array.isArray(parts)) continue;
+    parts.push({ text: { content: label } });
+    return true;
+  }
+  return false;
+}
+
+/**
  * Badges one feed item when its channel is listed. Returns the severity the
  * item is marked with, or null when it is unlisted or has no badge slot.
  */
@@ -370,6 +389,8 @@ export function applyAiSlopBadge(item: FeedItem | null | undefined): AiSlopSever
       injected = appendTileOverlayBadge(tile, label) || appendTileMetadataBadge(tile, label);
     } else if (lockup) {
       injected = appendLockupOverlayBadge(lockup, label);
+      // Metadata text badge regardless of overlay outcome (see helper).
+      injected = appendLockupMetadataBadge(lockup, label) || injected;
     }
   }
 

@@ -362,6 +362,56 @@ describe('severity matching', () => {
     });
   });
 
+  test('appends a metadata text badge part to lockups while keeping the overlay badge', async () => {
+    const overlays: Array<Record<string, unknown>> = [];
+    const parts: Array<Record<string, unknown>> = [{ text: { content: 'channel' } }];
+    const lockup: FeedItem = {
+      lockupViewModel: {
+        contentId: 'vid000000012',
+        contentImage: { thumbnailViewModel: { overlays } },
+        metadata: {
+          lockupMetadataViewModel: {
+            metadata: {
+              contentMetadataViewModel: {
+                metadataRows: [null, { metadataParts: 'not-an-array' }, { metadataParts: parts }],
+              },
+            },
+          },
+        },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: CHANNEL_ID } } } },
+        },
+      },
+    } as unknown as FeedItem;
+    await seedLists(CHANNEL_ID);
+    assert.equal(applyAiSlopBadge(lockup), 'block');
+    assert.equal(overlays.length, 1);
+    assert.deepEqual(parts[parts.length - 1], { text: { content: 'AI' } });
+
+    // No usable metadata rows: overlay badge alone still badges.
+    const overlays2: Array<Record<string, unknown>> = [];
+    const bareLockup: FeedItem = {
+      lockupViewModel: {
+        contentId: 'vid000000013',
+        contentImage: { thumbnailViewModel: { overlays: overlays2 } },
+        metadata: {
+          lockupMetadataViewModel: {
+            metadata: {
+              contentMetadataViewModel: {
+                metadataRows: [null, { metadataParts: 'not-an-array' }],
+              },
+            },
+          },
+        },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: CHANNEL_ID } } } },
+        },
+      },
+    } as unknown as FeedItem;
+    assert.equal(applyAiSlopBadge(bareLockup), 'block');
+    assert.equal(overlays2.length, 1);
+  });
+
   test('bounds the learned channel-handle map by clearing it at the cap', async () => {
     await seedLists('@Cap0000\n', '');
     // Fixed-width indexes: zero-padding variable-length names would collide
