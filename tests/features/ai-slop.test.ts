@@ -358,7 +358,9 @@ describe('severity matching', () => {
     applyAiSlopBadgesToItems([videoTile, channelLockup]);
     assert.equal(overlays.length, 1);
     assert.deepEqual(overlays[0], {
-      thumbnailOverlayBadgeView: { thumbnailBadges: [{ text: 'AI', badgeStyle: 'BADGE_STYLE_TYPE_SIMPLE' }] },
+      thumbnailBottomOverlayViewModel: {
+        badges: [{ thumbnailBadgeViewModel: { text: 'AI', badgeStyle: 'THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT' } }],
+      },
     });
   });
 
@@ -412,6 +414,76 @@ describe('severity matching', () => {
     } as unknown as FeedItem;
     assert.equal(applyAiSlopBadge(bareLockup), 'block');
     assert.equal(overlays2.length, 1);
+  });
+
+  test('inserts the pill badge first in an existing bottom overlay, ahead of duration', async () => {
+    await seedLists(CHANNEL_ID);
+    const duration = {
+      thumbnailBadgeViewModel: { text: '8:00:00', badgeStyle: 'THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT' },
+    };
+    const badges: unknown[] = [duration];
+    const overlays: unknown[] = [null, 'not-a-record', { thumbnailBottomOverlayViewModel: { badges } }];
+    const lockup: FeedItem = {
+      lockupViewModel: {
+        contentId: 'vid000000014',
+        contentImage: { thumbnailViewModel: { overlays } },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: CHANNEL_ID } } } },
+        },
+      },
+    } as unknown as FeedItem;
+    assert.equal(applyAiSlopBadge(lockup), 'block');
+    assert.deepEqual(badges, [
+      { thumbnailBadgeViewModel: { text: 'AI', badgeStyle: 'THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT' } },
+      duration,
+    ]);
+
+    // Bottom overlay without a badges array: one is created with the pill.
+    const noBadges: FeedItem = {
+      lockupViewModel: {
+        contentId: 'vid000000015',
+        contentImage: {
+          thumbnailViewModel: { overlays: [{ thumbnailBottomOverlayViewModel: {} }] },
+        },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: CHANNEL_ID } } } },
+        },
+      },
+    } as unknown as FeedItem;
+    assert.equal(applyAiSlopBadge(noBadges), 'block');
+    const createdOverlays = (
+      noBadges as { lockupViewModel: { contentImage: { thumbnailViewModel: { overlays: unknown[] } } } }
+    ).lockupViewModel.contentImage.thumbnailViewModel.overlays;
+    assert.deepEqual(createdOverlays, [
+      {
+        thumbnailBottomOverlayViewModel: {
+          badges: [{ thumbnailBadgeViewModel: { text: 'AI', badgeStyle: 'THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT' } }],
+        },
+      },
+    ]);
+
+    // Non-array badges: pill injection declines, metadata badge still applies.
+    const parts: Array<Record<string, unknown>> = [{ text: { content: 'channel' } }];
+    const badBadges: FeedItem = {
+      lockupViewModel: {
+        contentId: 'vid000000016',
+        contentImage: {
+          thumbnailViewModel: {
+            overlays: [{ thumbnailBottomOverlayViewModel: { badges: 'not-an-array' } }],
+          },
+        },
+        metadata: {
+          lockupMetadataViewModel: {
+            metadata: { contentMetadataViewModel: { metadataRows: [{ metadataParts: parts }] } },
+          },
+        },
+        rendererContext: {
+          commandContext: { onTap: { innertubeCommand: { browseEndpoint: { browseId: CHANNEL_ID } } } },
+        },
+      },
+    } as unknown as FeedItem;
+    assert.equal(applyAiSlopBadge(badBadges), 'block');
+    assert.deepEqual(parts[0], { text: { content: 'AI' } });
   });
 
   test('bounds the learned channel-handle map by clearing it at the cap', async () => {
@@ -678,7 +750,9 @@ describe('badge injection', () => {
 
     assert.equal(applyAiSlopBadge(lockup), 'block');
     assert.deepEqual(overlays[0], {
-      thumbnailOverlayBadgeView: { thumbnailBadges: [{ text: 'AI', badgeStyle: 'BADGE_STYLE_TYPE_SIMPLE' }] },
+      thumbnailBottomOverlayViewModel: {
+        badges: [{ thumbnailBadgeViewModel: { text: 'AI', badgeStyle: 'THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT' } }],
+      },
     });
 
     const bareLockup: FeedItem = {
@@ -728,7 +802,11 @@ describe('badge injection', () => {
     const contentImage = lockupRecord['contentImage'] as Record<string, unknown>;
     const thumbnailViewModel = contentImage['thumbnailViewModel'] as Record<string, unknown>;
     assert.deepEqual(thumbnailViewModel['overlays'], [
-      { thumbnailOverlayBadgeView: { thumbnailBadges: [{ text: 'AI', badgeStyle: 'BADGE_STYLE_TYPE_SIMPLE' }] } },
+      {
+        thumbnailBottomOverlayViewModel: {
+          badges: [{ thumbnailBadgeViewModel: { text: 'AI', badgeStyle: 'THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT' } }],
+        },
+      },
     ]);
   });
 

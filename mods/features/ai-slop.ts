@@ -322,6 +322,23 @@ function appendTileMetadataBadge(tile: Record<string, unknown>, label: string): 
   return false;
 }
 
+/**
+ * The dark pill style TV lockups use for duration/quality badges
+ * (`thumbnailBadgeViewModel.badgeStyle` in captured payloads — the 4K
+ * badge look: translucent dark pill, white bold text).
+ */
+const LOCKUP_BADGE_STYLE = 'THUMBNAIL_OVERLAY_BADGE_STYLE_DEFAULT';
+
+/**
+ * Inserts the badge FIRST in the thumbnail bottom-overlay badges (ahead
+ * of the duration badge, where YouTube puts its own 4K badge), using the
+ * exact `thumbnailBottomOverlayViewModel` shape captured from TV payloads
+ * (see tests/fixtures/tv-search-lockups.json). The earlier
+ * `thumbnailOverlayBadgeView` shape does not exist in real lockups and
+ * never rendered on TV; whether Kabuki renders bottom-overlay badges on
+ * SHORT lockups (whose captured overlays are absent) is verified
+ * on-device — the metadata text badge below is the guaranteed fallback.
+ */
 function appendLockupOverlayBadge(lockup: Record<string, unknown>, label: string): boolean {
   const thumbnail = readRecordPath(lockup, 'contentImage', 'thumbnailViewModel');
   if (!isRecord(thumbnail)) return false;
@@ -333,19 +350,27 @@ function appendLockupOverlayBadge(lockup: Record<string, unknown>, label: string
   if (existingOverlays !== undefined && !Array.isArray(existingOverlays)) return false;
   const overlays = Array.isArray(existingOverlays) ? existingOverlays : [];
   thumbnail['overlays'] = overlays;
-  overlays.push({
-    thumbnailOverlayBadgeView: { thumbnailBadges: [{ text: label, badgeStyle: BADGE_STYLE }] },
-  });
+  const badge = { thumbnailBadgeViewModel: { text: label, badgeStyle: LOCKUP_BADGE_STYLE } };
+  for (const entry of overlays) {
+    const bottom = isRecord(entry) ? readRecordPath(entry, 'thumbnailBottomOverlayViewModel') : undefined;
+    if (!isRecord(bottom)) continue;
+    const badges = bottom['badges'];
+    if (badges !== undefined && !Array.isArray(badges)) return false;
+    const list = Array.isArray(badges) ? badges : [];
+    bottom['badges'] = list;
+    list.unshift(badge);
+    return true;
+  }
+  overlays.push({ thumbnailBottomOverlayViewModel: { badges: [badge] } });
   return true;
 }
 
 /**
  * Prepends the badge as the FIRST lockup metadata text part ("AI • …"),
  * ahead of the channel name — badge-first like YouTube's own 4K badge.
- * TV Kabuki does not render thumbnail-overlay badges on SHORT lockups
- * (verified on-device: injected:true yet no pill visible), while
- * metadata text always renders — belt and suspenders alongside the
- * overlay badge.
+ * Metadata text always renders, so this is the guaranteed-visible
+ * fallback alongside the bottom-overlay pill badge above (whose
+ * rendering on SHORT lockups is verified separately on-device).
  */
 function appendLockupMetadataBadge(lockup: Record<string, unknown>, label: string): boolean {
   const meta = readRecordPath(lockup, 'metadata', 'lockupMetadataViewModel', 'metadata', 'contentMetadataViewModel');
