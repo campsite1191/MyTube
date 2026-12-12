@@ -435,10 +435,19 @@ jobs:
               exit 1
             fi
           }
+          # Args set in args.gn are effective-value asserted. The HEVC/DV
+          # flags are plain assignments in cobalt/build/configs/common.gn
+          # (not args.gn/declared args, so they never appear in --list);
+          # assert those in the patched tree instead.
+          echo "effective dolby/hevc args (informational):"
+          grep -iE "dolby|hevc" <<<"${ARGS}" || true
           assert_arg enable_multi_packets_per_call_quic_optimizations false
-          assert_arg enable_platform_dolby_vision true
-          assert_arg enable_platform_encrypted_dolby_vision true
-          assert_arg enable_hevc_parser_and_hw_decoder true
+          grep -Eq '^enable_platform_dolby_vision = true$' cobalt/build/configs/common.gn || {
+            echo "::error::common.gn missing enable_platform_dolby_vision = true"; exit 1; }
+          grep -Eq '^enable_platform_encrypted_dolby_vision = true$' cobalt/build/configs/common.gn || {
+            echo "::error::common.gn missing enable_platform_encrypted_dolby_vision = true"; exit 1; }
+          grep -Eq '^enable_hevc_parser_and_hw_decoder = true$' cobalt/build/configs/common.gn || {
+            echo "::error::common.gn missing enable_hevc_parser_and_hw_decoder = true"; exit 1; }
           case "${PLATFORM}" in
             android-arm) assert_arg target_cpu '"arm"' ;;
             android-arm64) assert_arg target_cpu '"arm64"' ;;
