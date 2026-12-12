@@ -96,7 +96,7 @@ describe('transport-controls', () => {
     const fakeDoc = { adoptedStyleSheets: [] as Array<{ cssText: string }> };
     globals['document'] = fakeDoc;
 
-    installTransportControlsStyles();
+    const restoreStyles = installTransportControlsStyles();
     installTransportControlsStyles();
 
     assert.equal(fakeDoc.adoptedStyleSheets.length, 1);
@@ -105,6 +105,7 @@ describe('transport-controls', () => {
     assert.match(css, /\[idomkey="skipNext"\]/);
     assert.doesNotMatch(css, /WEB_PAGE_TYPE_SHORTS/);
     assert.match(css, /display:\s*none\s*!important/);
+    restoreStyles();
   });
 
   test('transformTransportControls strips Thanks and Shop buttons by type, icon, and label', () => {
@@ -308,6 +309,101 @@ describe('transport-controls', () => {
       },
     };
     assert.doesNotThrow(() => transformTransportControls(noActions));
+  });
+
+  test('installTransportControlsStyles removes rendered skip buttons via observer', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['document', 'MutationObserver', 'CSSStyleSheet']);
+
+    globals['CSSStyleSheet'] = class {
+      cssText = '';
+      replaceSync(text: string): void {
+        this.cssText = text;
+      }
+    };
+
+    interface FakeEl {
+      idomkey: string | null;
+      removed: boolean;
+      nodeType: number;
+      getAttribute: (k: string) => string | null;
+      remove: () => void;
+      querySelectorAll: (sel: string) => FakeEl[];
+    }
+    const makeEl = (idomkey: string | null, kids: FakeEl[] = []): FakeEl => {
+      const el: FakeEl = {
+        idomkey,
+        removed: false,
+        nodeType: 1,
+        getAttribute: (k: string) => (k === 'idomkey' ? el.idomkey : null),
+        remove: () => {
+          el.removed = true;
+        },
+        querySelectorAll: () => kids,
+      };
+      return el;
+    };
+
+    const preExisting = makeEl('skipNext');
+    const nestedSkip = makeEl('skipPrevious');
+    const wrapper = makeEl(null, [nestedSkip]);
+    wrapper.querySelectorAll = () => [nestedSkip];
+    interface ObserverRecord {
+      addedNodes: FakeEl[];
+    }
+    const observers: FakeObserver[] = [];
+    let disconnected = false;
+    class FakeObserver {
+      private readonly cb: (records: ObserverRecord[]) => void;
+      constructor(cb: (records: ObserverRecord[]) => void) {
+        this.cb = cb;
+        observers.push(this);
+      }
+      observe(): void {}
+      disconnect(): void {
+        disconnected = true;
+      }
+      fire(records: ObserverRecord[]): void {
+        this.cb(records);
+      }
+    }
+    globals['MutationObserver'] = FakeObserver;
+    globals['document'] = {
+      adoptedStyleSheets: [],
+      documentElement: { tagName: 'HTML' },
+      querySelectorAll: () => [preExisting],
+    };
+
+    const restore = installTransportControlsStyles();
+    assert.equal(preExisting.removed, true, 'initial sweep removes existing skip buttons');
+
+    const addedSkip = makeEl('skipNext');
+    const textNode = { nodeType: 3 } as FakeEl;
+    observers[0]?.fire([{ addedNodes: [textNode, addedSkip, wrapper] }]);
+    assert.equal(addedSkip.removed, true, 'directly added skip button removed');
+    assert.equal(nestedSkip.removed, true, 'nested skip button in added subtree removed');
+    assert.equal(wrapper.removed, false, 'wrapper itself stays');
+
+    restore();
+    assert.equal(disconnected, true, 'uninstall disconnects the observer');
+  });
+
+  test('installTransportControlsStyles tolerates a missing documentElement', async (t) => {
+    const globals = globalThis as Record<string, unknown>;
+    preserveGlobals(t, ['document', 'MutationObserver', 'CSSStyleSheet']);
+    globals['CSSStyleSheet'] = class {
+      cssText = '';
+      replaceSync(text: string): void {
+        this.cssText = text;
+      }
+    };
+    globals['MutationObserver'] = class {
+      observe(): void {}
+      disconnect(): void {}
+    };
+    globals['document'] = { adoptedStyleSheets: [], documentElement: null, querySelectorAll: () => [] };
+    const restore = installTransportControlsStyles();
+    assert.doesNotThrow(() => restore());
   });
 
   test('cleans a captured real-world transport renderer fixture', () => {

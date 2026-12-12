@@ -27,10 +27,24 @@ import { appendSponsorBlockHighlightButton } from './sponsorblock-actions.ts';
 export const TRANSPORT_BUTTON_LIST_KEYS = ['promotedActions', 'actions', 'buttons', 'engagementActions'] as const;
 const DIRECT_PREV_NEXT_KEYS = ['skipPreviousButton', 'skipNextButton'] as const;
 
+const SKIP_BUTTON_SELECTOR = '[idomkey="skipPrevious"], [idomkey="skipNext"]';
+
 /**
- * Injects the static transport-controls CSS. Install-once and idempotent: the
- * stylesheet is never removed, so the returned uninstall only allows a
- * re-install.
+ * Removes every rendered native prev/next transport button under `root`.
+ * Payload deletion is not enough on TV: Kabuki also synthesizes the button
+ * client-side, and its inline styles beat the stylesheet hide below.
+ */
+function removeSkipButtons(rootNode: ParentNode): void {
+  rootNode.querySelectorAll(SKIP_BUTTON_SELECTOR).forEach((el) => {
+    el.remove();
+  });
+}
+
+/**
+ * Injects the static transport-controls CSS and removes rendered native
+ * prev/next buttons as Kabuki inserts them. Install-once and idempotent:
+ * the stylesheet is never removed, so the returned uninstall only allows a
+ * re-install (and stops the observer).
  */
 export const installTransportControlsStyles = createInstaller(
   () => {
@@ -44,6 +58,27 @@ export const installTransportControlsStyles = createInstaller(
         white-space: pre-line !important;
       }
     `);
+
+    if (typeof MutationObserver === 'undefined') return;
+    const root = document.documentElement;
+    if (!root) return;
+    removeSkipButtons(document);
+    const observer = new MutationObserver((records) => {
+      for (const record of records) {
+        for (const node of record.addedNodes) {
+          if (node.nodeType !== 1) continue;
+          const el = node as Element;
+          const key = el.getAttribute?.('idomkey');
+          if (key === 'skipNext' || key === 'skipPrevious') {
+            el.remove();
+          } else {
+            removeSkipButtons(el);
+          }
+        }
+      }
+    });
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
   },
   () => typeof document !== 'undefined'
 );

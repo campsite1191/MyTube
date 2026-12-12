@@ -1,0 +1,184 @@
+{
+ "containerKids": [
+  {
+   "tag": "DIV",
+   "idomkey": null,
+   "aria": null,
+   "title": null,
+   "cls": "xAHSSc aDiSnf",
+   "display": "inline-block",
+   "rect": {
+    "x": 96,
+    "y": 753,
+    "w": 726,
+    "h": 72
+   },
+   "text": "DescriptionSubscribe",
+   "html": "<ytlr-video-owner-renderer idomkey=\"item-0\" tabindex=\"-1\" class=\"aWMUVe xkoiY DG2ZV zylon-ve\"><yt-icon-button tabindex=\"-1\" class=\"IyOmLc jwtBef RRVukb\"><yt-but"
+  },
+  {
+   "tag": "DIV",
+   "idomkey": null,
+   "aria": null,
+   "title": null,
+   "cls": "fqFBKc",
+   "display": "inline-block",
+   "rect": {
+    "x": 822,
+    "y": 741,
+    "w": 276,
+    "h": 96
+   },
+   "text": "",
+   "html": "<ytlr-button-renderer hybridnavfocusable=\"true\" idomkey=\"skipPrevious\" tabindex=\"-1\" class=\"vlElK xkoiY zylon-ve\"><yt-icon-button disablehybridnavinsubtree=\"tru"
+  },
+  {
+   "tag": "DIV",
+   "idomkey": null,
+   "aria": null,
+   "title": null,
+   "cls": "xAHSSc CASnIc",
+   "display": "inline-block",
+   "rect": {
+    "x": 1098,
+    "y": 753,
+    "w": 726,
+    "h": 72
+   },
+   "text": "",
+   "html": "<div class=\"clJQEe Meo7z\"><ytlr-redux-connect-ytlr-like-button-renderer idomkey=\"item-0\"><ytlr-like-button-renderer idomkey=\"item-0\" tabindex=\"-1\" class=\"nWenB "
+  }
+ ],
+ "skipChain": [
+  {
+   "tag": "YTLR-BUTTON-RENDERER",
+   "idomkey": "skipNext",
+   "aria": null,
+   "title": null,
+   "cls": "vlElK xkoiY zylon-ve",
+   "display": "inline-block",
+   "rect": {
+    "x": 1026,
+    "y": 753,
+    "w": 72,
+    "h": 72
+   },
+   "text": "",
+   "html": "<yt-icon-button disablehybridnavinsubtree=\"true\" tabindex=\"-1\" class=\"IyOmLc jwtBef RRVukb\"><yt-button-container aria-label=\"Next\" aria-describedby=\"\" aria-hidd"
+  },
+  {
+   "tag": "DIV",
+   "idomkey": null,
+   "aria": null,
+   "title": null,
+   "cls": "fqFBKc",
+   "display": "inline-block",
+   "rect": {
+    "x": 822,
+    "y": 741,
+    "w": 276,
+    "h": 96
+   },
+   "text": "",
+   "html": "<ytlr-button-renderer hybridnavfocusable=\"true\" idomkey=\"skipPrevious\" tabindex=\"-1\" class=\"vlElK xkoiY zylon-ve\"><yt-icon-button disablehybridnavinsubtree=\"tru"
+  },
+  {
+   "tag": "YTLR-PLAYER-ACTIONS-CONTAINER",
+   "idomkey": "transport-controls",
+   "aria": null,
+   "title": null,
+   "cls": "sWpZed sWpZed z7JFsb",
+   "display": "block",
+   "rect": {
+    "x": 96,
+    "y": 741,
+    "w": 1728,
+    "h": 96
+   },
+   "text": "DescriptionSubscribe",
+   "html": "<div class=\"xAHSSc aDiSnf\"><ytlr-video-owner-renderer idomkey=\"item-0\" tabindex=\"-1\" class=\"aWMUVe xkoiY DG2ZV zylon-ve\"><yt-icon-button tabindex=\"-1\" class=\"Iy"
+  },
+  {
+   "tag": "YT-FOCUS-CONTAINER",
+   "idomkey": "controls",
+   "aria": null,
+   "title": null,
+   "cls": "MFDzfe zylon-focus zB58Nb",
+   "display": "block",
+   "rect": {
+    "x": 0,
+    "y": 639,
+    "w": 1920,
+    "h": 921
+   },
+   "text": "0:010:0122:27DescriptionSubscr",
+   "html": "<ytlr-redux-connect-ytlr-progress-bar idomkey=\"progress-bar\" class=\"BJhb0\"><ytlr-progress-bar hybridnavfocusable=\"true\" idomkey=\"progress-bar\" tabindex=\"-1\" cla"
+  },
+  {
+   "tag": "DIV",
+   "idomkey": "controlStateContainer",
+   "aria": null,
+   "title": null,
+   "cls": "GLc3cc",
+   "display": "block",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 1920,
+    "h": 1080
+   },
+   "text": "Beat Professional Athlete, Win",
+   "html": "<div idomkey=\"Metadata-Section\" class=\"qQEbic\"><ytlr-watch-metadata idomkey=\"metadata\" tabindex=\"-1\" class=\"LeWSF qaHdGc\" id=\"video-id-_c2e1NcI3Sc\"><ytlr-video-"
+  },
+  {
+   "tag": "YTLR-WATCH-DEFAULT",
+   "idomkey": null,
+   "aria": null,
+   "title": null,
+   "cls": "dGOiVb G7qFFc zylon-focus f85exb zylon-ve",
+   "display": "block",
+   "rect": {
+    "x": 0,
+    "y": 0,
+    "w": 1920,
+    "h": 1080
+   },
+   "text": "Beat Professional Athlete, Win",
+   "html": "<div idomkey=\"controlStateContainer\" class=\"GLc3cc\"><div idomkey=\"Metadata-Section\" class=\"qQEbic\"><ytlr-watch-metadata idomkey=\"metadata\" tabindex=\"-1\" class=\""
+  }
+ ],
+ "nextLabelled": [
+  {
+   "tag": "YT-BUTTON-CONTAINER",
+   "idomkey": null,
+   "aria": "Previous",
+   "title": null,
+   "cls": "CgA6bd UMztjd uK31Af JhbRId DVVOjd i87KWb Qdrp8c r9zwG",
+   "display": "inline-block",
+   "rect": {
+    "x": 822,
+    "y": 753,
+    "w": 72,
+    "h": 72
+   },
+   "text": "",
+   "html": "<div idomkey=\"jAKZfe\" class=\"SI0w5d jAKZfe\" style=\"width: 2.5rem;\"><yt-button-graphic idomkey=\"leadingContent\" tabindex=\"-1\" class=\"hukqzb WXBgie lnwuJb hukqzb\""
+  },
+  {
+   "tag": "YT-BUTTON-CONTAINER",
+   "idomkey": null,
+   "aria": "Next",
+   "title": null,
+   "cls": "CgA6bd UMztjd uK31Af JhbRId DVVOjd i87KWb Qdrp8c r9zwG",
+   "display": "inline-block",
+   "rect": {
+    "x": 1026,
+    "y": 753,
+    "w": 72,
+    "h": 72
+   },
+   "text": "",
+   "html": "<div idomkey=\"jAKZfe\" class=\"SI0w5d jAKZfe\" style=\"width: 2.5rem;\"><yt-button-graphic idomkey=\"leadingContent\" tabindex=\"-1\" class=\"hukqzb WXBgie lnwuJb hukqzb\""
+  }
+ ]
+}
