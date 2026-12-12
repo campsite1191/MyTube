@@ -1,0 +1,1292 @@
+[
+ {
+  "skipPreviousButton": {
+   "buttonRenderer": {
+    "isDisabled": false,
+    "text": {
+     "runs": [
+      {
+       "text": "Previous"
+      }
+     ]
+    },
+    "icon": {
+     "iconType": "SKIP_PREVIOUS"
+    },
+    "trackingParams": "CCEQ_6QJIhMI-NmRouTMmAMViEYtBB1DeyK7",
+    "command": {
+     "clickTrackingParams": "CCEQ_6QJIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+     "signalAction": {
+      "signal": "PLAYER_PLAY_PREVIOUS"
+     }
+    }
+   }
+  },
+  "skipNextButton": {
+   "buttonRenderer": {
+    "isDisabled": false,
+    "text": {
+     "runs": [
+      {
+       "text": "Next"
+      }
+     ]
+    },
+    "icon": {
+     "iconType": "SKIP_NEXT"
+    },
+    "trackingParams": "CCAQ_qQJIhMI-NmRouTMmAMViEYtBB1DeyK7",
+    "command": {
+     "clickTrackingParams": "CCAQ_qQJIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+     "signalAction": {
+      "signal": "PLAYER_PLAY_NEXT"
+     }
+    }
+   }
+  },
+  "promotedActions": [
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_CHANNEL_BUTTON",
+    "button": {
+     "videoOwnerRenderer": {
+      "thumbnail": {
+       "thumbnails": [
+        {
+         "url": "https://yt3.ggpht.com/nxYrc_1_2f77DoBadyxMTmv7ZpRZapHR5jbuYe7PlPd5cIRJxtNNEYyOC0ZsxaDyJJzXrnJiuDE=s48-c-k-c0x00ffffff-no-rj",
+         "width": 48,
+         "height": 48
+        },
+        {
+         "url": "https://yt3.ggpht.com/nxYrc_1_2f77DoBadyxMTmv7ZpRZapHR5jbuYe7PlPd5cIRJxtNNEYyOC0ZsxaDyJJzXrnJiuDE=s88-c-k-c0x00ffffff-no-rj",
+         "width": 88,
+         "height": 88
+        },
+        {
+         "url": "https://yt3.ggpht.com/nxYrc_1_2f77DoBadyxMTmv7ZpRZapHR5jbuYe7PlPd5cIRJxtNNEYyOC0ZsxaDyJJzXrnJiuDE=s176-c-k-c0x00ffffff-no-rj",
+         "width": 176,
+         "height": 176
+        }
+       ]
+      },
+      "title": {
+       "runs": [
+        {
+         "text": "Channel"
+        }
+       ]
+      },
+      "navigationEndpoint": {
+       "clickTrackingParams": "CB8Q2LwEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "showEngagementPanelEndpoint": {
+        "identifier": {
+         "tag": "channel-actions-panel"
+        }
+       }
+      },
+      "trackingParams": "CB8Q2LwEIhMI-NmRouTMmAMViEYtBB1DeyK7"
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_ABOUT_BUTTON",
+    "button": {
+     "buttonRenderer": {
+      "isDisabled": false,
+      "text": {
+       "runs": [
+        {
+         "text": "Description"
+        }
+       ]
+      },
+      "trackingParams": "CB4Qkr8PIhMI-NmRouTMmAMViEYtBB1DeyK7",
+      "command": {
+       "clickTrackingParams": "CB4Qkr8PIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "changeEngagementPanelVisibilityAction": {
+        "targetId": "video-description-ep-identifier",
+        "visibility": "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_SPONSORSHIPS",
+    "button": {
+     "sponsorshipsButtonViewModel": {
+      "sponsorshipsButton": {
+       "buttonViewModel": {
+        "title": "Join",
+        "onTap": {
+         "innertubeCommand": {
+          "clickTrackingParams": "CBkQqGAiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+          "commandExecutorCommand": {
+           "commands": [
+            {
+             "clickTrackingParams": "CBkQqGAiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+             "logYpcFlowStartCommand": {
+              "serializedTransactionFlowLoggingParams": "CAEoA5IBFQoPM2VjODI3ZjlmNzg0OTNhEAIYAqgBAQ==",
+              "flowAttribute": "FLOW_ATTRIBUTE_INITIATE_SIGNED_OUT_SECOND_SCREEN"
+             }
+            },
+            {
+             "clickTrackingParams": "CBkQqGAiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+             "authDeterminedCommand": {
+              "authenticatedCommand": {
+               "clickTrackingParams": "CBkQqGAiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+               "handoffEndpoint": {
+                "handoffParams": {
+                 "callType": "HANDOFF_CALL_TYPE_INITIATE_ACTION",
+                 "actionType": "HANDOFF_FEATURE_TYPE_YTC_LR_PURCHASE",
+                 "featureData": {
+                  "ytcPurchaseData": {
+                   "urlPath": "https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA/membership",
+                   "ytDeeplinkPurchaseParams": "CuEBGt4BCtsBChwIAxIYVUNYNk9RM0RrY3NiWU5FNkg4dVFRdVZBGAMyuAFqGFVDWDZPUTNEa2NzYllORTZIOHVRUXVWQYoBBBACGAGoAQH6AXJDQWNTRURjdU1qQXlOakV5TURrdU1UZ3VNREFZQWlJRVFtOTRlU29LUVc1a2NtOXBaQ0JVVmpvSFFXNWtjbTlwWkVJQ01UUktCa05vY205dFpWSU1NVE00TGpBdU56SXdOQzR3Y0FDd0FZREkwQWMlM0S6AhwKC19jMmUxTmNJM1NjKg0KC19jMmUxTmNJM1Nj"
+                  }
+                 }
+                }
+               }
+              },
+              "unauthenticatedCommand": {
+               "clickTrackingParams": "CBkQqGAiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+               "authRequiredCommand": {
+                "identityActionContext": {
+                 "eventTrigger": "ACCOUNT_EVENT_TRIGGER_PAYMENT",
+                 "nextEndpoint": {
+                  "clickTrackingParams": "CBkQqGAiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+                  "handoffEndpoint": {
+                   "handoffParams": {
+                    "callType": "HANDOFF_CALL_TYPE_INITIATE_ACTION",
+                    "actionType": "HANDOFF_FEATURE_TYPE_YTC_LR_PURCHASE",
+                    "featureData": {
+                     "ytcPurchaseData": {
+                      "urlPath": "https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA/membership",
+                      "ytDeeplinkPurchaseParams": "CuEBGt4BCtsBChwIAxIYVUNYNk9RM0RrY3NiWU5FNkg4dVFRdVZBGAMyuAFqGFVDWDZPUTNEa2NzYllORTZIOHVRUXVWQYoBBBACGAGoAQH6AXJDQWNTRURjdU1qQXlOakV5TURrdU1UZ3VNREFZQWlJRVFtOTRlU29LUVc1a2NtOXBaQ0JVVmpvSFFXNWtjbTlwWkVJQ01UUktCa05vY205dFpWSU1NVE00TGpBdU56SXdOQzR3Y0FDd0FZREkwQWMlM0S6AhwKC19jMmUxTmNJM1NjKg0KC19jMmUxTmNJM1Nj"
+                     }
+                    }
+                   }
+                  }
+                 }
+                },
+                "hideInterstitial": true,
+                "startSignInCommand": {
+                 "clickTrackingParams": "CBkQqGAiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+                 "openPopupAction": {
+                  "popup": {
+                   "overlaySectionRenderer": {
+                    "dismissalCommand": {
+                     "clickTrackingParams": "CBoQ0LgHIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+                     "signalAction": {
+                      "signal": "POPUP_BACK"
+                     }
+                    },
+                    "overlay": {
+                     "overlayPanelRenderer": {
+                      "content": {
+                       "twoColumnRenderer": {
+                        "leftColumn": {
+                         "purchaseMetadataRenderer": {
+                          "logo": {
+                           "thumbnails": [
+                            {
+                             "url": "//www.gstatic.com/youtube/img/branding/livingroom/youtube/wordmark/fullcolor_white_42_v3_2x.png",
+                             "width": 130,
+                             "height": 37
+                            }
+                           ]
+                          },
+                          "title": {
+                           "runs": [
+                            {
+                             "text": "Join this channel on phone or computer"
+                            }
+                           ]
+                          },
+                          "metadata": {
+                           "channelMembershipRenderer": {
+                            "avatar": {
+                             "thumbnails": [
+                              {
+                               "url": "https://yt3.ggpht.com/nxYrc_1_2f77DoBadyxMTmv7ZpRZapHR5jbuYe7PlPd5cIRJxtNNEYyOC0ZsxaDyJJzXrnJiuDE=s88-c-k-c0x00ffffff-no-rj"
+                              }
+                             ]
+                            },
+                            "channelName": {
+                             "simpleText": "MrBeast"
+                            },
+                            "byline": {
+                             "runs": [
+                              {
+                               "text": "Get access to membership perks"
+                              }
+                             ]
+                            }
+                           }
+                          },
+                          "buttons": [
+                           {
+                            "buttonRenderer": {
+                             "text": {
+                              "runs": [
+                               {
+                                "text": "Sign in with a web browser"
+                               }
+                              ]
+                             },
+                             "icon": {
+                              "iconType": "PHONELINK"
+                             },
+                             "trackingParams": "CB0Q8FsYAyITCPjZkaLkzJgDFYhGLQQdQ3siuw==",
+                             "onFocusCommand": {
+                              "clickTrackingParams": "CB0Q8FsYAyITCPjZkaLkzJgDFYhGLQQdQ3siu8oBBMr8MBM=",
+                              "updateEntityButtonDetailsCommand": {
+                               "selectedIndex": 0
+                              }
+                             }
+                            }
+                           },
+                           {
+                            "buttonRenderer": {
+                             "text": {
+                              "runs": [
+                               {
+                                "text": "Sign in with your remote"
+                               }
+                              ]
+                             },
+                             "icon": {
+                              "iconType": "KEYBOARD"
+                             },
+                             "trackingParams": "CBwQ8FsYBCITCPjZkaLkzJgDFYhGLQQdQ3siuw==",
+                             "command": {
+                              "clickTrackingParams": "CBwQ8FsYBCITCPjZkaLkzJgDFYhGLQQdQ3siu8oBBMr8MBM=",
+                              "startSignInCommand": {
+                               "identityActionContext": {
+                                "eventTrigger": "ACCOUNT_EVENT_TRIGGER_PAYMENT",
+                                "nextEndpoint": {
+                                 "clickTrackingParams": "CBwQ8FsYBCITCPjZkaLkzJgDFYhGLQQdQ3siu8oBBMr8MBM=",
+                                 "handoffEndpoint": {
+                                  "handoffParams": {
+                                   "callType": "HANDOFF_CALL_TYPE_INITIATE_ACTION",
+                                   "actionType": "HANDOFF_FEATURE_TYPE_YTC_LR_PURCHASE",
+                                   "featureData": {
+                                    "ytcPurchaseData": {
+                                     "urlPath": "https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA/membership",
+                                     "ytDeeplinkPurchaseParams": "CuEBGt4BCtsBChwIAxIYVUNYNk9RM0RrY3NiWU5FNkg4dVFRdVZBGAMyuAFqGFVDWDZPUTNEa2NzYllORTZIOHVRUXVWQYoBBBACGAGoAQH6AXJDQWNTRURjdU1qQXlOakV5TURrdU1UZ3VNREFZQWlJRVFtOTRlU29LUVc1a2NtOXBaQ0JVVmpvSFFXNWtjbTlwWkVJQ01UUktCa05vY205dFpWSU1NVE00TGpBdU56SXdOQzR3Y0FDd0FZREkwQWMlM0S6AhwKC19jMmUxTmNJM1NjKg0KC19jMmUxTmNJM1Nj"
+                                    }
+                                   }
+                                  }
+                                 }
+                                }
+                               },
+                               "signInType": "SIGN_IN_METHOD_TYPE_DIRECT"
+                              }
+                             },
+                             "onFocusCommand": {
+                              "clickTrackingParams": "CBwQ8FsYBCITCPjZkaLkzJgDFYhGLQQdQ3siu8oBBMr8MBM=",
+                              "updateEntityButtonDetailsCommand": {
+                               "selectedIndex": 1
+                              }
+                             },
+                             "secondaryIcon": {
+                              "iconType": "CHEVRON_RIGHT"
+                             }
+                            }
+                           }
+                          ],
+                          "trackingParams": "CBoQ0LgHIhMI-NmRouTMmAMViEYtBB1DeyK7"
+                         }
+                        },
+                        "rightColumn": {
+                         "entityButtonDetailsRenderer": {
+                          "renderers": [
+                           {
+                            "urlSignInRenderer": {
+                             "identityActionContext": {
+                              "eventTrigger": "ACCOUNT_EVENT_TRIGGER_PAYMENT",
+                              "nextEndpoint": {
+                               "clickTrackingParams": "CBoQ0LgHIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+                               "handoffEndpoint": {
+                                "handoffParams": {
+                                 "callType": "HANDOFF_CALL_TYPE_INITIATE_ACTION",
+                                 "actionType": "HANDOFF_FEATURE_TYPE_YTC_LR_PURCHASE",
+                                 "featureData": {
+                                  "ytcPurchaseData": {
+                                   "urlPath": "https://www.youtube.com/channel/UCX6OQ3DkcsbYNE6H8uQQuVA/membership",
+                                   "ytDeeplinkPurchaseParams": "CvIBGu8BCuwBChwIAxIYVUNYNk9RM0RrY3NiWU5FNkg4dVFRdVZBGAMyyQFqGFVDWDZPUTNEa2NzYllORTZIOHVRUXVWQYoBFQoPM2VjODI3ZjlmNzg0OTNhEAIYAqgBAfoBckNBY1NFRGN1TWpBeU5qRXlNRGt1TVRndU1EQVlBaUlFUW05NGVTb0tRVzVrY205cFpDQlVWam9IUVc1a2NtOXBaRUlDTVRSS0JrTm9jbTl0WlZJTU1UTTRMakF1TnpJd05DNHdjQUN3QVlESTBBYyUzRLoCHAoLX2MyZTFOY0kzU2MqDQoLX2MyZTFOY0kzU2M%3D"
+                                  }
+                                 }
+                                }
+                               }
+                              },
+                              "secondScreenRedirectUrl": "https://www.youtube.com/signin?action_handle_signin=true&next=https%3A%2F%2Fwww.youtube.com%2Fpay%2Fchannel%2FUCX6OQ3DkcsbYNE6H8uQQuVA%2Fmembership%3Fdlp%3DCvIBGu8BCuwBChwIAxIYVUNYNk9RM0RrY3NiWU5FNkg4dVFRdVZBGAMyyQFqGFVDWDZPUTNEa2NzYllORTZIOHVRUXVWQYoBFQoPM2VjODI3ZjlmNzg0OTNhEAIYAqgBAfoBckNBY1NFRGN1TWpBeU5qRXlNRGt1TVRndU1EQVlBaUlFUW05NGVTb0tRVzVrY205cFpDQlVWam9IUVc1a2NtOXBaRUlDTVRSS0JrTm9jbTl0WlZJTU1UTTRMakF1TnpJd05DNHdjQUN3QVlESTBBYyUzRLoCHAoLX2MyZTFOY0kzU2MqDQoLX2MyZTFOY0kzU2M%25253D%26aid%3D3ec827f9f78493a&skip_identity_prompt=true",
+                              "rapidQrFeature": "RAPID_QR_FEATURE_PURCHASE"
+                             },
+                             "trackingParams": "CBoQ0LgHIhMI-NmRouTMmAMViEYtBB1DeyK7",
+                             "signInStyle": "SIGN_IN_STYLE_TWO_COLUMN",
+                             "qrCode": {
+                              "qrCodeRenderer": {
+                               "qrCodeImage": {
+                                "thumbnails": [
+                                 {
+                                  "url": "data:image/png;base64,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"
+                                 }
+                                ]
+                               },
+                               "style": "QR_CODE_RENDERER_STYLE_TWO_COLUMN",
+                               "trackingParams": "CBsQpZsIIhMI-NmRouTMmAMViEYtBB1DeyK7"
+                              }
+                             }
+                            }
+                           },
+                           {
+                            "overlayMessageRenderer": {
+                             "image": {
+                              "thumbnails": [
+                               {
+                                "url": "https://www.gstatic.com/ytlr/img/tv_with_remote.png",
+                                "width": 450,
+                                "height": 450
+                               }
+                              ]
+                             },
+                             "style": "OVERLAY_MESSAGE_STYLE_CENTERED"
+                            }
+                           }
+                          ],
+                          "selectedIndex": 0
+                         }
+                        },
+                        "style": "TWO_COLUMN_RENDERER_STYLE_TVOD_HANDOFF"
+                       }
+                      },
+                      "trackingParams": "CBoQ0LgHIhMI-NmRouTMmAMViEYtBB1DeyK7"
+                     }
+                    },
+                    "trackingParams": "CBoQ0LgHIhMI-NmRouTMmAMViEYtBB1DeyK7"
+                   }
+                  },
+                  "popupType": "FULLSCREEN_OVERLAY"
+                 }
+                }
+               }
+              }
+             }
+            }
+           ]
+          }
+         }
+        },
+        "accessibilityText": "Join this channel",
+        "trackingParams": "CBkQqGAiEwj42ZGi5MyYAxWIRi0EHUN7Irs="
+       }
+      },
+      "subscriptionStateEntityKey": "EhhVQ1g2T1EzRGtjc2JZTkU2SDh1UVF1VkEgMygB"
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_SUBSCRIBE",
+    "button": {
+     "subscribeButtonRenderer": {
+      "buttonText": {
+       "runs": [
+        {
+         "text": "Subscribe"
+        }
+       ]
+      },
+      "subscribed": false,
+      "enabled": true,
+      "type": "FREE",
+      "channelId": "UCX6OQ3DkcsbYNE6H8uQQuVA",
+      "showPreferences": false,
+      "subscribedButtonText": {
+       "runs": [
+        {
+         "text": "Subscribed"
+        }
+       ]
+      },
+      "unsubscribedButtonText": {
+       "runs": [
+        {
+         "text": "Subscribe"
+        }
+       ]
+      },
+      "trackingParams": "CBIQ86wEIhMI-NmRouTMmAMViEYtBB1DeyK7KPgdMhVscl90cmFuc3BvcnRfY29udHJvbHM=",
+      "unsubscribeButtonText": {
+       "runs": [
+        {
+         "text": "Unsubscribe"
+        }
+       ]
+      },
+      "serviceEndpoints": [
+       {
+        "authDeterminedCommand": {
+         "authenticatedCommand": {
+          "clickTrackingParams": "CBIQ86wEIhMI-NmRouTMmAMViEYtBB1DeyK7KPgdMhVscl90cmFuc3BvcnRfY29udHJvbHPKAQTK_DAT",
+          "subscribeEndpoint": {
+           "channelIds": [
+            "UCX6OQ3DkcsbYNE6H8uQQuVA"
+           ],
+           "params": "EgIIHBgA"
+          }
+         },
+         "unauthenticatedCommand": {
+          "clickTrackingParams": "CBIQ86wEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+          "authRequiredCommand": {
+           "identityActionContext": {
+            "eventTrigger": "ACCOUNT_EVENT_TRIGGER_SUBSCRIBE",
+            "nextEndpoint": {
+             "clickTrackingParams": "CBIQ86wEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+             "commandExecutorCommand": {
+              "commands": [
+               {
+                "clickTrackingParams": "CBIQ86wEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+                "signalAction": {
+                 "signal": "CLOSE_POPUP"
+                }
+               },
+               {
+                "clickTrackingParams": "CBIQ86wEIhMI-NmRouTMmAMViEYtBB1DeyK7KPgdMhVscl90cmFuc3BvcnRfY29udHJvbHPKAQTK_DAT",
+                "subscribeEndpoint": {
+                 "channelIds": [
+                  "UCX6OQ3DkcsbYNE6H8uQQuVA"
+                 ],
+                 "params": "EgIIHBgA"
+                }
+               }
+              ]
+             }
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "clickTrackingParams": "CBIQ86wEIhMI-NmRouTMmAMViEYtBB1DeyK7KPgdMhVscl90cmFuc3BvcnRfY29udHJvbHPKAQTK_DAT",
+        "unsubscribeEndpoint": {
+         "channelIds": [
+          "UCX6OQ3DkcsbYNE6H8uQQuVA"
+         ],
+         "params": "CgIIHBgA"
+        }
+       }
+      ],
+      "notificationPreferenceButton": {
+       "subscriptionNotificationToggleButtonRenderer": {
+        "states": [
+         {
+          "stateId": 3,
+          "nextStateId": 3,
+          "state": {
+           "buttonRenderer": {
+            "style": "STYLE_TEXT",
+            "size": "SIZE_DEFAULT",
+            "isDisabled": false,
+            "icon": {
+             "iconType": "NOTIFICATIONS_NONE"
+            },
+            "accessibility": {
+             "label": "Current setting is personalized notifications. Tap to change your notification setting for MrBeast"
+            },
+            "trackingParams": "CBgQ8FsiEwj42ZGi5MyYAxWIRi0EHUN7Irs=",
+            "accessibilityData": {
+             "accessibilityData": {
+              "label": "Current setting is personalized notifications. Tap to change your notification setting for MrBeast"
+             }
+            }
+           }
+          },
+          "inlineMenuButton": {
+           "buttonRenderer": {
+            "style": "STYLE_TEXT",
+            "size": "SIZE_DEFAULT",
+            "isDisabled": false,
+            "text": {
+             "simpleText": "Personalized"
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CBcQ7LUEIhMI-NmRouTMmAMViEYtBB1DeyK7MhJQUkVGRVJFTkNFX0RFRkFVTFTKAQTK_DAT",
+             "modifyChannelNotificationPreferenceEndpoint": {
+              "params": "ChhVQ1g2T1EzRGtjc2JZTkU2SDh1UVF1VkESAggBGAAgBA%3D%3D"
+             }
+            },
+            "icon": {
+             "iconType": "NOTIFICATIONS_NONE"
+            },
+            "trackingParams": "CBcQ7LUEIhMI-NmRouTMmAMViEYtBB1DeyK7"
+           }
+          },
+          "notificationState": "SUBSCRIPTION_NOTIFICATION_STATE_OCCASIONAL"
+         },
+         {
+          "stateId": 0,
+          "nextStateId": 0,
+          "state": {
+           "buttonRenderer": {
+            "style": "STYLE_TEXT",
+            "size": "SIZE_DEFAULT",
+            "isDisabled": false,
+            "icon": {
+             "iconType": "NOTIFICATIONS_OFF"
+            },
+            "accessibility": {
+             "label": "Current setting is receive no notifications. Tap to change your notification setting for MrBeast"
+            },
+            "trackingParams": "CBYQ8FsiEwj42ZGi5MyYAxWIRi0EHUN7Irs=",
+            "accessibilityData": {
+             "accessibilityData": {
+              "label": "Current setting is receive no notifications. Tap to change your notification setting for MrBeast"
+             }
+            }
+           }
+          },
+          "inlineMenuButton": {
+           "buttonRenderer": {
+            "style": "STYLE_TEXT",
+            "size": "SIZE_DEFAULT",
+            "isDisabled": false,
+            "text": {
+             "simpleText": "None"
+            },
+            "serviceEndpoint": {
+             "clickTrackingParams": "CBUQ7bUEIhMI-NmRouTMmAMViEYtBB1DeyK7MhtQUkVGRVJFTkNFX05PX05PVElGSUNBVElPTlPKAQTK_DAT",
+             "modifyChannelNotificationPreferenceEndpoint": {
+              "params": "ChhVQ1g2T1EzRGtjc2JZTkU2SDh1UVF1VkESAggDGAAgBA%3D%3D"
+             }
+            },
+            "icon": {
+             "iconType": "NOTIFICATIONS_OFF"
+            },
+            "trackingParams": "CBUQ7bUEIhMI-NmRouTMmAMViEYtBB1DeyK7"
+           }
+          },
+          "notificationState": "SUBSCRIPTION_NOTIFICATION_STATE_OFF"
+         },
+         {
+          "state": {
+           "buttonRenderer": {
+            "style": "STYLE_TEXT",
+            "size": "SIZE_DEFAULT",
+            "isDisabled": false,
+            "text": {
+             "runs": [
+              {
+               "text": "Unsubscribe"
+              }
+             ]
+            },
+            "icon": {
+             "iconType": "PERSON_MINUS"
+            },
+            "trackingParams": "CBQQ24sKIhMI-NmRouTMmAMViEYtBB1DeyK7",
+            "accessibilityData": {
+             "accessibilityData": {
+              "label": "Unsubscribe"
+             }
+            },
+            "command": {
+             "clickTrackingParams": "CBQQ24sKIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+             "commandExecutorCommand": {
+              "commands": [
+               {
+                "clickTrackingParams": "CBQQ24sKIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+                "unsubscribeEndpoint": {
+                 "channelIds": [
+                  "UCX6OQ3DkcsbYNE6H8uQQuVA"
+                 ],
+                 "params": "CgIIHBgA"
+                }
+               }
+              ]
+             }
+            }
+           }
+          }
+         }
+        ],
+        "currentStateId": 3,
+        "trackingParams": "CBMQl_kBIhMI-NmRouTMmAMViEYtBB1DeyK7",
+        "onTapBehavior": "ON_TAP_BEHAVIOR_TOGGLE_ICON_WITH_INLINE_MENU",
+        "command": {
+         "clickTrackingParams": "CBMQl_kBIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+         "showEngagementPanelEndpoint": {
+          "identifier": {
+           "tag": "channel-notifications-panel"
+          }
+         }
+        },
+        "targetId": "notification-bell",
+        "notificationStateEntityKey": "EhhVQ1g2T1EzRGtjc2JZTkU2SDh1UVF1VkEgjAEoAQ%3D%3D",
+        "notificationsLabel": {
+         "runs": [
+          {
+           "text": "Subscribed"
+          }
+         ]
+        }
+       }
+      },
+      "subscribedEntityKey": "EhhVQ1g2T1EzRGtjc2JZTkU2SDh1UVF1VkEgMygB"
+     }
+    }
+   }
+  ],
+  "engagementActions": [
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_LIKE_BUTTON",
+    "button": {
+     "likeButtonRenderer": {
+      "target": {
+       "videoId": "_c2e1NcI3Sc"
+      },
+      "likeStatus": "INDIFFERENT",
+      "likeCount": 1352939,
+      "likeCountText": {
+       "accessibility": {
+        "accessibilityData": {
+         "label": "like this video along with 1.3 million other people"
+        }
+       },
+       "simpleText": "1.3M"
+      },
+      "likeCountWithLikeText": {
+       "accessibility": {
+        "accessibilityData": {
+         "label": "1,352,940 likes"
+        }
+       },
+       "simpleText": "1.3M"
+      },
+      "likeCountWithUnlikeText": {
+       "accessibility": {
+        "accessibilityData": {
+         "label": "like this video"
+        }
+       },
+       "simpleText": "Like"
+      },
+      "dislikeCountText": {
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Dislike this video"
+        }
+       },
+       "simpleText": "Dislike"
+      },
+      "dislikeCountWithDislikeText": {
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Dislike this video"
+        }
+       },
+       "simpleText": "Dislike"
+      },
+      "dislikeCountWithUndislikeText": {
+       "accessibility": {
+        "accessibilityData": {
+         "label": "Dislike this video"
+        }
+       },
+       "simpleText": "Dislike"
+      },
+      "trackingParams": "CBEQpUEiEwj42ZGi5MyYAxWIRi0EHUN7Irs=",
+      "likesAllowed": true,
+      "dislikeNavigationEndpoint": {
+       "authDeterminedCommand": {
+        "authenticatedCommand": {
+         "clickTrackingParams": "CBEQpUEiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+         "likeEndpoint": {
+          "status": "DISLIKE",
+          "target": {
+           "videoId": "_c2e1NcI3Sc"
+          },
+          "dislikeParams": "Cg0KC19jMmUxTmNJM1NjEAAYASILCNDY8tgGEIqTxHooAg%3D%3D"
+         }
+        },
+        "unauthenticatedCommand": {
+         "clickTrackingParams": "CBEQpUEiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+         "authRequiredCommand": {
+          "identityActionContext": {
+           "eventTrigger": "ACCOUNT_EVENT_TRIGGER_LIKE_DISLIKE",
+           "nextEndpoint": {
+            "clickTrackingParams": "CBEQpUEiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+            "commandExecutorCommand": {
+             "commands": [
+              {
+               "clickTrackingParams": "CBEQpUEiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+               "signalAction": {
+                "signal": "CLOSE_POPUP"
+               }
+              },
+              {
+               "clickTrackingParams": "CBEQpUEiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+               "likeEndpoint": {
+                "status": "DISLIKE",
+                "target": {
+                 "videoId": "_c2e1NcI3Sc"
+                },
+                "dislikeParams": "Cg0KC19jMmUxTmNJM1NjEAAYASILCNDY8tgGEIqTxHooAg%3D%3D"
+               }
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "likeCommand": {
+       "authDeterminedCommand": {
+        "authenticatedCommand": {
+         "clickTrackingParams": "CBEQpUEiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+         "likeEndpoint": {
+          "status": "LIKE",
+          "target": {
+           "videoId": "_c2e1NcI3Sc"
+          },
+          "likeParams": "Cg0KC19jMmUxTmNJM1NjIAAoATILCNDY8tgGEIjpw3o4Ag%3D%3D"
+         }
+        },
+        "unauthenticatedCommand": {
+         "clickTrackingParams": "CBEQpUEiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+         "authRequiredCommand": {
+          "identityActionContext": {
+           "eventTrigger": "ACCOUNT_EVENT_TRIGGER_LIKE_DISLIKE",
+           "nextEndpoint": {
+            "clickTrackingParams": "CBEQpUEiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+            "commandExecutorCommand": {
+             "commands": [
+              {
+               "clickTrackingParams": "CBEQpUEiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+               "signalAction": {
+                "signal": "CLOSE_POPUP"
+               }
+              },
+              {
+               "clickTrackingParams": "CBEQpUEiEwj42ZGi5MyYAxWIRi0EHUN7IrvKAQTK_DAT",
+               "likeEndpoint": {
+                "status": "LIKE",
+                "target": {
+                 "videoId": "_c2e1NcI3Sc"
+                },
+                "likeParams": "Cg0KC19jMmUxTmNJM1NjIAAoATILCNDY8tgGEIjpw3o4Ag%3D%3D"
+               }
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       }
+      },
+      "targetId": "watch-like",
+      "likeStatusEntityKey": "EgtfYzJlMU5jSTNTYyA-KAE%3D",
+      "hideDislikeButton": false
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_COMMENTS",
+    "button": {
+     "buttonRenderer": {
+      "isDisabled": false,
+      "text": {
+       "runs": [
+        {
+         "text": "Comments"
+        }
+       ]
+      },
+      "icon": {
+       "iconType": "COMMENT"
+      },
+      "trackingParams": "CBAQ9pgLIhMI-NmRouTMmAMViEYtBB1DeyK7",
+      "command": {
+       "clickTrackingParams": "CBAQ9pgLIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "changeEngagementPanelVisibilityAction": {
+        "targetId": "comment-item-section",
+        "visibility": "ENGAGEMENT_PANEL_VISIBILITY_EXPANDED"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_ADD_TO_PLAYLIST",
+    "button": {
+     "buttonRenderer": {
+      "isDisabled": false,
+      "text": {
+       "runs": [
+        {
+         "text": "Save"
+        }
+       ]
+      },
+      "icon": {
+       "iconType": "BOOKMARK_BORDER"
+      },
+      "trackingParams": "CA8QmZwEIhMI-NmRouTMmAMViEYtBB1DeyK7",
+      "command": {
+       "authDeterminedCommand": {
+        "authenticatedCommand": {
+         "clickTrackingParams": "CA8QmZwEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+         "openClientOverlayAction": {
+          "type": "CLIENT_OVERLAY_TYPE_ADD_TO_PLAYLIST",
+          "context": "_c2e1NcI3Sc"
+         }
+        },
+        "unauthenticatedCommand": {
+         "clickTrackingParams": "CA8QmZwEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+         "authRequiredCommand": {
+          "identityActionContext": {
+           "eventTrigger": "ACCOUNT_EVENT_TRIGGER_SAVE_VIDEO",
+           "nextEndpoint": {
+            "clickTrackingParams": "CA8QmZwEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+            "commandExecutorCommand": {
+             "commands": [
+              {
+               "clickTrackingParams": "CA8QmZwEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+               "signalAction": {
+                "signal": "CLOSE_POPUP"
+               }
+              },
+              {
+               "clickTrackingParams": "CA8QmZwEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+               "openClientOverlayAction": {
+                "type": "CLIENT_OVERLAY_TYPE_ADD_TO_PLAYLIST",
+                "context": "_c2e1NcI3Sc"
+               }
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       }
+      }
+     }
+    }
+   }
+  ],
+  "settingActions": [
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_CAPTIONS",
+    "button": {
+     "toggleButtonRenderer": {
+      "isToggled": false,
+      "isDisabled": false,
+      "defaultIcon": {
+       "iconType": "CAPTIONS"
+      },
+      "defaultText": {
+       "runs": [
+        {
+         "text": "Captions"
+        }
+       ]
+      },
+      "defaultServiceEndpoint": {
+       "clickTrackingParams": "CA4QgbYEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "selectSubtitlesTrackCommand": {
+        "useDefaultTrack": true
+       }
+      },
+      "toggledText": {
+       "runs": [
+        {
+         "text": "Captions"
+        }
+       ]
+      },
+      "toggledServiceEndpoint": {
+       "clickTrackingParams": "CA4QgbYEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "selectSubtitlesTrackCommand": {}
+      },
+      "trackingParams": "CA4QgbYEIhMI-NmRouTMmAMViEYtBB1DeyK7"
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_PLAYBACK_SETTINGS",
+    "button": {
+     "buttonRenderer": {
+      "isDisabled": false,
+      "text": {
+       "runs": [
+        {
+         "text": "Settings"
+        }
+       ]
+      },
+      "icon": {
+       "iconType": "SETTINGS"
+      },
+      "trackingParams": "CA0QwaQJIhMI-NmRouTMmAMViEYtBB1DeyK7",
+      "command": {
+       "clickTrackingParams": "CA0QwaQJIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "openClientOverlayAction": {
+        "type": "CLIENT_OVERLAY_TYPE_PLAYBACK_SETTINGS"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_QUALITY",
+    "button": {
+     "buttonRenderer": {
+      "isDisabled": false,
+      "text": {
+       "runs": [
+        {
+         "text": "Quality"
+        }
+       ]
+      },
+      "icon": {
+       "iconType": "VIDEO_QUALITY_4K"
+      },
+      "trackingParams": "CAwQhrEEIhMI-NmRouTMmAMViEYtBB1DeyK7",
+      "command": {
+       "clickTrackingParams": "CAwQhrEEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "openClientOverlayAction": {
+        "type": "CLIENT_OVERLAY_TYPE_VIDEO_QUALITY"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_SURROUND_SOUND",
+    "button": {
+     "toggleButtonRenderer": {
+      "isToggled": false,
+      "isDisabled": false,
+      "defaultIcon": {
+       "iconType": "AUDIO_SURROUND"
+      },
+      "defaultText": {
+       "runs": [
+        {
+         "text": "Surround sound"
+        }
+       ]
+      },
+      "defaultServiceEndpoint": {
+       "clickTrackingParams": "CAsQhbQIIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "setClientSettingEndpoint": {
+        "settingDatas": [
+         {
+          "clientSettingEnum": {
+           "item": "USER_AUDIO_51_PREFERENCE"
+          },
+          "boolValue": true
+         }
+        ]
+       }
+      },
+      "toggledIcon": {
+       "iconType": "AUDIO_SURROUND"
+      },
+      "toggledText": {
+       "runs": [
+        {
+         "text": "Surround sound"
+        }
+       ]
+      },
+      "toggledServiceEndpoint": {
+       "clickTrackingParams": "CAsQhbQIIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "setClientSettingEndpoint": {
+        "settingDatas": [
+         {
+          "clientSettingEnum": {
+           "item": "USER_AUDIO_51_PREFERENCE"
+          },
+          "boolValue": false
+         }
+        ]
+       }
+      },
+      "trackingParams": "CAsQhbQIIhMI-NmRouTMmAMViEYtBB1DeyK7"
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_REPORT_VIDEO",
+    "button": {
+     "buttonRenderer": {
+      "isDisabled": false,
+      "text": {
+       "runs": [
+        {
+         "text": "Report"
+        }
+       ]
+      },
+      "icon": {
+       "iconType": "FLAG"
+      },
+      "trackingParams": "CAoQ_5wEIhMI-NmRouTMmAMViEYtBB1DeyK7",
+      "command": {
+       "clickTrackingParams": "CAoQ_5wEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "openClientOverlayAction": {
+        "type": "CLIENT_OVERLAY_TYPE_VIDEO_REPORTING"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_FEEDBACK",
+    "button": {
+     "buttonRenderer": {
+      "isDisabled": false,
+      "text": {
+       "runs": [
+        {
+         "text": "Feedback"
+        }
+       ]
+      },
+      "icon": {
+       "iconType": "FEEDBACK"
+      },
+      "trackingParams": "CAkQ_pwEIhMI-NmRouTMmAMViEYtBB1DeyK7",
+      "command": {
+       "clickTrackingParams": "CAkQ_pwEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "openClientOverlayAction": {
+        "type": "CLIENT_OVERLAY_TYPE_SEND_FEEDBACK_SECONDARY",
+        "context": "1"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_STATS_FOR_NERDS",
+    "button": {
+     "buttonRenderer": {
+      "isDisabled": false,
+      "text": {
+       "runs": [
+        {
+         "text": "Stats for nerds"
+        }
+       ]
+      },
+      "icon": {
+       "iconType": "BUG_REPORT"
+      },
+      "trackingParams": "CAgQgrYEIhMI-NmRouTMmAMViEYtBB1DeyK7",
+      "command": {
+       "clickTrackingParams": "CAgQgrYEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "signalAction": {
+        "signal": "TOGGLE_VIDEO_INFO"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_SPEED_BUTTON",
+    "button": {
+     "buttonRenderer": {
+      "isDisabled": true,
+      "text": {
+       "runs": [
+        {
+         "text": "Speed"
+        }
+       ]
+      },
+      "icon": {
+       "iconType": "SPEEDOMETER"
+      },
+      "trackingParams": "CAcQt70EIhMI-NmRouTMmAMViEYtBB1DeyK7",
+      "command": {
+       "clickTrackingParams": "CAcQt70EIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "openClientOverlayAction": {
+        "type": "CLIENT_OVERLAY_TYPE_VIDEO_PLAYBACK_SPEED"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_LOOP_BUTTON",
+    "button": {
+     "playlistLoopButtonRenderer": {
+      "states": [
+       {
+        "playlistLoopButtonStateRenderer": {
+         "state": "PLAYLIST_LOOP_STATE_NONE",
+         "button": {
+          "buttonRenderer": {
+           "isDisabled": false,
+           "text": {
+            "simpleText": "Repeat"
+           },
+           "icon": {
+            "iconType": "LOOP"
+           },
+           "trackingParams": "CAYQoMsIIhMI-NmRouTMmAMViEYtBB1DeyK7",
+           "isSelected": false,
+           "command": {
+            "clickTrackingParams": "CAYQoMsIIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+            "commandExecutorCommand": {
+             "commands": [
+              {
+               "clickTrackingParams": "CAYQoMsIIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+               "entityUpdateCommand": {
+                "entityBatchUpdate": {
+                 "mutations": [
+                  {
+                   "entityKey": "EgAg4gIoAQ%3D%3D",
+                   "type": "ENTITY_MUTATION_TYPE_REPLACE",
+                   "payload": {
+                    "playlistLoopStateEntity": {
+                     "key": "EgAg4gIoAQ%3D%3D",
+                     "state": "PLAYLIST_LOOP_STATE_ONE"
+                    }
+                   }
+                  }
+                 ]
+                }
+               }
+              },
+              {
+               "clickTrackingParams": "CAYQoMsIIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+               "signalAction": {
+                "signal": "PLAYER_LOOP_VIDEO"
+               }
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       },
+       {
+        "playlistLoopButtonStateRenderer": {
+         "state": "PLAYLIST_LOOP_STATE_ONE",
+         "button": {
+          "buttonRenderer": {
+           "isDisabled": false,
+           "text": {
+            "simpleText": "Repeat • Currently playing"
+           },
+           "icon": {
+            "iconType": "YT_OUTLINE_ARROW_REPEAT_1_24"
+           },
+           "trackingParams": "CAUQoMsIIhMI-NmRouTMmAMViEYtBB1DeyK7",
+           "isSelected": true,
+           "command": {
+            "clickTrackingParams": "CAUQoMsIIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+            "commandExecutorCommand": {
+             "commands": [
+              {
+               "clickTrackingParams": "CAUQoMsIIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+               "entityUpdateCommand": {
+                "entityBatchUpdate": {
+                 "mutations": [
+                  {
+                   "entityKey": "EgAg4gIoAQ%3D%3D",
+                   "type": "ENTITY_MUTATION_TYPE_REPLACE",
+                   "payload": {
+                    "playlistLoopStateEntity": {
+                     "key": "EgAg4gIoAQ%3D%3D",
+                     "state": "PLAYLIST_LOOP_STATE_NONE"
+                    }
+                   }
+                  }
+                 ]
+                }
+               }
+              },
+              {
+               "clickTrackingParams": "CAUQoMsIIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+               "signalAction": {
+                "signal": "PLAYER_LOOP_OFF"
+               }
+              }
+             ]
+            }
+           }
+          }
+         }
+        }
+       }
+      ],
+      "currentState": "PLAYLIST_LOOP_STATE_NONE",
+      "playlistLoopStateEntityKey": "EgAg4gIoAQ%3D%3D",
+      "loggingDirectives": {
+       "trackingParams": "CAQQoMsIIhMI-NmRouTMmAMViEYtBB1DeyK7"
+      }
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_AUDIO_TRACKS",
+    "button": {
+     "buttonRenderer": {
+      "isDisabled": false,
+      "text": {
+       "runs": [
+        {
+         "text": "Audio Track"
+        }
+       ]
+      },
+      "icon": {
+       "iconType": "AUDIOTRACK"
+      },
+      "trackingParams": "CAMQgLYEIhMI-NmRouTMmAMViEYtBB1DeyK7",
+      "command": {
+       "clickTrackingParams": "CAMQgLYEIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "openClientOverlayAction": {
+        "type": "CLIENT_OVERLAY_TYPE_AUDIO_OPTIONS"
+       }
+      }
+     }
+    }
+   },
+   {
+    "type": "TRANSPORT_CONTROLS_BUTTON_TYPE_DRC",
+    "button": {
+     "buttonRenderer": {
+      "isDisabled": false,
+      "text": {
+       "runs": [
+        {
+         "text": "Stable volume"
+        }
+       ]
+      },
+      "icon": {
+       "iconType": "VOLUME_STABLE"
+      },
+      "trackingParams": "CAIQ0qoMIhMI-NmRouTMmAMViEYtBB1DeyK7",
+      "command": {
+       "clickTrackingParams": "CAIQ0qoMIhMI-NmRouTMmAMViEYtBB1DeyK7ygEEyvwwEw==",
+       "signalAction": {
+        "signal": "TOGGLE_STABLE_VOLUME"
+       }
+      }
+     }
+    }
+   }
+  ]
+ }
+]

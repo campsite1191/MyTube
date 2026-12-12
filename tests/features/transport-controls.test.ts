@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { describe, test } from 'node:test';
 import {
   extractPayloadVideoId,
@@ -306,5 +308,25 @@ describe('transport-controls', () => {
       },
     };
     assert.doesNotThrow(() => transformTransportControls(noActions));
+  });
+
+  test('cleans a captured real-world transport renderer fixture', () => {
+    // Real /next payload renderer captured from youtube.com/tv over CDP
+    // (tests/fixtures/tv-transport-renderers.json): after the transform, no
+    // prev/next transport surface may remain anywhere in the renderer.
+    const root = path.resolve(import.meta.dirname, '..', '..');
+    const fixturePath = path.join(root, 'tests', 'fixtures', 'tv-transport-renderers.json');
+    const renderers = JSON.parse(fs.readFileSync(fixturePath, 'utf8')) as Array<Record<string, unknown>>;
+    assert.ok(renderers.length >= 1);
+    for (const renderer of renderers) {
+      const cloned = JSON.parse(JSON.stringify(renderer)) as Record<string, unknown>;
+      transformTransportControls({ transportControls: { transportControlsRenderer: cloned } });
+      assert.equal('skipNextButton' in cloned, false);
+      assert.equal('skipPreviousButton' in cloned, false);
+      const serialized = JSON.stringify(cloned);
+      assert.doesNotMatch(serialized, /PLAYER_PLAY_NEXT|PLAYER_PLAY_PREVIOUS/);
+      assert.doesNotMatch(serialized, /TRANSPORT_CONTROLS_BUTTON_TYPE_(NEXT|PREVIOUS|SUBSCRIBE)/);
+      assert.doesNotMatch(serialized, /"SKIP_NEXT"|"SKIP_PREVIOUS"/);
+    }
   });
 });
