@@ -22,7 +22,7 @@
     "esbuild": "0.28.2",
     "fast-check": "4.11.0",
     "knip": "6.55.0",
-    "typescript": "7.0.2"
+    "typescript": "7.1.2"
   },
   "allowScripts": {
     "esbuild@0.28.2": true
